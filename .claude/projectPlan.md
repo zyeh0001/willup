@@ -1,0 +1,214 @@
+# 📱 WillUp – MVP Project Plan
+
+**Tagline:** Train your will. Own your morning.  
+**Goal:** A mission-based alarm clock app that forces users to wake up by completing real-world tasks (e.g. mirror selfie, shake phone, voice affirmations, etc.). The app also includes pre-sleep and study modes with app blocking and white noise playback.
+
+**Tech Stack:** Flutter (iOS + Android), Riverpod, Local Notifications, Camera, Audio, Speech-to-Text, AI integration (stubbed for MVP)
+
+---
+
+## ✅ Phase 1: Project Setup
+
+### Step 1.1 – Environment & Tooling
+
+- [ ] Initialize Flutter project using `flutter create willup`
+- [ ] Set up GitHub repository with proper `.gitignore` and main branches
+- [ ] Setup pubspec with core packages:
+  - `flutter_local_notifications`, `riverpod`, `hooks_riverpod`, `go_router`, `shared_preferences`, `flutter_launcher_icons`, `freezed`, `json_serializable`, etc.
+- [ ] Create `.env` handling if needed (use `flutter_dotenv`)
+- [ ] Setup local dev scripts and CI pipeline (optional)
+
+### Step 1.2 – Folder Structure & Architecture
+
+- [ ] Adopt feature-first folder structure:
+  ```
+  lib/
+  ├── features/
+  │   ├── alarm/
+  │   ├── missions/
+  │   ├── pre_sleep/
+  │   ├── study_mode/
+  │   ├── settings/
+  │   └── onboarding/
+  ├── shared/
+  ├── core/
+  │   ├── services/
+  │   ├── models/
+  │   └── utils/
+  └── app/
+      ├── theme/
+      └── router.dart
+  ```
+- [ ] Define `Riverpod` global providers
+- [ ] Create basic `Mission` model (type, status, completedAt, etc.)
+
+---
+
+## 🔔 Phase 2: Alarm System (Core Wakeup Flow)
+
+### Step 2.1 – Alarm Scheduling Engine
+
+- [ ] Use `flutter_local_notifications` to:
+  - Schedule alarms that ring even when app is in background or killed
+  - Configure alarm sound, priority, wake-up intent
+- [ ] Ensure alarm notification triggers foreground screen
+- [ ] Handle persistent notification (non-dismissable) while alarm is ringing
+
+### Step 2.2 – Alarm UI + Wake Lock
+
+- [ ] Design dedicated full-screen `AlarmScreen` widget
+- [ ] Disable back button and navigation during alarm
+- [ ] Prevent snooze (make it opt-in toggle in settings later)
+- [ ] Wake lock the screen (prevent device sleep) using `wakelock` package
+- [ ] Show progress of missions needed to stop the alarm
+
+---
+
+## 🧩 Phase 3: Morning Missions Engine
+
+### Step 3.1 – Shake Mission
+
+- [ ] Use `shake` package or custom accelerometer logic
+- [ ] Count shake events and show real-time progress (e.g. 23 / 50 shakes)
+- [ ] Add logic to prevent fake shake events (e.g. timing & amplitude thresholds)
+- [ ] When count reaches 50 → mark mission complete
+
+### Step 3.2 – Mirror Selfie Mission
+
+- [ ] Use `camera` or `image_picker` to open front camera
+- [ ] Guide user to align their face (optional: face rectangle overlay)
+- [ ] Take and preview selfie → submit
+- [ ] Store image to local file system
+- [ ] (Stub) Send image to `AIValidationService.validateMirrorSelfie(file)`
+- [ ] Receive fake `valid: true/false` for now
+
+### Step 3.3 – Water Photo Mission
+
+- [ ] Open camera → capture image of water
+- [ ] Confirm image and show success message
+- [ ] (Stub) Validate via `AIValidationService.validateWaterGlass(file)`
+- [ ] Show retry or complete based on mocked result
+
+### Step 3.4 – Voice Affirmation Mission
+
+- [ ] Generate 3 encouraging sentences from `AffirmationGenerator` (hardcoded for now)
+- [ ] Display sentence and record voice using `speech_to_text`
+- [ ] Convert speech to text and compare to target using string similarity
+- [ ] If match score ≥ 70%, mark as complete
+- [ ] Allow up to 3 tries per sentence
+
+---
+
+## 🌙 Phase 4: Pre-Sleep & Study Mode
+
+### Step 4.1 – App Blocking Overlay (Stub MVP)
+
+- [ ] Allow user to define blocked apps (e.g. TikTok, Instagram)
+- [ ] Show custom blocking screen (overlay/fake block for now)
+- [ ] Timer with countdown + stop button
+- [ ] Display "Stay focused!" messages every 5 minutes
+- [ ] Implement native Android Accessibility service for actual app blocking (future)
+
+### Step 4.2 – White Noise Player
+
+- [ ] Use `just_audio` to load white noise from assets
+- [ ] Add play/pause button, volume control, and timer
+- [ ] Loop playback for configured time (e.g. 30–60 minutes)
+
+---
+
+## 🧠 Phase 5: AI Integration Pipeline (Stub MVP)
+
+### Step 5.1 – Image Validation API (Stub)
+
+- [ ] Build `AIValidationService` class with async stubbed response
+  ```dart
+  Future<bool> validateMirrorSelfie(File file);
+  Future<bool> validateWaterGlass(File file);
+  ```
+- [ ] Simulate 1–2s latency with `Future.delayed` and random success
+- [ ] Log all image submissions for future model training (if needed)
+
+### Step 5.2 – Affirmation Generator (Stub)
+
+- [ ] Hardcode 10–20 motivational sentence templates
+- [ ] Select 3 random on wake-up:
+  ```
+  "Today is your day!"
+  "You are stronger than your excuses."
+  "Discipline beats motivation."
+  ```
+- [ ] (Future) Connect to OpenAI GPT endpoint or local model
+
+### Step 5.3 – Voice Validation Logic
+
+- [ ] Use `speech_to_text` to transcribe user voice
+- [ ] Compare transcript to original sentence with:
+  - Token count
+  - Levenshtein distance or cosine similarity
+- [ ] Return `true` if match ≥ 70%
+
+---
+
+## 🧪 Phase 6: Testing Strategy
+
+### Step 6.1 – Unit Tests
+
+- [ ] Test mission logic (e.g., `Mission.complete()`)
+- [ ] Test shake counter logic
+- [ ] Test affirmation match algorithm
+
+### Step 6.2 – Widget Tests
+
+- [ ] Test AlarmScreen UI & mission UI flow
+- [ ] Simulate shake + complete task
+- [ ] Simulate voice + transcript match
+
+### Step 6.3 – Integration Tests
+
+- [ ] Test full alarm lifecycle: schedule → trigger → task → dismiss
+- [ ] Ensure no crash when app is backgrounded or resumed during mission
+
+---
+
+## 🎁 Phase 7: Settings, Branding, Release
+
+### Step 7.1 – User Preferences
+
+- [ ] Add settings screen:
+  - Enable/disable snooze
+  - Choose mission types
+  - Enable pre-sleep mode time
+- [ ] Use `shared_preferences` to persist user choices
+
+### Step 7.2 – Branding
+
+- [ ] Add WillUp logo and launch screen
+- [ ] Create app icon using `flutter_launcher_icons`
+- [ ] Apply minimal, bright theme (white/yellow/blue)
+
+### Step 7.3 – MVP Release
+
+- [ ] Build signed APK / iOS archive
+- [ ] Submit to internal testing (TestFlight + Google Play Console)
+- [ ] Collect user feedback and crash logs
+
+---
+
+## 🔮 Future Scope (Beyond MVP)
+
+- Spotify integration for wake-up music
+- Social leaderboard / streak system
+- Habit tracking dashboard
+- AI-trained mirror selfie classifier
+- Custom user-created tasks & challenges
+
+---
+
+## 📌 Notes for Claude
+
+- You are helping develop a Flutter app called **WillUp**
+- All image and audio validation is stubbed for MVP but will eventually use AI
+- Use mission-based logic to control alarm flow: alarm rings → task required → task validated → alarm stops
+- Prioritize modular code and testable architecture
+- Output responses in markdown or Flutter code blocks where needed
