@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
-import 'package:willup/features/alarm/alarm_screen.dart';
+import 'package:willup/features/alarm/presentation/alarm_screen.dart';
+import 'package:willup/features/alarm/presentation/alarm_ringing_screen.dart';
 import 'package:willup/features/missions/missions_screen.dart';
 import 'package:willup/features/pre_sleep/pre_sleep_screen.dart';
 import 'package:willup/features/study_mode/study_mode_screen.dart';
@@ -16,6 +17,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/alarm',
       builder: (context, state) => const AlarmScreen(),
+    ),
+    GoRoute(
+      path: '/alarm-ringing',
+      builder: (context, state) => const AlarmRingingScreen(),
     ),
     GoRoute(
       path: '/missions',
