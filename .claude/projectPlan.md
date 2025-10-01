@@ -18,6 +18,63 @@
 - [ ] Create `.env` handling if needed (use `flutter_dotenv`)
 - [ ] Setup local dev scripts and CI pipeline (optional)
 
+### Step 1.15 – Design & Theming Setup (Dark Theme MVP)
+
+- Use **Material Dark Theme** as base (`Brightness.dark`)
+- **Colors (Flutter built-ins):**
+  - Background → `Colors.grey[900]` (≈ #121212)
+  - Surface → `Colors.grey[850]` (≈ #1E1E1E)
+  - Primary → `Colors.orange[400]` (≈ #FF9800)
+  - Secondary → `Colors.teal[200]` (≈ #80CBC4)
+  - Error → `Colors.red[200]` (≈ #CF6679)
+  - OnBackground → `Colors.white`
+  - OnSurface → `Colors.white70`
+  - OnPrimary / OnSecondary → `Colors.black`
+- **Font:** Google Fonts – **Inter**
+- **Implementation Snippet:**
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+final ThemeData darkTheme = ThemeData(
+  brightness: Brightness.dark,
+  scaffoldBackgroundColor: Colors.grey[900],
+  colorScheme: ColorScheme.dark(
+    background: Colors.grey[900]!,
+    surface: Colors.grey[850]!,
+    primary: Colors.orange[400]!,
+    secondary: Colors.teal[200]!,
+    error: Colors.red[200]!,
+    onBackground: Colors.white,
+    onSurface: Colors.white70,
+    onPrimary: Colors.black,
+    onSecondary: Colors.black,
+  ),
+  textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
+  appBarTheme: AppBarTheme(
+    backgroundColor: Colors.grey[850],
+    elevation: 0,
+    iconTheme: const IconThemeData(color: Colors.white),
+  ),
+  bottomNavigationBarTheme: BottomNavigationBarThemeData(
+    backgroundColor: Colors.grey[850],
+    selectedItemColor: Colors.orange[400],
+    unselectedItemColor: Colors.grey,
+  ),
+  elevatedButtonTheme: ElevatedButtonThemeData(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: Colors.orange[400],
+      foregroundColor: Colors.black,
+      textStyle: const TextStyle(fontWeight: FontWeight.bold),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+      ),
+    ),
+  ),
+);
+```
+
 ### Step 1.2 – Folder Structure & Architecture
 
 - [ ] Adopt feature-first folder structure:
