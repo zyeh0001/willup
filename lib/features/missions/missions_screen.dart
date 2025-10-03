@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/core/services/alarm_sound_service.dart';
 import 'package:willup/core/services/vibration_service.dart';
 
@@ -51,9 +50,9 @@ class _MissionsScreenState extends State<MissionsScreen> {
                 Text(
                   "Good Morning!",
                   style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -64,17 +63,9 @@ class _MissionsScreenState extends State<MissionsScreen> {
                 const SizedBox(height: 40),
                 // Mission completion indicator
                 if (_missionCompleted)
-                  const Icon(
-                    Icons.check_circle,
-                    color: Colors.green,
-                    size: 100,
-                  )
+                  const Icon(Icons.check_circle, color: Colors.green, size: 100)
                 else
-                  const Icon(
-                    Icons.alarm,
-                    color: Colors.red,
-                    size: 100,
-                  ),
+                  const Icon(Icons.alarm, color: Colors.red, size: 100),
                 const SizedBox(height: 40),
                 // Stub button to simulate mission completion
                 if (!_missionCompleted)

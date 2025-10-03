@@ -1,37 +1,177 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+/// Custom color system for your app
+class AppColors {
+  // ===== Primary Tints =====
+  static const primaryA10 = Color(0xFF77DAC8);
+  static const primaryA20 = Color(0xFF88DECE);
+  static const primaryA30 = Color(0xFF99E3D4);
+  static const primaryA40 = Color(0xFFA8E7DA);
+  static const primaryA50 = Color(0xFFB8EBE0);
+  static const primaryA60 = Color(0xFFC6EFE6);
+
+  // ===== Surface Palette =====
+  static const surfaceA10 = Color(0xFF121212); // Scaffold background
+  static const surfaceA20 = Color(0xFF282828); // Card
+  static const surfaceA30 = Color(0xFF3F3F3F); // Elevated surface
+  static const surfaceA40 = Color(0xFF575757);
+  static const surfaceA50 = Color(0xFF717171);
+  static const surfaceA60 = Color(0xFF8B8B8B);
+
+  // ===== Semantic Colors =====
+  static const success = Color(0xFF22946E);
+  static const onSuccess = Colors.white;
+
+  static const warning = Color(0xFFA87A2A);
+  static const onWarning = Colors.black;
+
+  static const danger = Color(0xFF9C2121);
+  static const onDanger = Colors.white;
+
+  static const info = Color(0xFF21498A);
+  static const onInfo = Colors.white;
+}
+
+/// Dark Theme Setup
 final ThemeData darkTheme = ThemeData(
   brightness: Brightness.dark,
-  scaffoldBackgroundColor: Colors.grey[900],
-  colorScheme: ColorScheme.dark(
-    surface: Colors.grey[850]!,
-    primary: Colors.orange[400]!,
-    secondary: Colors.teal[200]!,
-    error: Colors.red[200]!,
-    onSurface: Colors.white70,
-    onPrimary: Colors.black,
+  scaffoldBackgroundColor: AppColors.surfaceA10,
+
+  colorScheme: const ColorScheme.dark(
+    primary: AppColors.primaryA10, // main accent
+    onPrimary: Colors.black, // text/icons on teal
+    secondary: AppColors.primaryA20, // lighter teal accent
     onSecondary: Colors.black,
+    surface: AppColors.surfaceA20, // cards, sheets
+    onSurface: Colors.white,
+    error: AppColors.danger,
+    onError: Colors.white,
   ),
-  textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-  appBarTheme: AppBarTheme(
-    backgroundColor: Colors.grey[850],
-    elevation: 0,
-    iconTheme: const IconThemeData(color: Colors.white),
+
+  // AppBar
+  appBarTheme: const AppBarTheme(
+    backgroundColor: AppColors.surfaceA20,
+    iconTheme: IconThemeData(color: AppColors.primaryA10),
+    titleTextStyle: TextStyle(
+      color: Colors.white,
+      fontSize: 20,
+      fontWeight: FontWeight.bold,
+    ),
   ),
-  bottomNavigationBarTheme: BottomNavigationBarThemeData(
-    backgroundColor: Colors.grey[850],
-    selectedItemColor: Colors.orange[400],
-    unselectedItemColor: Colors.grey,
+
+  // Typography
+  textTheme: const TextTheme(
+    bodyLarge: TextStyle(color: Colors.white),
+    bodyMedium: TextStyle(color: AppColors.surfaceA60),
+    titleLarge: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
   ),
+
+  dividerColor: AppColors.surfaceA40,
+
+  // Bottom Navigation Bar
+  bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+    backgroundColor: AppColors.surfaceA20,
+    selectedItemColor: AppColors.primaryA10,
+    unselectedItemColor: AppColors.surfaceA60,
+  ),
+
+  // Buttons
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
-      backgroundColor: Colors.orange[400],
-      foregroundColor: Colors.black,
+      backgroundColor: AppColors.primaryA10,
+      foregroundColor: Colors.black, // onPrimary
       textStyle: const TextStyle(fontWeight: FontWeight.bold),
-      shape: const RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
     ),
   ),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: AppColors.primaryA10,
+      side: const BorderSide(color: AppColors.primaryA20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+      ),
+    ),
+  ),
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(foregroundColor: AppColors.primaryA10),
+  ),
+
+  // Floating Action Button
+  floatingActionButtonTheme: const FloatingActionButtonThemeData(
+    backgroundColor: AppColors.primaryA10,
+    foregroundColor: Colors.black,
+  ),
+
+  // Card
+  cardTheme: CardThemeData(
+    color: AppColors.surfaceA20,
+    elevation: 2,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  ),
+
+  // Input Decoration
+  inputDecorationTheme: InputDecorationTheme(
+    filled: true,
+    fillColor: AppColors.surfaceA20,
+    hintStyle: const TextStyle(color: AppColors.surfaceA60),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.surfaceA40),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.surfaceA40),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.primaryA10, width: 2),
+    ),
+    suffixIconColor: AppColors.surfaceA60,
+  ),
+
+  // Checkbox
+  checkboxTheme: CheckboxThemeData(
+    fillColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return AppColors.onSuccess;
+      }
+      return AppColors.surfaceA40;
+    }),
+    checkColor: WidgetStateProperty.all(Colors.black),
+  ),
+
+  // Switch
+  switchTheme: SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return AppColors.primaryA10;
+      }
+      return AppColors.surfaceA50;
+    }),
+    trackColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return AppColors.primaryA10.withOpacity(0.5);
+      }
+      return AppColors.surfaceA40;
+    }),
+  ),
+
+  // ListTile
+  listTileTheme: const ListTileThemeData(
+    iconColor: AppColors.primaryA10,
+    textColor: Colors.white,
+  ),
+
+  // SnackBar
+  snackBarTheme: const SnackBarThemeData(
+    backgroundColor: AppColors.surfaceA30,
+    contentTextStyle: TextStyle(color: Colors.white),
+    behavior: SnackBarBehavior.floating,
+  ),
+
+  // Shadow
+  shadowColor: Colors.black,
 );
