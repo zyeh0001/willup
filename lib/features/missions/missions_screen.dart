@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:willup/core/services/alarm_sound_service.dart';
-import 'package:willup/core/services/vibration_service.dart';
+import 'package:willup/core/services/native_alarm_service.dart';
 
 class MissionsScreen extends StatefulWidget {
   const MissionsScreen({super.key});
@@ -16,8 +15,8 @@ class _MissionsScreenState extends State<MissionsScreen> {
   @override
   void initState() {
     super.initState();
-    // Note: Alarm sound is managed by AlarmRingingScreen
-    // This screen is for completing missions after alarm is acknowledged
+    // Note: Alarm sound, vibration, and notification are managed by AlarmForegroundService
+    // This screen is for completing missions to stop the alarm
   }
 
   @override
@@ -26,11 +25,12 @@ class _MissionsScreenState extends State<MissionsScreen> {
   }
 
   Future<void> _finishMission() async {
-    // Mission completed - stop the alarm sound, vibration, and return to home
-    await AlarmSoundService().stopAlarm();
-    await VibrationService.stopVibration();
+    // Mission completed - stop the foreground service
+    // This will stop audio, vibration, remove notification, and clear alarm state
+    await NativeAlarmService.stopAlarmService();
 
     if (mounted) {
+      // Return to home screen
       context.go('/');
     }
   }

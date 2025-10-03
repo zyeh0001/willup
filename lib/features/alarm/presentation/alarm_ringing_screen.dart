@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:willup/core/services/alarm_sound_service.dart';
-import 'package:willup/core/services/vibration_service.dart';
 
 class AlarmRingingScreen extends StatefulWidget {
   const AlarmRingingScreen({super.key});
@@ -19,8 +17,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     // Prevent device from going back to sleep
     WakelockPlus.enable();
 
-    // Start alarm sound immediately when this screen loads
-    AlarmSoundService().playAlarm();
+    // Note: Alarm sound is now managed by AlarmForegroundService (native)
+    // It starts automatically when the alarm triggers, no need to call playAlarm()
   }
 
   @override
@@ -29,14 +27,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     super.dispose();
   }
 
-  Future<void> _dismissAlarm() async {
-    // Stop the alarm sound, vibration, and return to home
-    await AlarmSoundService().stopAlarm();
-    await VibrationService.stopVibration();
-    if (mounted) {
-      context.go('/');
-    }
-  }
+  // Dismiss method removed - users MUST complete missions to stop alarm
+  // This enforces the mission-based alarm flow
 
   void _goToMissions() {
     // Navigate to missions - alarm keeps playing until missions are complete
@@ -103,7 +95,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                   ),
                   const SizedBox(height: 60),
 
-                  // Go to Missions button (primary action)
+                  // Start Missions button (ONLY action - no dismiss allowed)
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -120,24 +112,37 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                       child: const Text('Start Missions'),
                     ),
                   ),
+                  const SizedBox(height: 24),
+
+                  // Info text - missions are required
+                  const Text(
+                    'Complete missions to stop alarm',
+                    style: TextStyle(
+                      color: Colors.white54,
+                      fontSize: 14,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
                   const SizedBox(height: 16),
 
-                  // Dismiss button (secondary action)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: _dismissAlarm,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white54),
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        textStyle: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
+                  // Volume keys disabled indicator
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.volume_off,
+                        size: 16,
+                        color: Colors.white38,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Volume keys disabled',
+                        style: TextStyle(
+                          color: Colors.white38,
+                          fontSize: 12,
                         ),
                       ),
-                      child: const Text('Dismiss'),
-                    ),
+                    ],
                   ),
                   const SizedBox(height: 24),
 

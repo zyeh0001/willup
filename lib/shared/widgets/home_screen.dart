@@ -1,8 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  static const platform = MethodChannel('com.example.willup/alarm');
+  bool _hasFullScreenPermission = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkFullScreenPermission();
+  }
+
+  Future<void> _checkFullScreenPermission() async {
+    try {
+      final hasPermission = await platform.invokeMethod('checkFullScreenPermission');
+      setState(() {
+        _hasFullScreenPermission = hasPermission ?? true;
+      });
+    } catch (e) {
+      // Ignore - assume permission granted
+    }
+  }
+
+  Future<void> _requestFullScreenPermission() async {
+    try {
+      await platform.invokeMethod('requestFullScreenPermission');
+      // Recheck after a delay (user might have granted it)
+      await Future.delayed(const Duration(seconds: 1));
+      _checkFullScreenPermission();
+    } catch (e) {
+      // Ignore
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +62,17 @@ class HomeScreen extends StatelessWidget {
                   ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 20),
+
+            // Permission banner
+            if (!_hasFullScreenPermission) ...[
+              _PermissionBanner(
+                onTap: _requestFullScreenPermission,
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            const SizedBox(height: 20),
             const Text(
               'Features',
               style: TextStyle(
@@ -86,6 +133,65 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+class _PermissionBanner extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _PermissionBanner({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.orange.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: Colors.orange,
+                size: 32,
+              ),
+              const SizedBox(width: 16),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Permission Required',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Grant full-screen permission for alarms to work in background',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios,
+                color: Colors.orange,
+                size: 16,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -115,7 +221,7 @@ class _FeatureCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.2),
+                  color: color.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(

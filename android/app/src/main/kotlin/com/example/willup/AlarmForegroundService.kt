@@ -1,0 +1,286 @@
+package com.example.willup
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.IBinder
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+
+class AlarmForegroundService : Service() {
+    private var mediaPlayer: MediaPlayer? = null
+    private var vibrator: Vibrator? = null
+    private var alarmId: Int = 0
+
+    companion object {
+        const val CHANNEL_ID = "alarm_channel"
+        const val NOTIFICATION_ID = 1001
+        const val ACTION_STOP_ALARM = "com.example.willup.STOP_ALARM"
+
+        private const val PREFS_NAME = "alarm_state"
+        private const val KEY_ACTIVE_ALARM_ID = "active_alarm_id"
+        private const val KEY_ALARM_TIMESTAMP = "alarm_timestamp"
+
+        fun isAlarmActive(context: Context): Boolean {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getInt(KEY_ACTIVE_ALARM_ID, -1) != -1
+        }
+
+        fun getActiveAlarmId(context: Context): Int {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getInt(KEY_ACTIVE_ALARM_ID, -1)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        Log.d("AlarmForegroundService", "Service created")
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.d("AlarmForegroundService", "Service started with action: ${intent?.action}")
+
+        when (intent?.action) {
+            ACTION_STOP_ALARM -> {
+                stopAlarmAndService()
+            }
+            else -> {
+                // Start alarm
+                alarmId = intent?.getIntExtra("alarm_id", 0) ?: 0
+                val title = intent?.getStringExtra("title") ?: "WillUp Alarm"
+                val body = intent?.getStringExtra("body") ?: "Time to wake up!"
+
+                startAlarm(alarmId, title, body)
+            }
+        }
+
+        // Restart service if killed by system
+        return START_STICKY
+    }
+
+    private fun startAlarm(id: Int, title: String, body: String) {
+        Log.d("AlarmForegroundService", "Starting alarm: $id")
+
+        // Save alarm state to SharedPreferences
+        saveAlarmState(id)
+
+        // Start as foreground service with simple notification
+        val notification = createSimpleNotification(title, body)
+        startForeground(NOTIFICATION_ID, notification)
+
+        Log.d("AlarmForegroundService", "Foreground service started")
+
+        // CRITICAL: Launch MainActivity directly from service
+        // This works even when app is in background (service context can launch activities)
+        launchAlarmActivity(id)
+
+        // Start audio playback
+        startAudioPlayback()
+
+        // Start vibration
+        startVibration()
+    }
+
+    private fun launchAlarmActivity(alarmId: Int) {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("route", "/alarm-ringing")
+            putExtra("alarm_id", alarmId)
+        }
+
+        try {
+            startActivity(intent)
+            Log.d("AlarmForegroundService", "MainActivity launched from service")
+        } catch (e: Exception) {
+            Log.e("AlarmForegroundService", "Failed to launch activity: ${e.message}")
+        }
+    }
+
+    private fun startAudioPlayback() {
+        try {
+            // Release any existing player
+            mediaPlayer?.release()
+
+            mediaPlayer = MediaPlayer().apply {
+                // Use raw resource instead of Flutter assets (Service can't access Flutter assets)
+                val afd = resources.openRawResourceFd(R.raw.alarm)
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+
+                // Configure audio attributes for alarm
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                }
+
+                isLooping = true
+                setVolume(0.1f, 0.1f) // Start with low volume
+                prepare()
+                start()
+
+                // Fade in volume over 30 seconds
+                fadeInVolume()
+            }
+
+            Log.d("AlarmForegroundService", "Audio playback started")
+        } catch (e: Exception) {
+            Log.e("AlarmForegroundService", "Failed to start audio: ${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    private fun fadeInVolume() {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var step = 0
+        val totalSteps = 10
+        val delayMs = 3000L // 30 seconds / 10 steps = 3 seconds per step
+
+        val fadeRunnable = object : Runnable {
+            override fun run() {
+                if (step <= totalSteps && mediaPlayer != null) {
+                    val volume = 0.1f + (0.9f * step / totalSteps)
+                    mediaPlayer?.setVolume(volume, volume)
+                    step++
+                    handler.postDelayed(this, delayMs)
+                }
+            }
+        }
+        handler.post(fadeRunnable)
+    }
+
+    private fun startVibration() {
+        vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        val pattern = longArrayOf(0, 1000, 500, 1000, 500, 1000)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator?.vibrate(
+                VibrationEffect.createWaveform(pattern, 0) // 0 = repeat
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator?.vibrate(pattern, 0)
+        }
+
+        Log.d("AlarmForegroundService", "Vibration started")
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Alarm Notifications",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifications for active alarms - will show full screen when alarm rings"
+                setSound(null, null) // No sound, we handle audio ourselves
+                enableVibration(false) // No vibration, we handle it ourselves
+                setBypassDnd(true) // Bypass Do Not Disturb
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setShowBadge(true)
+            }
+
+            val notificationManager = getSystemService(NotificationManager::class.java)
+            notificationManager.createNotificationChannel(channel)
+            Log.d("AlarmForegroundService", "Notification channel created with IMPORTANCE_HIGH")
+        }
+    }
+
+    private fun createSimpleNotification(title: String, body: String): Notification {
+        // Intent to open the app when notification is tapped
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("route", "/alarm-ringing")
+            putExtra("alarm_id", alarmId)
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            this, 0, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        // Intent to stop the alarm (for notification action)
+        val stopIntent = Intent(this, AlarmForegroundService::class.java).apply {
+            action = ACTION_STOP_ALARM
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setPriority(NotificationCompat.PRIORITY_LOW) // Low priority - just for foreground service
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(openPendingIntent)
+            .setSilent(true) // Silent - the full-screen notification handles alerts
+            .build()
+    }
+
+    private fun saveAlarmState(id: Int) {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().apply {
+            putInt(KEY_ACTIVE_ALARM_ID, id)
+            putLong(KEY_ALARM_TIMESTAMP, System.currentTimeMillis())
+            apply()
+        }
+        Log.d("AlarmForegroundService", "Alarm state saved: $id")
+    }
+
+    private fun clearAlarmState() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().clear().apply()
+        Log.d("AlarmForegroundService", "Alarm state cleared")
+    }
+
+    fun stopAlarmAndService() {
+        Log.d("AlarmForegroundService", "Stopping alarm and service")
+
+        // Stop audio
+        mediaPlayer?.apply {
+            if (isPlaying) stop()
+            release()
+        }
+        mediaPlayer = null
+
+        // Stop vibration
+        vibrator?.cancel()
+        vibrator = null
+
+        // Clear alarm state
+        clearAlarmState()
+
+        // Stop foreground service and remove notification
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        super.onDestroy()
+        Log.d("AlarmForegroundService", "Service destroyed")
+
+        // Cleanup
+        mediaPlayer?.release()
+        vibrator?.cancel()
+    }
+}

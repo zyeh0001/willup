@@ -33,4 +33,27 @@ class NativeAlarmService {
 
     await _channel.invokeMethod('cancelAlarm', {'id': id});
   }
+
+  /// Stop the alarm foreground service (called when missions are complete)
+  static Future<void> stopAlarmService() async {
+    if (!Platform.isAndroid) return;
+
+    await _channel.invokeMethod('stopAlarmService');
+  }
+
+  /// Check if an alarm is currently active (ringing)
+  static Future<bool> isAlarmActive() async {
+    if (!Platform.isAndroid) return false;
+
+    final result = await _channel.invokeMethod('isAlarmActive');
+    return result == true;
+  }
+
+  /// Get the ID of the currently active alarm (-1 if none)
+  static Future<int> getActiveAlarmId() async {
+    if (!Platform.isAndroid) return -1;
+
+    final result = await _channel.invokeMethod('getActiveAlarmId');
+    return result ?? -1;
+  }
 }
