@@ -158,19 +158,28 @@ final ThemeData darkTheme = ThemeData(
 
 ## 🌙 Phase 4: Pre-Sleep & Study Mode
 
-### Step 4.1 – App Blocking Overlay (Stub MVP)
+### Step 4.1 – App Blocker (Stub MVP)
 
 - [ ] Allow user to define blocked apps (e.g. TikTok, Instagram)
-- [ ] Show custom blocking screen (overlay/fake block for now)
-- [ ] Timer with countdown + stop button
-- [ ] Display "Stay focused!" messages every 5 minutes
-- [ ] Implement native Android Accessibility service for actual app blocking (future)
+- [ ] Provide two blocking modes:
+  - Strict Mode → cannot turn off the block unless app is uninstalled
+  - Normal Mode → block can be stopped with passcode entry
+- [ ] Add timer with countdown + stop button (stop available only in Normal Mode with passcode)
+- [ ] Include default schedules (allow users to customize and add schedules):
+  - Study Mode → user-configured focus sessions
+  - Pre-Sleep Mode → wind-down before bed
+- [ ] For the schedules:
+  - Set blocking time ranges
+  - Choose which apps to block
+  - Save multiple schedule profiles
 
-### Step 4.2 – White Noise Player
+### Step 4.2 – White Noise Player / Spotify
 
-- [ ] Use `just_audio` to load white noise from assets
-- [ ] Add play/pause button, volume control, and timer
-- [ ] Loop playback for configured time (e.g. 30–60 minutes)
+- [ ] Load white noise tracks from app assets
+- [ ] Provide standard playback controls: play / pause / next / previous
+- [ ] User can configure playback duration (with loop playback) (e.g., 30–60 minutes)
+- [ ] Allow navigation to a recommended Spotify playlist list inside the app
+- [ ] Provide option to open Spotify directly so the user can play their own playlist
 
 ---
 
