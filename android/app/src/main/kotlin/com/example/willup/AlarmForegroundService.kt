@@ -17,15 +17,23 @@ class AlarmForegroundService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var alarmId: Int = 0
+    private var handler: android.os.Handler? = null
+    private var relaunchRunnable: Runnable? = null
+    private var relaunchAttempts = 0
 
     companion object {
         const val CHANNEL_ID = "alarm_channel"
         const val NOTIFICATION_ID = 1001
         const val ACTION_STOP_ALARM = "com.example.willup.STOP_ALARM"
+        const val ACTION_APP_IN_BACKGROUND = "com.example.willup.APP_IN_BACKGROUND"
+        const val ACTION_APP_IN_FOREGROUND = "com.example.willup.APP_IN_FOREGROUND"
 
         private const val PREFS_NAME = "alarm_state"
         private const val KEY_ACTIVE_ALARM_ID = "active_alarm_id"
         private const val KEY_ALARM_TIMESTAMP = "alarm_timestamp"
+
+        private const val MAX_RELAUNCH_ATTEMPTS = 3
+        private const val RELAUNCH_DELAY_MS = 12000L // 12 seconds
 
         fun isAlarmActive(context: Context): Boolean {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -42,6 +50,7 @@ class AlarmForegroundService : Service() {
         super.onCreate()
         Log.d("AlarmForegroundService", "Service created")
         createNotificationChannel()
+        handler = android.os.Handler(android.os.Looper.getMainLooper())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -50,6 +59,14 @@ class AlarmForegroundService : Service() {
         when (intent?.action) {
             ACTION_STOP_ALARM -> {
                 stopAlarmAndService()
+            }
+            ACTION_APP_IN_BACKGROUND -> {
+                // App went to background, schedule relaunch
+                scheduleRelaunch()
+            }
+            ACTION_APP_IN_FOREGROUND -> {
+                // App came back to foreground, cancel scheduled relaunch
+                cancelRelaunch()
             }
             else -> {
                 // Start alarm
@@ -251,8 +268,42 @@ class AlarmForegroundService : Service() {
         Log.d("AlarmForegroundService", "Alarm state cleared")
     }
 
+    private fun scheduleRelaunch() {
+        // Only relaunch if we haven't exceeded max attempts
+        if (relaunchAttempts >= MAX_RELAUNCH_ATTEMPTS) {
+            Log.d("AlarmForegroundService", "Max relaunch attempts reached, not relaunching")
+            return
+        }
+
+        // Cancel any existing scheduled relaunch
+        cancelRelaunch()
+
+        Log.d("AlarmForegroundService", "Scheduling app relaunch in ${RELAUNCH_DELAY_MS}ms (attempt ${relaunchAttempts + 1}/$MAX_RELAUNCH_ATTEMPTS)")
+
+        relaunchRunnable = Runnable {
+            relaunchAttempts++
+            Log.d("AlarmForegroundService", "Relaunching app (attempt $relaunchAttempts)")
+            launchAlarmActivity(alarmId)
+        }
+
+        handler?.postDelayed(relaunchRunnable!!, RELAUNCH_DELAY_MS)
+    }
+
+    private fun cancelRelaunch() {
+        relaunchRunnable?.let {
+            handler?.removeCallbacks(it)
+            Log.d("AlarmForegroundService", "Relaunch cancelled")
+        }
+        relaunchRunnable = null
+        // Reset attempts when user comes back
+        relaunchAttempts = 0
+    }
+
     fun stopAlarmAndService() {
         Log.d("AlarmForegroundService", "Stopping alarm and service")
+
+        // Cancel any scheduled relaunches
+        cancelRelaunch()
 
         // Stop audio
         mediaPlayer?.apply {
@@ -278,6 +329,9 @@ class AlarmForegroundService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         Log.d("AlarmForegroundService", "Service destroyed")
+
+        // Cancel any scheduled relaunches
+        cancelRelaunch()
 
         // Cleanup
         mediaPlayer?.release()

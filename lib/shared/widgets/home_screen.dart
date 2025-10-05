@@ -93,6 +93,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   _FeatureCard(
+                    icon: Icons.alarm_on,
+                    title: 'Alarm Ringing (Test)',
+                    description: 'Test alarm ringing screen',
+                    color: Colors.red[400]!,
+                    onTap: () => context.go('/alarm-ringing'),
+                  ),
+                  const SizedBox(height: 12),
+                  _FeatureCard(
                     icon: Icons.task_alt,
                     title: 'Missions',
                     description: 'Wake-up challenges and tasks',

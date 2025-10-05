@@ -75,6 +75,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Notify service that app is going to background (if alarm is ringing)
+        if (isAlarmRinging) {
+            android.util.Log.d("MainActivity", "App paused during alarm, notifying service")
+            val serviceIntent = Intent(this, AlarmForegroundService::class.java).apply {
+                action = AlarmForegroundService.ACTION_APP_IN_BACKGROUND
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Notify service that app is in foreground (if alarm is ringing)
+        if (isAlarmRinging) {
+            android.util.Log.d("MainActivity", "App resumed during alarm, notifying service")
+            val serviceIntent = Intent(this, AlarmForegroundService::class.java).apply {
+                action = AlarmForegroundService.ACTION_APP_IN_FOREGROUND
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        }
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         // Intercept volume keys and back button when alarm is ringing
         if (isAlarmRinging) {
