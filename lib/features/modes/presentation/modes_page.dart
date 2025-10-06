@@ -244,35 +244,56 @@ class _ModeListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final canDelete = onDelete != null;
+
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        leading: CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
-        title: Text(mode.name),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(subtitle),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonal(
-                onPressed: onStart,
-                child: const Text('Start Now'),
-              ),
-            ),
-          ],
-        ),
-        isThreeLine: true,
-        trailing: onDelete == null
-            ? null
-            : PopupMenuButton<String>(
-                onSelected: (_) => onDelete!(),
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(mode.name, style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 4),
+                        Text(subtitle, style: theme.textTheme.bodyMedium),
+                      ],
+                    ),
+                  ),
+                  if (canDelete)
+                    PopupMenuButton<String>(
+                      onSelected: (_) => onDelete?.call(),
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      ],
+                    ),
                 ],
               ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Spacer(),
+                  FilledButton.tonal(
+                    onPressed: onStart,
+                    child: const Text('Start Now'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
