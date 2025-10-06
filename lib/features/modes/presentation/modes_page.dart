@@ -256,7 +256,7 @@ class _ModeListTile extends StatelessWidget {
             Text(subtitle),
             const SizedBox(height: 8),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: FilledButton.tonal(
                 onPressed: onStart,
                 child: const Text('Start Now'),
