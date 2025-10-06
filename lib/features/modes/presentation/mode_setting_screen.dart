@@ -467,16 +467,19 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
               ),
               const SizedBox(height: 16),
               _buildOptionCard(
-                child: SwitchListTile.adaptive(
-                  value: _draft.whiteNoise,
-                  onChanged: (value) {
-                    setState(() {
-                      _draft = _draft.copyWith(whiteNoise: value);
-                    });
-                  },
-                  secondary: const Icon(Icons.music_note),
+                child: ListTile(
+                  leading: const Icon(Icons.music_note),
                   title: const Text('White Noise'),
                   subtitle: const Text('Play soothing sound during session'),
+                  onTap: () => context.push('/modes/white-noise'),
+                  trailing: Switch.adaptive(
+                    value: _draft.whiteNoise,
+                    onChanged: (value) {
+                      setState(() {
+                        _draft = _draft.copyWith(whiteNoise: value);
+                      });
+                    },
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
