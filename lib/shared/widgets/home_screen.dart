@@ -21,7 +21,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _checkFullScreenPermission() async {
     try {
-      final hasPermission = await platform.invokeMethod('checkFullScreenPermission');
+      final hasPermission = await platform.invokeMethod(
+        'checkFullScreenPermission',
+      );
       setState(() {
         _hasFullScreenPermission = hasPermission ?? true;
       });
@@ -44,10 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('WillUp'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('WillUp'), centerTitle: true),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -57,28 +56,23 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               'Train your will. Own your morning.',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.bold,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
 
             // Permission banner
             if (!_hasFullScreenPermission) ...[
-              _PermissionBanner(
-                onTap: _requestFullScreenPermission,
-              ),
+              _PermissionBanner(onTap: _requestFullScreenPermission),
               const SizedBox(height: 20),
             ],
 
             const SizedBox(height: 20),
             const Text(
               'Features',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -114,6 +108,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     description: 'Wind down with white noise',
                     color: Colors.purple[200]!,
                     onTap: () => context.go('/pre-sleep'),
+                  ),
+                  const SizedBox(height: 12),
+                  _FeatureCard(
+                    icon: Icons.tune,
+                    title: 'Modes',
+                    description: 'Modes such as Pre-Sleep & Focus sessions',
+                    color: Colors.green[300]!,
+                    onTap: () => context.push('/modes'),
                   ),
                   const SizedBox(height: 12),
                   _FeatureCard(
@@ -179,10 +181,7 @@ class _PermissionBanner extends StatelessWidget {
                     SizedBox(height: 4),
                     Text(
                       'Grant full-screen permission for alarms to work in background',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white70,
-                      ),
+                      style: TextStyle(fontSize: 13, color: Colors.white70),
                     ),
                   ],
                 ),
@@ -232,11 +231,7 @@ class _FeatureCard extends StatelessWidget {
                   color: color.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 32,
-                ),
+                child: Icon(icon, color: color, size: 32),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -253,19 +248,12 @@ class _FeatureCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       description,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[400],
-                      ),
+                      style: TextStyle(fontSize: 14, color: Colors.grey[400]),
                     ),
                   ],
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_ios,
-                color: Colors.grey[600],
-                size: 16,
-              ),
+              Icon(Icons.arrow_forward_ios, color: Colors.grey[600], size: 16),
             ],
           ),
         ),
@@ -273,3 +261,4 @@ class _FeatureCard extends StatelessWidget {
     );
   }
 }
+
