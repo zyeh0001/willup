@@ -357,21 +357,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
     final isEditing = !_draft.isNew;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? 'Edit Mode' : 'Create Mode'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : () => _save(),
-            child: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Done'),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(isEditing ? 'Edit Mode' : 'Create Mode')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -546,12 +532,18 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              FilledButton.tonal(
-                onPressed: _saving ? null : () => _save(startNow: true),
+              FilledButton(
+                onPressed: _saving ? null : _save,
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                child: const Text('Start Now'),
+                child: _saving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Done'),
               ),
               if (_errorMessage != null)
                 Padding(
@@ -563,7 +555,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
             ],
           ),
         ),
