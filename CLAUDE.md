@@ -126,10 +126,10 @@ test/
 ### Core Concepts
 
 WillUp is built around a **mission-based alarm flow**:
-1. Alarm rings → 2. User must complete tasks → 3. Tasks validated → 4. Alarm stops
-
+ `Alarm rings → Users are asked to completes tasks → Alarm pause (will start ringing if no action detected in 30 seconds) -> Tasks validated → Alarm stops`
 ### Key Components (Planned)
-
+#### Theming
+-  Only dark theme for MVP, for all UI use the theme to make sure design is consistent throughout the whole app 
 #### Alarm System
 - **AlarmSchedulingEngine**: Uses `flutter_local_notifications` to schedule alarms that trigger even when app is backgrounded or killed
 - **AlarmScreen**: Full-screen UI with wake lock, non-dismissable notification, back button disabled
@@ -137,7 +137,7 @@ WillUp is built around a **mission-based alarm flow**:
 
 #### Mission Engine
 Four mission types for MVP:
-1. **Shake Mission**: Count accelerometer shake events (target: 50 shakes)
+1. **Shake Mission**: Count accelerometer shake events (target: 50 shakes, configurable)
 2. **Mirror Selfie Mission**: Capture front-facing selfie, validate with AI stub
 3. **Water Photo Mission**: Capture image of water glass, validate with AI stub
 4. **Voice Affirmation Mission**: Record and match 3 motivational sentences using speech-to-text
@@ -147,7 +147,12 @@ Four mission types for MVP:
 - **AffirmationGenerator**: Hardcoded pool of 10-20 motivational sentences, randomly selected
 - **VoiceValidator**: Speech-to-text + string similarity matching (≥70% threshold)
 
-#### Pre-Sleep & Study Mode
+#### Pre-Sleep Mode
+- **Alarm based**: Fires an notification to user on a set up time, user click notification to start pre-sleep mode
+- **App Blocking**: Custom overlay blocking specified apps (future: Android Accessibility Service)
+- **White Noise Player**: Uses `just_audio` for looping audio playback with timer
+
+#### Study Mode
 - **App Blocking**: Custom overlay blocking specified apps (future: Android Accessibility Service)
 - **White Noise Player**: Uses `just_audio` for looping audio playback with timer
 
@@ -213,6 +218,6 @@ Four mission types for MVP:
 ## Important Implementation Notes
 
 1. **All AI validation is stubbed for MVP** - Image and voice validation uses `Future.delayed` with random success for prototyping
-2. **Mission-based control flow** - Alarm cannot be dismissed until all assigned missions are completed
+2. **Mission-based control flow** - Alarm cannot be dismissed (but will be paused when user are doing mission, if no action detected, alarm will resume) until all assigned missions are completed
 3. **Modular architecture** - Each feature should be independently testable
 4. **Future-proof design** - AI services designed with real API integration in mind
