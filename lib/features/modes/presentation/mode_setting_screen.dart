@@ -44,7 +44,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
   }
 
   Future<void> _handleTypeSelection(ModeType type) async {
-    if (type == _draft.type) {
+    if (_draft.isBuiltIn || type == _draft.type) {
       return;
     }
 
@@ -366,22 +366,42 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
             children: [
               Text('Type', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
-              SegmentedButton<ModeType>(
-                segments: const <ButtonSegment<ModeType>>[
-                  ButtonSegment(
-                    value: ModeType.preSleep,
-                    label: Text('Pre-Sleep'),
+              IgnorePointer(
+                ignoring: _draft.isBuiltIn,
+                child: Opacity(
+                  opacity: _draft.isBuiltIn ? 0.6 : 1,
+                  child: SegmentedButton<ModeType>(
+                    segments: const <ButtonSegment<ModeType>>[
+                      ButtonSegment(
+                        value: ModeType.preSleep,
+                        label: Text('Pre-Sleep'),
+                      ),
+                      ButtonSegment(
+                        value: ModeType.focus,
+                        label: Text('Focus'),
+                      ),
+                      ButtonSegment(
+                        value: ModeType.custom,
+                        label: Text('Custom'),
+                      ),
+                    ],
+                    selected: <ModeType>{_draft.type},
+                    onSelectionChanged: (selection) {
+                      if (selection.isNotEmpty) {
+                        _handleTypeSelection(selection.first);
+                      }
+                    },
                   ),
-                  ButtonSegment(value: ModeType.focus, label: Text('Focus')),
-                  ButtonSegment(value: ModeType.custom, label: Text('Custom')),
-                ],
-                selected: <ModeType>{_draft.type},
-                onSelectionChanged: (selection) {
-                  if (selection.isNotEmpty) {
-                    _handleTypeSelection(selection.first);
-                  }
-                },
+                ),
               ),
+              if (_draft.isBuiltIn)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Built-in modes keep their original type.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 24),
               TextField(
                 controller: _nameController,
