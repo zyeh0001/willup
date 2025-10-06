@@ -5,11 +5,13 @@ import 'package:willup/app/router.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
+import 'package:willup/features/modes/data/modes_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await NotificationService.init();
   await AlarmSchedulerService.init();
+  await ModesRepository.instance.init();
 
   runApp(const MyApp());
 }
@@ -68,7 +70,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void _setupMethodCallHandler() {
     // Listen for navigation callbacks from native
     platform.setMethodCallHandler((call) async {
-      developer.log('Received method call from native: ${call.method}', name: 'AlarmFlow');
+      developer.log(
+        'Received method call from native: ${call.method}',
+        name: 'AlarmFlow',
+      );
       if (call.method == 'navigateToRoute') {
         final route = call.arguments as String?;
         developer.log('Navigating to route: $route', name: 'AlarmFlow');
@@ -89,3 +94,4 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 }
+

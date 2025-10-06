@@ -54,7 +54,7 @@ class _ModesPageState extends State<ModesPage> {
     if (mode.whiteNoise) {
       parts.add('White noise');
     }
-    return parts.join(' â€¢ ');
+    return parts.join(' ¡E ');
   }
 
   Future<void> _openMode(Mode mode) async {
@@ -355,3 +355,6 @@ class _TemplateCard extends StatelessWidget {
     );
   }
 }
+
+
+
