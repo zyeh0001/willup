@@ -7,9 +7,7 @@ import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/modes_page.dart';
-import 'package:willup/features/pre_sleep/pre_sleep_screen.dart';
 import 'package:willup/features/settings/settings_screen.dart';
-import 'package:willup/features/study_mode/study_mode_screen.dart';
 import 'package:willup/shared/widgets/home_screen.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -24,14 +22,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/missions',
       builder: (context, state) => const MissionsScreen(),
-    ),
-    GoRoute(
-      path: '/pre-sleep',
-      builder: (context, state) => const PreSleepScreen(),
-    ),
-    GoRoute(
-      path: '/study-mode',
-      builder: (context, state) => const StudyModeScreen(),
     ),
     GoRoute(
       path: '/modes',
