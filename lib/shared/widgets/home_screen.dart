@@ -101,15 +101,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: Colors.teal[200]!,
                     onTap: () => context.go('/missions'),
                   ),
-                  const SizedBox(height: 12),
-                  _FeatureCard(
-                    icon: Icons.nightlight_round,
-                    title: 'Pre-Sleep Mode',
-                    description: 'Wind down with white noise',
-                    color: Colors.purple[200]!,
-                    onTap: () => context.go('/pre-sleep'),
-                  ),
-                  const SizedBox(height: 12),
                   _FeatureCard(
                     icon: Icons.tune,
                     title: 'Modes',
@@ -117,15 +108,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: Colors.green[300]!,
                     onTap: () => context.push('/modes'),
                   ),
-                  const SizedBox(height: 12),
-                  _FeatureCard(
-                    icon: Icons.school,
-                    title: 'Study Mode',
-                    description: 'Focus with app blocking',
-                    color: Colors.blue[200]!,
-                    onTap: () => context.go('/study-mode'),
-                  ),
-                  const SizedBox(height: 12),
                   _FeatureCard(
                     icon: Icons.settings,
                     title: 'Settings',
@@ -261,4 +243,3 @@ class _FeatureCard extends StatelessWidget {
     );
   }
 }
-
