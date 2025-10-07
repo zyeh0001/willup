@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:willup/shared/widgets/settings_card.dart';
 
 /// Reusable toggleable option card with icon, title, subtitle, and switch.
 /// Used by alarm settings (sound, vibration, snooze) and mode settings
@@ -23,7 +24,7 @@ class OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return SettingsCard(
       child: ListTile(
         leading: Icon(icon),
         title: Text(title),

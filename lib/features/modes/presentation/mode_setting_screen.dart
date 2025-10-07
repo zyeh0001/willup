@@ -5,6 +5,8 @@ import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
+import 'package:willup/shared/widgets/settings_card.dart';
+import 'package:willup/shared/widgets/name_field.dart';
 
 class ModeSettingScreenArgs {
   const ModeSettingScreenArgs({this.mode, this.draft});
@@ -318,7 +320,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
       final days = _draft.schedule.days.map((day) => _dayLabel(day)).join(', ');
       buffer.write(days);
     }
-    buffer.write(' ‧ ');
+    buffer.write(' ??');
     buffer.write(_draft.schedule.time.format());
     return buffer.toString();
   }
@@ -342,13 +344,6 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
       default:
         return 'Day';
     }
-  }
-
-  Widget _buildOptionCard({required Widget child}) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: child,
-    );
   }
 
   @override
@@ -403,13 +398,12 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                   ),
                 ),
               const SizedBox(height: 24),
-              TextField(
+              NameField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Mode name',
-                  hintText: 'Please fill in the mode name',
-                  suffixIcon: Icon(Icons.clear),
-                ),
+                labelText: 'Mode name',
+                hintText: 'Please fill in the mode name',
+                suffixIcon: const Icon(Icons.clear),
+                selectAllOnTap: false,
                 onChanged: (value) {
                   if (_errorMessage != null) {
                     setState(() {
@@ -419,7 +413,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                 },
               ),
               const SizedBox(height: 24),
-              _buildOptionCard(
+              SettingsCard(
                 child: ListTile(
                   onTap: _draft.schedule.enabled ? _openScheduleEditor : null,
                   title: const Text('Schedule'),
@@ -443,7 +437,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              _buildOptionCard(
+              SettingsCard(
                 child: ListTile(
                   title: const Text('Duration'),
                   subtitle: Text(_durationLabel(_draft.duration)),
@@ -452,7 +446,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              _buildOptionCard(
+              SettingsCard(
                 child: ListTile(
                   leading: const Icon(Icons.music_note),
                   title: const Text('White Noise'),
@@ -469,7 +463,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _buildOptionCard(
+              SettingsCard(
                 child: ListTile(
                   onTap: _editBlockedApps,
                   leading: const Icon(Icons.block),
@@ -500,7 +494,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                   ),
                 ),
               const SizedBox(height: 12),
-              _buildOptionCard(
+              SettingsCard(
                 child: SwitchListTile.adaptive(
                   value: _draft.doNotDisturb,
                   onChanged: (value) {
@@ -516,7 +510,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _buildOptionCard(
+              SettingsCard(
                 child: SwitchListTile.adaptive(
                   value: _draft.strictMode,
                   onChanged: (value) {

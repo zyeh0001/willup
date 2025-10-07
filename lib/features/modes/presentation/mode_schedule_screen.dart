@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/shared/widgets/day_selector.dart';
 
 class ModeScheduleScreenArgs {
   const ModeScheduleScreenArgs({required this.schedule});
@@ -18,16 +19,6 @@ class ModeScheduleScreen extends StatefulWidget {
 }
 
 class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
-  static const _daysLabels = <String>[
-    'Sun',
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-  ];
-
   late bool _daily;
   late List<int> _days;
   late DateTime _time;
@@ -44,20 +35,6 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
       final now = DateTime.now();
       _days = <int>[now.weekday % 7];
     }
-  }
-
-  void _toggleDay(int index) {
-    setState(() {
-      if (_days.contains(index)) {
-        if (_days.length > 1) {
-          _days.remove(index);
-        }
-      } else {
-        _days.add(index);
-      }
-      _days.sort();
-      _daily = _days.length == 7;
-    });
   }
 
   ModeSchedule _buildSchedule() {
@@ -114,29 +91,19 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('Repeat Daily'),
-                subtitle: const Text(
+              DaySelector(
+                initialSelectedDays: _days.toSet(),
+                dailyLabel: 'Repeat Daily',
+                dailyDescription: const Text(
                   'Apply this schedule every day of the week',
                 ),
-                value: _daily,
-                onChanged: (value) {
+                minSelectedDays: 1,
+                onDaysChanged: (selection) {
                   setState(() {
-                    _daily = value ?? false;
-                    if (_daily) {
-                      _days = List<int>.generate(7, (index) => index);
-                    }
+                    _days = selection.toList()..sort();
+                    _daily = _days.length == 7;
                   });
                 },
-              ),
-              const SizedBox(height: 12),
-              _DaySelector(
-                days: _days,
-                daily: _daily,
-                labels: _daysLabels,
-                onDayTapped: _toggleDay,
               ),
               const Spacer(),
             ],
@@ -157,63 +124,6 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _DaySelector extends StatelessWidget {
-  const _DaySelector({
-    required this.days,
-    required this.daily,
-    required this.labels,
-    required this.onDayTapped,
-  });
-
-  final List<int> days;
-  final bool daily;
-  final List<String> labels;
-  final ValueChanged<int> onDayTapped;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final selectedSet = days.toSet();
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(labels.length, (index) {
-        final selected = selectedSet.contains(index);
-        final background = selected
-            ? theme.colorScheme.primary
-            : theme.colorScheme.surfaceContainerHighest;
-        final foreground = selected
-            ? theme.colorScheme.onPrimary
-            : theme.colorScheme.onSurfaceVariant;
-        return GestureDetector(
-          onTap: () => onDayTapped(index),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: daily && selectedSet.length == 7
-                  ? theme.colorScheme.primary
-                  : background,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                labels[index],
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: daily && selectedSet.length == 7
-                      ? theme.colorScheme.onPrimary
-                      : foreground,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        );
-      }),
     );
   }
 }

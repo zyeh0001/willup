@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:willup/shared/widgets/name_field.dart';
 
 /// Alarm name input section.
 /// Provides text field for entering alarm name with clear icon.
@@ -9,20 +10,11 @@ class NameSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return NameField(
       controller: controller,
-      decoration: const InputDecoration(
-        hintText: 'Please fill in the alarm name',
-        border: OutlineInputBorder(),
-        suffixIcon: Icon(Icons.clear),
-      ),
-      onTap: () {
-        // Select all text when tapped
-        controller.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: controller.text.length,
-        );
-      },
+      hintText: 'Please fill in the alarm name',
+      suffixIcon: const Icon(Icons.clear),
+      border: const OutlineInputBorder(),
     );
   }
 }
