@@ -320,7 +320,8 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
       final days = _draft.schedule.days.map((day) => _dayLabel(day)).join(', ');
       buffer.write(days);
     }
-    buffer.write(' ??');
+    const separator = ' \u2022 ';
+    buffer.write(separator);
     buffer.write(_draft.schedule.time.format());
     return buffer.toString();
   }
