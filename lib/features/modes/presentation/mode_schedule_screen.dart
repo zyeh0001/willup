@@ -26,15 +26,14 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
   @override
   void initState() {
     super.initState();
-    _daily = widget.args.schedule.daily;
-    _days = List<int>.from(widget.args.schedule.days);
+    final initialDays = widget.args.schedule.daily
+        ? List<int>.generate(7, (index) => index)
+        : List<int>.from(widget.args.schedule.days);
+    initialDays.sort();
+    _days = initialDays;
+    _daily = widget.args.schedule.daily || _days.length == 7;
     final hour24 = widget.args.schedule.time.hour24;
     _time = DateTime(2020, 1, 1, hour24, widget.args.schedule.time.minute);
-
-    if (_days.isEmpty) {
-      final now = DateTime.now();
-      _days = <int>[now.weekday % 7];
-    }
   }
 
   ModeSchedule _buildSchedule() {
@@ -44,9 +43,10 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
     if (hour12 == 0) {
       hour12 = 12;
     }
+    final isDaily = _daily || _days.length == 7;
     return widget.args.schedule.copyWith(
-      daily: _daily,
-      days: _daily
+      daily: isDaily,
+      days: isDaily
           ? List<int>.generate(7, (index) => index)
           : List<int>.from(_days),
       time: widget.args.schedule.time.copyWith(
@@ -97,7 +97,7 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
                 dailyDescription: const Text(
                   'Apply this schedule every day of the week',
                 ),
-                minSelectedDays: 1,
+                minSelectedDays: 0,
                 onDaysChanged: (selection) {
                   setState(() {
                     _days = selection.toList()..sort();

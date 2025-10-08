@@ -63,19 +63,25 @@ class _ModesPageState extends State<ModesPage> {
     if (!schedule.enabled) {
       return 'Schedule off';
     }
-    final buffer = StringBuffer();
+    final timeLabel = schedule.time.format();
     if (schedule.daily) {
-      buffer.write('Daily');
-    } else if (schedule.days.isNotEmpty) {
-      final sortedDays = List<int>.from(schedule.days)..sort();
-      buffer.write(sortedDays.map(_dayLabel).join(', '));
-    } else {
-      buffer.write('No days selected');
+      return 'Daily \u2022 $timeLabel';
     }
-    const separator = ' \u2022 ';
-    buffer.write(separator);
-    buffer.write(schedule.time.format());
-    return buffer.toString();
+    if (schedule.days.isEmpty) {
+      final now = DateTime.now();
+      final todayOccurrence = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        schedule.time.hour24,
+        schedule.time.minute,
+      );
+      final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
+      return '$dayLabel \u2022 $timeLabel';
+    }
+    final sortedDays = List<int>.from(schedule.days)..sort();
+    final dayLabel = sortedDays.map(_dayLabel).join(', ');
+    return '$dayLabel \u2022 $timeLabel';
   }
 
   String _dayLabel(int day) {
