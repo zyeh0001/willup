@@ -58,6 +58,47 @@ class _ModesPageState extends State<ModesPage> {
     return parts.join(separator);
   }
 
+  String _scheduleLabel(Mode mode) {
+    final schedule = mode.schedule;
+    if (!schedule.enabled) {
+      return 'Schedule off';
+    }
+    final buffer = StringBuffer();
+    if (schedule.daily) {
+      buffer.write('Daily');
+    } else if (schedule.days.isNotEmpty) {
+      final sortedDays = List<int>.from(schedule.days)..sort();
+      buffer.write(sortedDays.map(_dayLabel).join(', '));
+    } else {
+      buffer.write('No days selected');
+    }
+    const separator = ' \u2022 ';
+    buffer.write(separator);
+    buffer.write(schedule.time.format());
+    return buffer.toString();
+  }
+
+  String _dayLabel(int day) {
+    switch (day) {
+      case 0:
+        return 'Sun';
+      case 1:
+        return 'Mon';
+      case 2:
+        return 'Tue';
+      case 3:
+        return 'Wed';
+      case 4:
+        return 'Thu';
+      case 5:
+        return 'Fri';
+      case 6:
+        return 'Sat';
+      default:
+        return 'Day';
+    }
+  }
+
   Future<void> _openMode(Mode mode) async {
     final result = await context.push<bool>(
       '/modes/edit',
@@ -113,6 +154,22 @@ class _ModesPageState extends State<ModesPage> {
 
   void _startMode(Mode mode) {
     context.push('/modes/session', extra: mode);
+  }
+
+  Future<void> _onScheduleToggle(Mode mode, bool enabled) async {
+    final updated = mode.copyWith(
+      schedule: mode.schedule.copyWith(enabled: enabled),
+    );
+    await _repository.upsert(updated);
+    if (!mounted) {
+      return;
+    }
+    final message = enabled
+        ? 'Schedule enabled for ${mode.name}'
+        : 'Schedule disabled for ${mode.name}';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _createMode() async {
@@ -204,8 +261,12 @@ class _ModesPageState extends State<ModesPage> {
                         mode: mode,
                         icon: _iconForMode(mode),
                         subtitle: _subtitleForMode(mode),
+                        scheduleLabel: _scheduleLabel(mode),
+                        scheduleEnabled: mode.schedule.enabled,
                         onTap: () => _openMode(mode),
                         onStart: () => _startMode(mode),
+                        onScheduleToggle: (enabled) =>
+                            _onScheduleToggle(mode, enabled),
                         onDelete: mode.isBuiltIn
                             ? null
                             : () => _deleteMode(mode),
@@ -231,16 +292,22 @@ class _ModeListTile extends StatelessWidget {
     required this.mode,
     required this.icon,
     required this.subtitle,
+    required this.scheduleLabel,
+    required this.scheduleEnabled,
     required this.onTap,
     required this.onStart,
+    required this.onScheduleToggle,
     this.onDelete,
   });
 
   final Mode mode;
   final IconData icon;
   final String subtitle;
+  final String scheduleLabel;
+  final bool scheduleEnabled;
   final VoidCallback onTap;
   final VoidCallback onStart;
+  final ValueChanged<bool> onScheduleToggle;
   final VoidCallback? onDelete;
 
   @override
@@ -270,6 +337,21 @@ class _ModeListTile extends StatelessWidget {
                         Text(mode.name, style: theme.textTheme.titleMedium),
                         const SizedBox(height: 4),
                         Text(subtitle, style: theme.textTheme.bodyMedium),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                scheduleLabel,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                            Switch.adaptive(
+                              value: scheduleEnabled,
+                              onChanged: onScheduleToggle,
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
