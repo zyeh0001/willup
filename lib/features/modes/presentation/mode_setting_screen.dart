@@ -313,17 +313,28 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
     if (!_draft.schedule.enabled) {
       return 'Disabled';
     }
-    final buffer = StringBuffer();
-    if (_draft.schedule.daily) {
-      buffer.write('Daily');
-    } else {
-      final days = _draft.schedule.days.map((day) => _dayLabel(day)).join(', ');
-      buffer.write(days);
+    final schedule = _draft.schedule;
+    final timeLabel = schedule.time.format();
+    if (schedule.daily) {
+      return 'Daily \u2022 $timeLabel';
     }
-    const separator = ' \u2022 ';
-    buffer.write(separator);
-    buffer.write(_draft.schedule.time.format());
-    return buffer.toString();
+    if (schedule.days.isEmpty) {
+      final now = DateTime.now();
+      final todayOccurrence = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        schedule.time.hour24,
+        schedule.time.minute,
+      );
+      final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
+      return '$dayLabel \u2022 $timeLabel';
+    }
+    final dayLabels = schedule.days.map((day) => _dayLabel(day)).join(', ');
+    if (dayLabels.isEmpty) {
+      return timeLabel;
+    }
+    return '$dayLabels \u2022 $timeLabel';
   }
 
   String _dayLabel(int day) {

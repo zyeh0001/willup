@@ -42,6 +42,9 @@ class _DaySelectorState extends State<DaySelector> {
   }
 
   Set<int> _fallbackDays() {
+    if (widget.minSelectedDays == 0) {
+      return <int>{};
+    }
     final fallback = <int>{};
     for (
       var day = 0;
