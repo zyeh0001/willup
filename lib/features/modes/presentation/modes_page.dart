@@ -285,6 +285,22 @@ class _ModesPageState extends State<ModesPage> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _onScheduleToggle(Mode mode, bool enabled) async {
+    final updated = mode.copyWith(
+      schedule: mode.schedule.copyWith(enabled: enabled),
+    );
+    await _repository.upsert(updated);
+    if (!mounted) {
+      return;
+    }
+    final message = enabled
+        ? 'Schedule enabled for ${mode.name}'
+        : 'Schedule disabled for ${mode.name}';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _createMode() async {
     final template = await showModalBottomSheet<ModeType>(
       context: context,
@@ -426,6 +442,8 @@ class _ModeListTile extends StatelessWidget {
     required this.subtitle,
     required this.scheduleLabel,
     required this.scheduleEnabled,
+    required this.scheduleLabel,
+    required this.scheduleEnabled,
     required this.onTap,
     required this.onScheduleToggle,
     this.onDelete,
@@ -434,6 +452,8 @@ class _ModeListTile extends StatelessWidget {
   final Mode mode;
   final IconData icon;
   final String subtitle;
+  final String scheduleLabel;
+  final bool scheduleEnabled;
   final String scheduleLabel;
   final bool scheduleEnabled;
   final VoidCallback onTap;
