@@ -15,6 +15,7 @@ class ModesPage extends StatefulWidget {
 class _ModesPageState extends State<ModesPage> {
   final ModesRepository _repository = ModesRepository.instance;
   bool _loading = true;
+  String? _quickStartModeId;
 
   @override
   void initState() {
@@ -24,7 +25,14 @@ class _ModesPageState extends State<ModesPage> {
 
   Future<void> _initialize() async {
     await _repository.init();
+    if (!mounted) {
+      return;
+    }
+    final availableModes = _repository.modes.value;
     setState(() {
+      _quickStartModeId ??= availableModes.isNotEmpty
+          ? availableModes.first.id
+          : null;
       _loading = false;
     });
   }
@@ -41,21 +49,120 @@ class _ModesPageState extends State<ModesPage> {
   }
 
   String _subtitleForMode(Mode mode) {
-    final durationMinutes = mode.duration.inMinutes;
-    final hours = durationMinutes ~/ 60;
-    final minutes = durationMinutes % 60;
+    final duration = mode.duration;
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
     final parts = <String>[];
     if (hours > 0) {
-      parts.add('${hours}h');
-    }
-    if (minutes > 0 || hours == 0) {
-      parts.add('$minutes min');
+      final buffer = StringBuffer('${hours}h');
+      if (minutes > 0) {
+        buffer.write(' ${minutes}m');
+      }
+      parts.add(buffer.toString());
+    } else {
+      parts.add('${minutes} min');
     }
     if (mode.whiteNoise) {
       parts.add('White noise');
     }
-    const separator = ' \u2022 ';
-    return parts.join(separator);
+    return parts.join(' \u2022 ');
+  }
+
+  Mode? _selectedQuickStartMode(List<Mode> modes) {
+    if (modes.isEmpty) {
+      return null;
+    }
+    if (_quickStartModeId != null) {
+      for (final mode in modes) {
+        if (mode.id == _quickStartModeId) {
+          return mode;
+        }
+      }
+    }
+    return modes.first;
+  }
+
+  Widget _buildQuickStartSection(List<Mode> modes) {
+    final theme = Theme.of(context);
+    final selectedMode = _selectedQuickStartMode(modes);
+
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Quick Start', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            if (modes.isEmpty)
+              const Text(
+                'No modes available yet. Create a mode to get started.',
+              )
+            else ...[
+              DropdownButtonFormField<String>(
+                value: selectedMode?.id,
+                items: modes
+                    .map(
+                      (mode) => DropdownMenuItem<String>(
+                        value: mode.id,
+                        child: Text(mode.name),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _quickStartModeId = value;
+                  });
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Choose a mode',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (selectedMode != null) ...[
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      child: Icon(_iconForMode(selectedMode), size: 28),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            selectedMode.name,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _subtitleForMode(selectedMode),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    FilledButton(
+                      onPressed: () => _startQuickStartMode(selectedMode),
+                      child: const Text('Start'),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _startQuickStartMode(Mode mode) {
+    _startMode(mode);
   }
 
   String _scheduleLabel(Mode mode) {
@@ -256,31 +363,50 @@ class _ModesPageState extends State<ModesPage> {
             : ValueListenableBuilder<List<Mode>>(
                 valueListenable: _repository.modes,
                 builder: (context, modes, _) {
+                  final theme = Theme.of(context);
+                  final children = <Widget>[
+                    _buildQuickStartSection(modes),
+                    const SizedBox(height: 24),
+                    Text('Schedules', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 12),
+                  ];
+
                   if (modes.isEmpty) {
-                    return const Center(child: Text('No modes yet'));
-                  }
-                  return ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemBuilder: (context, index) {
+                    children.add(
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 32),
+                          child: const Text('No modes yet'),
+                        ),
+                      ),
+                    );
+                  } else {
+                    for (var index = 0; index < modes.length; index++) {
                       final mode = modes[index];
-                      return _ModeListTile(
-                        mode: mode,
-                        icon: _iconForMode(mode),
-                        subtitle: _subtitleForMode(mode),
-                        scheduleLabel: _scheduleLabel(mode),
-                        scheduleEnabled: mode.schedule.enabled,
-                        onTap: () => _openMode(mode),
-                        onStart: () => _startMode(mode),
-                        onScheduleToggle: (enabled) =>
-                            _onScheduleToggle(mode, enabled),
-                        onDelete: mode.isBuiltIn
-                            ? null
-                            : () => _deleteMode(mode),
+                      children.add(
+                        _ModeListTile(
+                          mode: mode,
+                          icon: _iconForMode(mode),
+                          subtitle: _subtitleForMode(mode),
+                          scheduleLabel: _scheduleLabel(mode),
+                          scheduleEnabled: mode.schedule.enabled,
+                          onTap: () => _openMode(mode),
+                          onScheduleToggle: (enabled) =>
+                              _onScheduleToggle(mode, enabled),
+                          onDelete: mode.isBuiltIn
+                              ? null
+                              : () => _deleteMode(mode),
+                        ),
                       );
-                    },
-                    separatorBuilder: (context, _) =>
-                        const SizedBox(height: 12),
-                    itemCount: modes.length,
+                      if (index != modes.length - 1) {
+                        children.add(const SizedBox(height: 12));
+                      }
+                    }
+                  }
+
+                  return ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: children,
                   );
                 },
               ),
@@ -301,7 +427,6 @@ class _ModeListTile extends StatelessWidget {
     required this.scheduleLabel,
     required this.scheduleEnabled,
     required this.onTap,
-    required this.onStart,
     required this.onScheduleToggle,
     this.onDelete,
   });
@@ -312,14 +437,12 @@ class _ModeListTile extends StatelessWidget {
   final String scheduleLabel;
   final bool scheduleEnabled;
   final VoidCallback onTap;
-  final VoidCallback onStart;
   final ValueChanged<bool> onScheduleToggle;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final canDelete = onDelete != null;
 
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -329,29 +452,69 @@ class _ModeListTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Icon
                   CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
                   const SizedBox(width: 16),
+                  // Content
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(mode.name, style: theme.textTheme.titleMedium),
-                        const SizedBox(height: 4),
-                        Text(subtitle, style: theme.textTheme.bodyMedium),
-                        const SizedBox(height: 8),
+                        // ROW 1: (Name + Subtitle)  |  ⋮ menu
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Left: Name + Subtitle stacked
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    mode.name,
+                                    style: theme.textTheme.titleMedium,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle,
+                                    style: theme.textTheme.bodyMedium,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // Right: menu
+                            if (onDelete != null)
+                              PopupMenuButton<String>(
+                                onSelected: (_) => onDelete?.call(),
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Delete'),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                        // ROW 2: schedule info  |  switch
                         Row(
                           children: [
+                            // Left: schedule label
                             Expanded(
                               child: Text(
                                 scheduleLabel,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall,
                               ),
                             ),
+                            const SizedBox(width: 12),
+                            // Right: switch
                             Switch.adaptive(
                               value: scheduleEnabled,
                               onChanged: onScheduleToggle,
@@ -360,23 +523,6 @@ class _ModeListTile extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ),
-                  if (canDelete)
-                    PopupMenuButton<String>(
-                      onSelected: (_) => onDelete?.call(),
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'delete', child: Text('Delete')),
-                      ],
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Spacer(),
-                  FilledButton.tonal(
-                    onPressed: onStart,
-                    child: const Text('Start Now'),
                   ),
                 ],
               ),
