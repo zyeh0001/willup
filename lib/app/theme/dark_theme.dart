@@ -153,7 +153,7 @@ final ThemeData darkTheme = ThemeData(
     }),
     trackColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.selected)) {
-        return AppColors.primaryA10.withOpacity(0.5);
+        return AppColors.primaryA10.withValues(alpha: 0.5);
       }
       return AppColors.surfaceA40;
     }),

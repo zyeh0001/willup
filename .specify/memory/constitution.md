@@ -1,26 +1,35 @@
 <!--
 SYNC IMPACT REPORT
 
-Version Change: 1.1.0 → 1.1.1
-Constitution Type: PATCH (Clarification of theming requirements in Development Standards)
+Version Change: 1.1.1 → 1.2.0
+Constitution Type: MINOR (New principle added + material updates to existing principles)
 
 Sections Modified:
-- Development Standards - CLARIFIED (added UI/Theming section with strict theme adherence rule)
+- Principle V (MVP Simplicity) - UPDATED: Fixed mission types from 4 to 3 (removed water photo)
+- Principle VI (NEW) - ADDED: Comprehensive Modes System Architecture principle
+- Development Standards - UPDATED: Mode Implementation section with detailed modes feature specs
+- Quality Gates - UPDATED: Added modes-specific checks for strict mode, quick start, app blocking
 
 New Requirements:
-- All widgets and components MUST strictly follow configured theme
-- Hardcoded colors, fonts, or spacing forbidden
-- Theme values accessed via Theme.of(context) or theme extensions
+- Modes system MUST support three mode types (Pre-Sleep, Focus, Custom)
+- Modes MUST support scheduled OR timer-only activation
+- Strict mode MUST persist through app termination
+- Quick start MUST be available at top of modes page
+- In-mode screen MUST hide pause/stop buttons in strict mode
+- App blocking MUST trigger in-mode screen overlay
+- Only 3 mission types allowed (shake, mirror selfie, repeat sentence)
 
 Templates Status:
-✅ spec-template.md - No changes needed, remains aligned
-✅ plan-template.md - No changes needed, theme compliance implicit in quality gates
-✅ tasks-template.md - No changes needed, applies to implementation tasks
-✅ CLAUDE.md - No changes needed, theme details in app/theme/ structure
+✅ spec-template.md - No changes needed, modes features will be specified in feature specs
+✅ plan-template.md - No changes needed, modes implementation covered in quality gates
+✅ tasks-template.md - No changes needed, applies to modes implementation tasks
+⚠️ CLAUDE.md - REQUIRES UPDATE: Detailed UI specifications for modes and alarm features
 
-Follow-up TODOs: None
+Follow-up TODOs:
+- Update CLAUDE.md with comprehensive modes feature details
+- Update CLAUDE.md with detailed alarm UI specifications (day indicators, card layout)
 
-Rationale: Adding explicit theme consistency requirement to Development Standards. This is a clarification/addition to existing standards rather than a new principle, warranting a PATCH version bump.
+Rationale: Adding new Modes System Architecture principle represents a MINOR version bump per governance policy. This principle is essential to the app's dual-feature architecture (mission alarms + modes) and was insufficiently covered in previous version. Also corrected mission types count to align with MVP scope.
 -->
 
 # WillUp Constitution
@@ -94,10 +103,39 @@ Rationale: Adding explicit theme consistency requirement to Development Standard
 - Service interfaces designed for future API drop-in replacement
 - Affirmations hardcoded from pool of 10-20 sentences
 - Voice validation uses speech-to-text + string similarity (≥70% match threshold)
-- Focus on 4 core mission types: shake (configurable target, default 50), mirror selfie, water photo, voice affirmation
+- Focus on 3 core mission types only: shake (configurable target, default 50), mirror selfie (front-facing camera), repeat sentence (voice recording)
 - NO additional mission types, modes, or features outside MVP scope
 
 **Rationale**: MVP-first approach accelerates time to market while maintaining architecture that supports future enhancements. Stubbed AI services allow testing the user experience without costly API integrations, while interface-based design ensures seamless future upgrades.
+
+### VI. Modes System Architecture
+
+**Rule**: The modes system MUST support three mode types (Pre-Sleep, Focus, Custom) with flexible activation methods (scheduled OR timer-only), app blocking, white noise, do-not-disturb, and strict mode enforcement. Modes MUST persist across app lifecycle in strict mode.
+
+**Implementation**:
+- **Mode Types**: Pre-Sleep (prefilled config), Focus (prefilled config), Custom (user-defined)
+- **Activation Methods**:
+  - Scheduled modes: Fire notification at set time + days, user clicks notification to activate
+  - Timer-only modes: No schedule, activated immediately via quick start
+  - Scheduled modes can also be quick-started for one-time immediate activation
+- **Mode Configuration**:
+  - Name (prefilled based on type or custom)
+  - Schedule (time + days) OR timer duration (mutually exclusive)
+  - Blocked apps (requires accessibility permission)
+  - White noise (audio + volume)
+  - Do Not Disturb (silence notifications)
+  - Strict mode (no pause/stop, persists through app termination)
+- **In-Mode Screen Behavior**:
+  - Shows current time OR countdown timer
+  - White noise animation in corner
+  - Pause/Stop buttons (hidden if strict mode enabled)
+  - Mute button for white noise
+  - Appears full-screen when user tries to open blocked app
+  - Persists even if app terminated in background (strict mode only)
+- **Quick Start**: Top section of modes page allowing immediate activation of any mode
+- **Mode Cards**: Display next start time, duration, toggle for scheduled modes
+
+**Rationale**: The modes system provides the second core value proposition of WillUp - helping users "own their morning" by supporting healthy sleep habits and focused work sessions. Strict mode persistence ensures the app cannot be bypassed during critical pre-sleep or focus periods, while quick start provides flexibility for ad-hoc mode usage.
 
 ## Development Standards
 
@@ -119,9 +157,11 @@ Rationale: Adding explicit theme consistency requirement to Development Standard
 - Any deviation from theme MUST be justified and approved in PR review
 
 **Mode Implementation**:
-- **Pre-Sleep Mode**: Notification-based trigger at scheduled time, user clicks notification to activate mode, displays lock screen with countdown timer and white noise icon animation, blocks configured apps
-- **Study Mode**: Timer-based (user-configured duration, e.g., 3hr), activates immediately on start, displays lock screen with countdown timer and white noise icon animation, blocks configured apps
-- **Lock Screen**: Both modes use full-screen lock UI showing remaining time/timer and animated icons matching selected white noise theme
+- **Modes Page**: Lists existing mode cards with preview (next start time, duration, toggle for scheduled modes), quick start section at top for immediate activation
+- **Create/Edit Mode**: Configure mode type (Pre-Sleep/Focus/Custom), name (prefilled by type), schedule (time + days) OR timer-only (duration without schedule), blocked apps, white noise, do-not-disturb, strict mode
+- **In-Mode Screen**: Full-screen UI showing current time or countdown, white noise animation in corner, pause/stop buttons (hidden in strict mode), mute button, appears when user tries to open blocked app
+- **App Blocking**: Uses accessibility service (Android) or Screen Time API (iOS), triggers in-mode screen overlay when blocked app accessed
+- **Strict Mode**: Removes pause/stop buttons, persists mode even if app terminated, only timer completion exits mode
 
 **Code Quality**:
 - Linting enforced via `flutter_lints` package
@@ -146,16 +186,19 @@ Rationale: Adding explicit theme consistency requirement to Development Standard
 - [ ] Tests written before implementation
 - [ ] All UI components use theme values (no hardcoded colors/fonts/spacing)
 - [ ] Mission pause/resume and inactivity detection implemented (if alarm-related)
-- [ ] Platform permissions properly handled
-- [ ] No MVP scope creep (AI services remain stubbed)
+- [ ] Platform permissions properly handled (camera, microphone, notifications, accessibility)
+- [ ] No MVP scope creep (AI services remain stubbed, only 3 mission types)
 - [ ] Code coverage ≥70% for business logic
 
 **Pre-Release**:
 - [ ] Integration tests verify alarm pause/resume lifecycle and 30-second timeout
-- [ ] Pre-Sleep and Study Mode lock screens tested with timers and animations
-- [ ] Platform-specific functionality tested on real devices
+- [ ] Modes system tested: scheduled activation, quick start, timer-only modes
+- [ ] Strict mode persistence verified (survives app termination)
+- [ ] App blocking overlay triggers when blocked apps accessed
+- [ ] In-mode screen shows/hides pause/stop buttons correctly based on strict mode
+- [ ] Platform-specific functionality tested on real devices (Android & iOS)
 - [ ] Wake lock and notification persistence verified
-- [ ] Mission completion flow tested end-to-end
+- [ ] Mission completion flow tested end-to-end (all 3 mission types)
 - [ ] Performance acceptable on mid-range devices (target: 60fps UI)
 
 ## Governance
@@ -183,4 +226,4 @@ Rationale: Adding explicit theme consistency requirement to Development Standard
 - Constitution defines "what" and "why", agent files define "how"
 - Constitution updates MUST sync with agent files to maintain consistency
 
-**Version**: 1.1.1 | **Ratified**: 2025-10-06 | **Last Amended**: 2025-10-06
+**Version**: 1.2.0 | **Ratified**: 2025-10-06 | **Last Amended**: 2025-10-11

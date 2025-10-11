@@ -26,7 +26,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
 
   final TextEditingController _alarmNameController = TextEditingController();
 
-  List<String> _missions = ['Shake phone 50 times'];
+  final List<String> _missions = ['Shake phone 50 times'];
 
   bool _alarmSoundEnabled = true;
   bool _vibrationEnabled = true;

@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**WillUp** is a mission-based alarm clock app designed to train willpower and help users own their morning. The app forces users to complete real-world tasks (mirror selfie, shake phone, voice affirmations, etc.) to turn off alarms. It also includes pre-sleep and study modes with app blocking and white noise playback.
+**WillUp** is a mission-based alarm clock app designed to train willpower and help users own their morning. The app has two core features:
+1. **Mission Alarms**: Alarms that require completing real-world tasks (mirror selfie, shake phone, voice affirmations) before dismissal
+2. **Modes**: Pre-sleep, Focus, and custom modes with app blocking, white noise, and do-not-disturb capabilities
 
 - **Tagline:** Train your will. Own your morning.
 - **Framework:** Flutter 3.35.5 (stable channel)
@@ -85,31 +87,41 @@ flutter clean
 ```
 lib/
 ├── features/
-│   ├── alarm/           # Core alarm scheduling and triggering
-│   ├── missions/        # Mission engine (shake, selfie, water, voice)
-│   ├── pre_sleep/       # Pre-sleep mode and routines
-│   ├── study_mode/      # Study mode with app blocking
-│   ├── settings/        # User preferences and configuration
-│   └── onboarding/      # First-time user experience
-├── shared/              # Shared widgets and utilities
+│   ├── alarm/
+│   │   ├── presentation/        # Alarms list, edit/create alarm, alarm ringing screen
+│   │   ├── models/              # Alarm model (time, name, days, missions, sound, vibration, snooze, extra load)
+│   │   ├── providers/           # Alarm state management
+│   │   └── services/            # Alarm scheduling and triggering
+│   ├── missions/
+│   │   ├── presentation/        # Mission selection, mission detail modal, mission execution screens
+│   │   ├── models/              # Mission models (shake, selfie, voice)
+│   │   ├── providers/           # Mission state and progress tracking
+│   │   └── services/            # Mission validation (AI stub for selfie, shake counter, voice matching)
+│   ├── modes/
+│   │   ├── presentation/        # Modes list, create/edit mode, in-mode screen, quick start
+│   │   ├── models/              # Mode model (name, schedule/timer, apps, white noise, DND, strict mode)
+│   │   ├── providers/           # Mode state management
+│   │   └── services/            # App blocking, white noise playback, DND control
+│   └── settings/                # User preferences and configuration
+├── shared/                      # Shared widgets and utilities
 ├── core/
-│   ├── services/        # Business logic services (AI validation, notifications)
-│   ├── models/          # Data models (Mission, Alarm, etc.)
-│   └── utils/           # Helper functions and constants
+│   ├── services/                # Business logic services (AI validation, notifications, permissions)
+│   ├── models/                  # Shared data models
+│   └── utils/                   # Helper functions and constants
 └── app/
-    ├── theme/           # App theming and branding
-    └── router.dart      # go_router configuration
+    ├── theme/                   # App theming (dark theme only for MVP)
+    └── router.dart              # go_router configuration (alarm/modes tabs)
 
 test/
-  widget_test.dart       # Widget tests
+  widget_test.dart               # Widget tests
 
 Platform-specific:
-android/                 # Android native code (alarm permissions, accessibility service)
-ios/                     # iOS native code (notification handling)
-web/                     # Web platform code
-linux/                   # Linux platform-specific code
-macos/                   # macOS platform-specific code
-windows/                 # Windows platform-specific code
+android/                         # Android native code (alarm permissions, accessibility service for app blocking)
+ios/                             # iOS native code (notification handling, screen time API for app blocking)
+web/                             # Web platform code
+linux/                           # Linux platform-specific code
+macos/                           # macOS platform-specific code
+windows/                         # Windows platform-specific code
 ```
 
 ### Current Structure
@@ -125,36 +137,124 @@ test/
 
 ### Core Concepts
 
-WillUp is built around a **mission-based alarm flow**:
- `Alarm rings → Users are asked to completes tasks → Alarm pause (will start ringing if no action detected in 30 seconds) -> Tasks validated → Alarm stops`
+WillUp has **two main features** with distinct user flows:
+
+#### 1. Mission-Based Alarm Flow
+`Alarm rings → User clicks "Start Mission" → Alarm pauses → 30-second inactivity timer starts → User completes mission → Mission validated → Alarm dismissed`
+
+**Timeout behavior**: If no mission activity detected within 30 seconds, alarm resumes ringing and user returns to alarm ringing screen. User must click "Start Mission" again to retry.
+
+#### 2. Modes System Flow
+**Scheduled Mode**: `Time matches schedule → Notification fires → User clicks notification → In-mode screen shown → Mode runs with app blocking/white noise/DND → Timer ends → Mode exits`
+
+**Quick Start Mode**: `User selects mode from quick start section → In-mode screen shown immediately → Mode runs → Timer ends or user stops → Mode exits`
+
+**Note**: Scheduled modes can also be quick-started for one-time immediate activation without waiting for scheduled time.
+
 ### Key Components (Planned)
+
 #### Theming
--  Only dark theme for MVP, for all UI use the theme to make sure design is consistent throughout the whole app 
-#### Alarm System
-- **AlarmSchedulingEngine**: Uses `flutter_local_notifications` to schedule alarms that trigger even when app is backgrounded or killed
-- **AlarmScreen**: Full-screen UI with wake lock, non-dismissable notification, back button disabled
-- **Mission Progress Tracker**: Shows completion status of all required missions
+- **Dark theme only** for MVP - all UI must use theme values from `app/theme/` (no hardcoded colors/fonts/spacing)
+
+#### Alarm Feature
+**Pages**:
+- **Alarms List (Home)**: Default home page, shows alarm cards with:
+  - Preview text: alarm time, alarm name, scheduled days
+  - Day indicator: Single day shows full name (e.g., "SUN"), multiple days show first letter with dots above selected days (M•T•W pattern with • above M, T, W)
+  - Toggle switch to enable/disable alarm
+  - Add button (bottom-right corner) navigates to Create Alarm
+  - Tapping card navigates to Edit Alarm
+- **Edit/Create Alarm**: Configure:
+  1. Alarm time with AM/PM selector
+  2. Days of week
+  3. Alarm name
+  4. Wake-up missions (max 3) - clicking navigates to Mission Selection page
+  5. Alarm sound: default OS system ringtones, app-provided options, or user's local music
+  6. Vibration toggle
+  7. Snooze option toggle
+  8. Extra load toggle: gradually increases alarm volume from low to maximum
+- **Mission Selection**: Separate page showing list of available missions:
+  - 3 mission types: Take a selfie in front of mirror, Repeat sentence, Shake phone
+  - Tapping mission card opens bottom sheet modal showing:
+    - Example section at top
+    - Configuration section for mission-specific settings
+    - "Try Now" button to test the mission
+    - "Save" button to select the mission
+- **Alarm Ringing Screen**: Full-screen UI with wake lock
+  - "Snooze" button (if snooze enabled in config)
+  - "Start Mission" button
+  - Back button disabled, screen non-dismissable
+- **Mission Execution Screens**: Real-time progress display for:
+  - Shake mission: shake counter progress
+  - Selfie mission: camera preview with validation feedback
+  - Voice mission: recording indicator and sentence display
+
+**Models**:
+- Alarm: time, name, days[], missions[] (max 3), sound, vibration, snooze, extraLoad
+
+**Services**:
+- AlarmSchedulingEngine: Uses `flutter_local_notifications` for background/killed app support
+- MissionTimer: 30-second inactivity detection during mission pause
 
 #### Mission Engine
-Four mission types for MVP:
-1. **Shake Mission**: Count accelerometer shake events (target: 50 shakes, configurable)
-2. **Mirror Selfie Mission**: Capture front-facing selfie, validate with AI stub
-3. **Water Photo Mission**: Capture image of water glass, validate with AI stub
-4. **Voice Affirmation Mission**: Record and match 3 motivational sentences using speech-to-text
+**Three mission types for MVP**:
+1. **Mirror Selfie Mission**: Front-facing camera capture, AI validation (stubbed with random success)
+2. **Repeat Sentence Mission**: Voice recording + speech-to-text matching (≥70% similarity threshold)
+3. **Shake Mission**: Accelerometer-based shake detection (configurable target, default 50)
 
-#### AI Integration (Stubbed for MVP)
-- **AIValidationService**: Stubbed methods for image validation with simulated latency
-- **AffirmationGenerator**: Hardcoded pool of 10-20 motivational sentences, randomly selected
-- **VoiceValidator**: Speech-to-text + string similarity matching (≥70% threshold)
+**Note**: Water Photo mission removed from MVP scope per updated requirements
 
-#### Pre-Sleep Mode
-- **Alarm based**: Fires an notification to user on a set up time, user click notification to start pre-sleep mode
-- **App Blocking**: Custom overlay blocking specified apps (future: Android Accessibility Service)
-- **White Noise Player**: Uses `just_audio` for looping audio playback with timer
+**AI Integration (Stubbed for MVP)**:
+- AIValidationService: Stubbed image validation with `Future.delayed` and random success
+- VoiceValidator: Speech-to-text + string similarity matching
+- SentenceGenerator: Hardcoded pool of 10-20 motivational sentences
 
-#### Study Mode
-- **App Blocking**: Custom overlay blocking specified apps (future: Android Accessibility Service)
-- **White Noise Player**: Uses `just_audio` for looping audio playback with timer
+#### Modes Feature
+**Pages**:
+- **Modes List**: Shows mode cards with preview information:
+  - Next start time (for scheduled modes)
+  - Mode duration
+  - Toggle/radio button to turn on scheduled modes
+  - Quick Start section at TOP of page for immediate mode activation (allows starting any mode, including scheduled ones, without waiting)
+  - Add button navigates to Create Mode
+  - Tapping mode card navigates to Edit Mode
+- **Create/Edit Mode**: Select type (Pre-sleep/Focus/Custom), then configure:
+  1. Name - prefilled based on type selection:
+     - "Pre-sleep" for Pre-sleep mode
+     - "Focus" for Focus mode
+     - User-defined for Custom mode
+  2. Schedule: time + days of week OR timer-only (duration without schedule) - mutually exclusive options
+     - Scheduled: mode starts at specific time on selected days (requires user to click notification)
+     - Timer-only: mode requires manual activation via quick start, runs for specified duration
+  3. App blocking: select apps to block during mode (requires accessibility permission)
+  4. White noise: select sound and volume level
+  5. Do Not Disturb: toggle to silence notifications during mode
+  6. Strict mode: toggle to disable pause/stop buttons (mode cannot be exited early, persists through app termination)
+- **In-Mode Screen**: Full-screen UI showing:
+  - Current time OR countdown timer (depending on mode type)
+  - White noise animation at corner of screen
+  - Pause button (hidden if strict mode enabled)
+  - Stop button (hidden if strict mode enabled)
+  - Mute button for white noise (always visible)
+  - Appears full-screen automatically when user tries to open a blocked app
+  - In strict mode: persists even if user terminates app in background, only timer completion exits mode
+
+**Mode Activation Flows**:
+- **Scheduled Mode Normal Flow**: Time matches schedule → notification fires → user clicks notification → in-mode screen appears
+- **Quick Start Flow**: User selects mode from quick start section → in-mode screen appears immediately
+- **Using Phone During Mode**: User can still use phone, but blocked apps trigger in-mode screen overlay to prevent access
+
+**Models**:
+- Mode: name, schedule (time, days[]) OR timerDuration, blockedApps[], whiteNoise, doNotDisturb, strictMode
+
+**Services**:
+- AppBlockingService: Overlay system for blocking apps (Android Accessibility Service / iOS Screen Time API)
+  - Detects when user tries to open blocked app
+  - Triggers in-mode screen to appear full-screen
+  - In strict mode: ensures blocking persists even after app termination
+- WhiteNoisePlayer: Uses `just_audio` for looping audio playback with volume control
+- NotificationService: Fires scheduled mode notifications at configured time + days
+- ModeTimerService: Manages countdown/duration tracking, handles mode completion
 
 ### State Management Pattern
 
@@ -173,20 +273,28 @@ Four mission types for MVP:
 ## Testing Strategy
 
 ### Unit Tests
-- Test mission logic (e.g., `Mission.complete()`)
-- Test shake counter algorithm
-- Test affirmation matching (string similarity)
-- Test AI validation service stubs
+- Test mission logic (shake counter, voice matching, selfie validation stubs)
+- Test 30-second inactivity timer and alarm resume behavior
+- Test alarm model validation (max 3 missions, days configuration)
+- Test mode scheduling logic (schedule vs timer-only modes)
+- Test app blocking detection and overlay trigger
 
 ### Widget Tests
-- Test `AlarmScreen` UI and mission flows
-- Simulate shake events and verify completion
-- Simulate voice transcription and match validation
+- Test Alarms List UI (card display, day indicators M•T•W pattern)
+- Test Edit/Create Alarm flows and mission selection
+- Test Alarm Ringing Screen with snooze/start mission buttons
+- Test Mission Execution screens for all three mission types
+- Test Modes List UI and quick start functionality
+- Test Create/Edit Mode configuration forms
+- Test In-Mode Screen with pause/stop/mute buttons (strict mode variations)
 
 ### Integration Tests
-- Test full alarm lifecycle: schedule → trigger → mission → dismiss
-- Ensure app handles backgrounding/resuming during missions
-- Verify wake lock and notification persistence
+- Test full alarm lifecycle: schedule → trigger → pause on "Start Mission" → timeout → resume → retry → completion → dismiss
+- Test mode lifecycle: scheduled notification → activation → app blocking → white noise → timer completion
+- Test strict mode: app termination handling, persistent blocking, no exit options
+- Ensure alarm handles backgrounding/resuming during mission pause
+- Verify wake lock during alarm ringing
+- Test quick start immediate mode activation
 
 ## Key Dependencies
 
@@ -197,11 +305,14 @@ Four mission types for MVP:
 - `shared_preferences` - User settings persistence
 
 ### Mission-Specific Packages
-- `shake` - Shake detection for mission
-- `camera` / `image_picker` - Camera access for selfie and water missions
-- `speech_to_text` - Voice affirmation transcription
-- `just_audio` - White noise audio playback
-- `wakelock` - Screen wake lock during alarm
+- `shake` - Shake detection for shake mission
+- `camera` / `image_picker` - Camera access for mirror selfie mission
+- `speech_to_text` - Voice transcription for repeat sentence mission
+- `just_audio` - White noise audio playback in modes
+- `wakelock_plus` - Screen wake lock during alarm ringing
+- `permission_handler` - Request camera, microphone, notification, accessibility permissions
+- `device_apps` - List installed apps for blocking configuration (Android)
+- `app_usage` - App blocking detection (consider platform-specific alternatives)
 
 ### Utilities
 - `freezed` - Immutable data classes
@@ -211,13 +322,38 @@ Four mission types for MVP:
 
 ## Platform-Specific Notes
 
-- **Android**: Primary platform; requires notification and accessibility permissions for app blocking
-- **iOS**: Requires proper notification and camera permissions; TestFlight for testing
-- **Web/Desktop**: Available but not primary targets for MVP (focus on mobile)
+- **Android**: Primary platform; requires notification, camera, microphone, and **Accessibility Service** permissions for app blocking overlay
+- **iOS**: Requires notification, camera, microphone permissions; app blocking may use **Screen Time API** (limited capabilities) or guided access suggestions
+- **Web/Desktop**: Not supported for MVP (alarm scheduling and app blocking require mobile platform APIs)
 
 ## Important Implementation Notes
 
-1. **All AI validation is stubbed for MVP** - Image and voice validation uses `Future.delayed` with random success for prototyping
-2. **Mission-based control flow** - Alarm cannot be dismissed (but will be paused when user are doing mission, if no action detected, alarm will resume) until all assigned missions are completed
-3. **Modular architecture** - Each feature should be independently testable
-4. **Future-proof design** - AI services designed with real API integration in mind
+### Alarm Feature Details
+1. **All AI validation is stubbed for MVP** - Image validation for mirror selfie uses `Future.delayed` with random success for prototyping
+2. **Mission-based control flow with timeout** - Alarm pauses when user clicks "Start Mission", resumes if no activity detected in 30 seconds, user must retry from alarm ringing screen
+3. **Max 3 missions per alarm** - UI enforces this limit in mission selection
+4. **Three mission types only** - Mirror selfie, repeat sentence, shake (water photo removed from MVP)
+5. **Alarm fires regardless of app state** - Alarm triggers even if app is closed or in background
+6. **Alarm ringing screen is non-dismissible** - Back button disabled, user MUST either snooze or complete mission
+7. **Day indicators use dot notation** - Multiple days show as M•T•W (dots above selected days), single day shows full name (e.g., "SUN")
+8. **Extra load feature** - When enabled, alarm volume gradually increases from low to maximum device volume
+9. **Mission selection modal** - Bottom sheet shows example, configuration, "Try Now" and "Save" buttons
+10. **Add button placement** - Bottom-right corner of Alarms List screen
+
+### Modes Feature Details
+11. **Modes support both scheduling and timer-only** - Scheduled modes fire notifications at set times, timer-only modes require manual quick start
+12. **Quick start at top of modes page** - Allows immediate activation of any mode, including scheduled modes (for one-time use without waiting)
+13. **Scheduled modes can be quick-started** - User can start a scheduled mode immediately without waiting for scheduled time
+14. **Strict mode persistence** - When strict mode enabled, in-mode screen persists even if app terminated; only timer completion exits mode
+15. **App blocking requires platform permissions** - Android uses Accessibility Service, iOS has limited support (consider guided access instructions)
+16. **In-mode screen overlays blocked apps** - When user tries to open blocked app, in-mode screen appears full-screen to prevent access
+17. **Mode card previews** - Show next start time, duration, and toggle for scheduled modes
+18. **Pause/Stop button visibility** - Hidden when strict mode enabled, visible otherwise
+19. **Mute button always visible** - White noise can always be muted, even in strict mode
+20. **Name prefilling** - Pre-sleep mode prefills "Pre-sleep", Focus mode prefills "Focus", Custom requires user input
+21. **Schedule OR timer, not both** - Mutually exclusive: either scheduled (time + days) OR timer-only (duration without schedule)
+
+### Architecture & Development
+22. **Modular architecture** - Each feature (alarm, missions, modes) independently testable with own providers/services
+23. **Future-proof design** - AI services designed with interface-based approach for future API integration
+24. **Dark theme only for MVP** - All UI must use theme values from `app/theme/` (no hardcoded colors/fonts/spacing)
