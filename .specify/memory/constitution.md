@@ -66,7 +66,7 @@ Rationale: Adding new Modes System Architecture principle represents a MINOR ver
 
 **Rationale**: The mission-based control flow with pause/resume is the core value proposition of WillUp. The 30-second inactivity timeout prevents users from pausing the alarm indefinitely without completing missions, ensuring the app delivers on its promise to "train willpower" while giving users a fair opportunity to complete tasks without constant alarm noise.
 
-### III. Test-First Development
+### III. Test-First Development (no test requirements in MVP)
 
 **Rule**: Tests MUST be written before implementation. Widget tests MUST cover UI flows, unit tests MUST cover business logic, and integration tests MUST verify critical alarm lifecycle scenarios.
 
