@@ -1,16 +1,20 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/models/alarm_sound.dart';
+import 'package:willup/features/alarm/providers/alarms_provider.dart';
 
-class AlarmRingingScreen extends StatefulWidget {
+class AlarmRingingScreen extends ConsumerStatefulWidget {
   const AlarmRingingScreen({super.key});
 
   @override
-  State<AlarmRingingScreen> createState() => _AlarmRingingScreenState();
+  ConsumerState<AlarmRingingScreen> createState() => _AlarmRingingScreenState();
 }
 
-class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
+class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   late String _selectedQuote;
   late String _currentTime;
 
@@ -52,7 +56,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     final hour = now.hour;
     final period = hour >= 12 ? 'PM' : 'AM';
     final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
-    _currentTime = '${displayHour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $period';
+    _currentTime =
+        '${displayHour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $period';
 
     // Note: Alarm sound is now managed by AlarmForegroundService (native)
     // It starts automatically when the alarm triggers, no need to call playAlarm()
@@ -72,13 +77,130 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     context.go('/missions');
   }
 
+  Future<void> _snooze() async {
+    // Get alarms to find the active one
+    final alarmsAsync = ref.read(alarmsProvider);
+    await alarmsAsync.when(
+      data: (alarms) async {
+        // Find the alarm that's currently ringing (enabled alarms with nextTrigger in past)
+        final now = DateTime.now();
+        final ringingAlarm = alarms.where((alarm) {
+          if (!alarm.enabled) return false;
+          if (alarm.nextTriggerAtLocal == null) return false;
+          return alarm.nextTriggerAtLocal!.isBefore(now);
+        }).firstOrNull;
+
+        if (ringingAlarm != null && ringingAlarm.snooze.enabled) {
+          final snoozeIntervalMinutes = ringingAlarm.snooze.intervalMinutes;
+          final alarmId = ringingAlarm.id;
+          final alarmLabel = ringingAlarm.label;
+          final alarmSound = ringingAlarm.sound;
+          final extraLoud = ringingAlarm.volumeRamp.enabled;
+
+          // Stop the alarm service immediately (stops sound and vibration)
+          await NativeAlarmService.stopAlarmService();
+
+          // Navigate to home immediately (prevents visual glitch)
+          if (!mounted) return;
+          context.go('/');
+
+          // Show snackbar confirmation
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Snoozed for $snoozeIntervalMinutes minutes'),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+
+          // Handle database updates and scheduling in background
+          final snoozeTime = DateTime.now().add(
+            Duration(minutes: snoozeIntervalMinutes),
+          );
+
+          // Check and increment snooze count
+          final canSnooze = await ref
+              .read(alarmsProvider.notifier)
+              .incrementSnoozeCount(alarmId, snoozeTime);
+
+          if (!canSnooze) {
+            // Max snooze count reached - shouldn't happen as button is hidden
+            return;
+          }
+
+          // Extract alarm sound configuration
+          String soundType;
+          String soundUri;
+          bool soundLoop;
+
+          if (alarmSound is SystemRingtone) {
+            soundType = 'systemRingtone';
+            soundUri = alarmSound.ringtoneId;
+            soundLoop = alarmSound.loop;
+          } else if (alarmSound is AppAsset) {
+            soundType = 'appAsset';
+            soundUri = alarmSound.assetPath;
+            soundLoop = alarmSound.loop;
+          } else if (alarmSound is FileUri) {
+            soundType = 'fileUri';
+            soundUri = alarmSound.uri;
+            soundLoop = alarmSound.loop;
+          } else {
+            soundType = 'systemRingtone';
+            soundUri = 'default';
+            soundLoop = true;
+          }
+
+          // Schedule snooze with full alarm configuration
+          await NativeAlarmService.scheduleAlarm(
+            id: alarmId.hashCode,
+            dateTime: snoozeTime,
+            title: alarmLabel.isEmpty ? 'WillUp Alarm' : alarmLabel,
+            soundType: soundType,
+            soundUri: soundUri,
+            soundLoop: soundLoop,
+            extraLoud: extraLoud,
+          );
+        }
+      },
+      loading: () {},
+      error: (_, _) {},
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    // TODO: Get snooze enabled from alarm configuration
-    final bool snoozeEnabled = false; // Placeholder - will be passed from alarm data
+    // Get snooze configuration from alarms
+    final alarmsAsync = ref.watch(alarmsProvider);
+    final snoozeData = alarmsAsync.maybeWhen(
+      data: (alarms) {
+        final now = DateTime.now();
+        final ringingAlarm = alarms.where((alarm) {
+          if (!alarm.enabled) return false;
+          if (alarm.nextTriggerAtLocal == null) return false;
+          return alarm.nextTriggerAtLocal!.isBefore(now);
+        }).firstOrNull;
+
+        if (ringingAlarm == null || !ringingAlarm.snooze.enabled) {
+          return {'enabled': false, 'canSnooze': false};
+        }
+
+        final remaining =
+            ringingAlarm.snooze.maxCount - ringingAlarm.currentSnoozeCount;
+        return {
+          'enabled': true,
+          'canSnooze': remaining > 0,
+        };
+      },
+      orElse: () => {'enabled': false, 'canSnooze': false},
+    );
+
+    final snoozeEnabled = snoozeData['enabled'] as bool;
+    final canSnooze = snoozeData['canSnooze'] as bool;
 
     return PopScope(
       canPop: false, // Disable back button - must take action
@@ -96,7 +218,10 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
           ),
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 32.0,
+                vertical: 24.0,
+              ),
               child: Column(
                 children: [
                   const SizedBox(height: 20),
@@ -147,7 +272,10 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _currentTime.substring(0, _currentTime.length - 3), // Time without AM/PM
+                        _currentTime.substring(
+                          0,
+                          _currentTime.length - 3,
+                        ), // Time without AM/PM
                         style: theme.textTheme.displayLarge?.copyWith(
                           color: colorScheme.onSurface,
                           fontSize: 96,
@@ -160,7 +288,9 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
-                          _currentTime.substring(_currentTime.length - 2), // AM/PM
+                          _currentTime.substring(
+                            _currentTime.length - 2,
+                          ), // AM/PM
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: colorScheme.onSurface.withValues(alpha: 0.8),
                             fontSize: 24,
@@ -176,10 +306,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
-                        '☁️',
-                        style: TextStyle(fontSize: 20),
-                      ),
+                      const Text('☁️', style: TextStyle(fontSize: 20)),
                       const SizedBox(width: 8),
                       Text(
                         '21°C', // TODO: Get actual weather data
@@ -201,52 +328,45 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                         child: ElevatedButton.icon(
                           onPressed: _goToMissions,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF22946E), // AppColors.success
-                            foregroundColor: Colors.white, // AppColors.onSuccess
-                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            backgroundColor: const Color(
+                              0xFF22946E,
+                            ), // AppColors.success
+                            foregroundColor:
+                                Colors.white, // AppColors.onSuccess
+                            padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            elevation: 4,
-                          ),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 28),
-                          label: const Text(
-                            'Start Mission',
-                            style: TextStyle(
+                            textStyle: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
                             ),
                           ),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                          label: const Text('Start Mission'),
                         ),
                       ),
 
-                      // Snooze Button (only if enabled)
-                      if (snoozeEnabled) ...[
+                      // Snooze Button (only if enabled and not max count)
+                      if (snoozeEnabled && canSnooze) ...[
                         const SizedBox(width: 16),
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () {
-                              // TODO: Implement snooze logic
-                            },
+                            onPressed: _snooze,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF575757), // AppColors.surfaceA40
+                              backgroundColor: const Color(0xFF575757),
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              elevation: 2,
-                            ),
-                            icon: const Icon(Icons.snooze, size: 28),
-                            label: const Text(
-                              'Snooze',
-                              style: TextStyle(
+                              textStyle: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
                               ),
                             ),
+                            icon: const Icon(Icons.snooze, size: 24),
+                            label: const Text('Snooze'),
                           ),
                         ),
                       ],

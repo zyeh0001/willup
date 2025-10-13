@@ -5,8 +5,9 @@ import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
-import 'package:willup/shared/widgets/settings_card.dart';
+import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/name_field.dart';
+import 'package:willup/shared/widgets/fixed_save_button.dart';
 
 class ModeSettingScreenArgs {
   const ModeSettingScreenArgs({this.mode, this.draft});
@@ -140,7 +141,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                   padding: const EdgeInsets.all(16),
                   child: FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Done'),
+                    child: const Text('Save'),
                   ),
                 ),
               ),
@@ -365,12 +366,14 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(isEditing ? 'Edit Mode' : 'Create Mode')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
               Text('Type', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               IgnorePointer(
@@ -425,74 +428,64 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                 },
               ),
               const SizedBox(height: 24),
-              SettingsCard(
-                child: ListTile(
-                  onTap: _draft.schedule.enabled ? _openScheduleEditor : null,
-                  title: const Text('Schedule'),
-                  subtitle: Text(_scheduleSubtitle()),
-                  trailing: Switch.adaptive(
-                    value: _draft.schedule.enabled,
-                    onChanged: (value) async {
-                      if (!mounted) {
-                        return;
-                      }
-                      setState(() {
-                        _draft = _draft.copyWith(
-                          schedule: _draft.schedule.copyWith(enabled: value),
-                        );
-                      });
-                      if (value) {
-                        await _openScheduleEditor();
-                      }
-                    },
-                  ),
+              OptionCard(
+                title: 'Schedule',
+                subtitle: _scheduleSubtitle(),
+                onTap: _draft.schedule.enabled ? _openScheduleEditor : null,
+                trailing: Switch.adaptive(
+                  value: _draft.schedule.enabled,
+                  onChanged: (value) async {
+                    if (!mounted) {
+                      return;
+                    }
+                    setState(() {
+                      _draft = _draft.copyWith(
+                        schedule: _draft.schedule.copyWith(enabled: value),
+                      );
+                    });
+                    if (value) {
+                      await _openScheduleEditor();
+                    }
+                  },
                 ),
               ),
               const SizedBox(height: 16),
-              SettingsCard(
-                child: ListTile(
-                  title: const Text('Duration'),
-                  subtitle: Text(_durationLabel(_draft.duration)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _selectDuration,
-                ),
+              OptionCard(
+                title: 'Duration',
+                subtitle: _durationLabel(_draft.duration),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _selectDuration,
               ),
               const SizedBox(height: 16),
-              SettingsCard(
-                child: ListTile(
-                  leading: const Icon(Icons.music_note),
-                  title: const Text('White Noise'),
-                  subtitle: const Text('Play soothing sound during session'),
-                  onTap: () => context.push('/modes/white-noise'),
-                  trailing: Switch.adaptive(
-                    value: _draft.whiteNoise,
-                    onChanged: (value) {
-                      setState(() {
-                        _draft = _draft.copyWith(whiteNoise: value);
-                      });
-                    },
-                  ),
+              OptionCard(
+                icon: Icons.music_note,
+                title: 'White Noise',
+                subtitle: 'Play soothing sound during session',
+                onTap: () => context.push('/modes/white-noise'),
+                trailing: Switch.adaptive(
+                  value: _draft.whiteNoise,
+                  onChanged: (value) {
+                    setState(() {
+                      _draft = _draft.copyWith(whiteNoise: value);
+                    });
+                  },
                 ),
               ),
               const SizedBox(height: 12),
-              SettingsCard(
-                child: ListTile(
-                  onTap: _editBlockedApps,
-                  leading: const Icon(Icons.block),
-                  title: const Text('App Blocker'),
-                  subtitle: Text(
-                    _draft.blockedPackages.isEmpty
-                        ? 'No apps selected'
-                        : '${_draft.blockedPackages.length} apps selected',
-                  ),
-                  trailing: Switch.adaptive(
-                    value: _draft.appBlockerEnabled,
-                    onChanged: (value) {
-                      setState(() {
-                        _draft = _draft.copyWith(appBlockerEnabled: value);
-                      });
-                    },
-                  ),
+              OptionCard(
+                icon: Icons.block,
+                title: 'App Blocker',
+                subtitle: _draft.blockedPackages.isEmpty
+                    ? 'No apps selected'
+                    : '${_draft.blockedPackages.length} apps selected',
+                onTap: _editBlockedApps,
+                trailing: Switch.adaptive(
+                  value: _draft.appBlockerEnabled,
+                  onChanged: (value) {
+                    setState(() {
+                      _draft = _draft.copyWith(appBlockerEnabled: value);
+                    });
+                  },
                 ),
               ),
               if (_draft.appBlockerEnabled && _draft.blockedPackages.isEmpty)
@@ -506,54 +499,49 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                   ),
                 ),
               const SizedBox(height: 12),
-              SettingsCard(
-                child: SwitchListTile.adaptive(
+              OptionCard(
+                icon: Icons.notifications_off,
+                title: 'Do Not Disturb',
+                subtitle: 'Silence notifications (Android DND; stub for now)',
+                trailing: Switch.adaptive(
                   value: _draft.doNotDisturb,
                   onChanged: (value) {
                     setState(() {
                       _draft = _draft.copyWith(doNotDisturb: value);
                     });
                   },
-                  secondary: const Icon(Icons.notifications_off),
-                  title: const Text('Do Not Disturb'),
-                  subtitle: const Text(
-                    'Silence notifications (Android DND; stub for now)',
-                  ),
                 ),
+                onTap: () {
+                  setState(() {
+                    _draft = _draft.copyWith(
+                      doNotDisturb: !_draft.doNotDisturb,
+                    );
+                  });
+                },
               ),
               const SizedBox(height: 12),
-              SettingsCard(
-                child: SwitchListTile.adaptive(
+              OptionCard(
+                icon: Icons.lock,
+                title: 'Strict Mode',
+                subtitle: 'Prevent stopping early (UI-only in MVP)',
+                trailing: Switch.adaptive(
                   value: _draft.strictMode,
                   onChanged: (value) {
                     setState(() {
                       _draft = _draft.copyWith(strictMode: value);
                     });
                   },
-                  secondary: const Icon(Icons.lock),
-                  title: const Text('Strict Mode'),
-                  subtitle: const Text(
-                    'Prevent stopping early (UI-only in MVP)',
-                  ),
                 ),
+                onTap: () {
+                  setState(() {
+                    _draft = _draft.copyWith(strictMode: !_draft.strictMode);
+                  });
+                },
               ),
               const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Done'),
-              ),
               if (_errorMessage != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Text(
                     _errorMessage!,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -561,10 +549,18 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 16),
-            ],
+              const SizedBox(height: 80), // Space for fixed button
+                ],
+              ),
+            ),
           ),
-        ),
+
+          // Save Button (Fixed at bottom)
+          FixedSaveButton(
+            onPressed: _save,
+            isLoading: _saving,
+          ),
+        ],
       ),
     );
   }
@@ -798,7 +794,7 @@ class _AppPickerSheetState extends State<_AppPickerSheet> {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(_packages),
-            child: const Text('Done'),
+            child: const Text('Save'),
           ),
         ],
       ),

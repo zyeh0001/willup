@@ -1,0 +1,466 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/core/services/system_ringtone_service.dart';
+import 'package:willup/features/alarm/models/alarm.dart';
+import 'package:willup/features/alarm/models/alarm_sound.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
+import 'package:willup/features/alarm/models/recurrence_rule.dart';
+import 'package:willup/features/alarm/models/snooze_config.dart';
+import 'package:willup/features/alarm/models/time_local.dart';
+import 'package:willup/features/alarm/models/vibration_config.dart';
+import 'package:willup/features/alarm/models/volume_ramp.dart';
+import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
+import 'package:willup/features/alarm/presentation/widgets/sound_picker_modal.dart';
+import 'package:willup/features/alarm/providers/alarms_provider.dart';
+import 'package:willup/shared/widgets/time_picker.dart';
+import 'package:willup/shared/widgets/day_selector.dart';
+import 'package:willup/shared/widgets/option_card.dart';
+import 'package:willup/shared/widgets/fixed_save_button.dart';
+
+/// CreateEditAlarmScreen for creating or editing alarms
+/// - alarm == null: Create mode with default values
+/// - alarm != null: Edit mode with pre-filled values
+class CreateEditAlarmScreen extends ConsumerStatefulWidget {
+  const CreateEditAlarmScreen({super.key, this.alarm});
+
+  final Alarm? alarm;
+
+  @override
+  ConsumerState<CreateEditAlarmScreen> createState() =>
+      _CreateEditAlarmScreenState();
+}
+
+class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
+  late int _selectedHour; // 1-12
+  late int _selectedMinute; // 0-59
+  late bool _isAM;
+  late Set<int> _selectedDays;
+  late String _label;
+  late AlarmSound _sound;
+  late SnoozeConfig _snoozeConfig;
+  late bool _vibrationEnabled;
+  late bool _volumeRampEnabled;
+
+  final _labelController = TextEditingController();
+  List<SystemAlarmTone>? _systemAlarmTones;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSystemAlarmTones();
+
+    // Initialize with existing alarm or defaults
+    if (widget.alarm != null) {
+      final alarm = widget.alarm!;
+      final hour24 = alarm.timeLocal.hour;
+      _isAM = hour24 < 12;
+      _selectedHour = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
+      _selectedMinute = alarm.timeLocal.minute;
+
+      _selectedDays = alarm.recurrence.when(
+        oneTime: (_) => <int>{},
+        weekly: (days) => days,
+      );
+      _label = alarm.label;
+      _labelController.text = _label;
+      _sound = alarm.sound;
+      _snoozeConfig = alarm.snooze;
+      _vibrationEnabled = alarm.vibration.enabled;
+      _volumeRampEnabled = alarm.volumeRamp.enabled;
+    } else {
+      // Defaults for new alarm
+      final now = DateTime.now();
+      final hour24 = now.hour;
+      _isAM = hour24 < 12;
+      _selectedHour = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
+      _selectedMinute = now.minute;
+
+      _selectedDays = <int>{};
+      _label = '';
+      _sound = const AlarmSound.systemRingtone(
+        ringtoneId: 'default',
+        loop: true,
+      );
+      _snoozeConfig = const SnoozeConfig(
+        enabled: false,
+        intervalMinutes: 5,
+        maxCount: 3,
+      );
+      _vibrationEnabled = true;
+      _volumeRampEnabled = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _labelController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSystemAlarmTones() async {
+    try {
+      final tones = await SystemRingtoneService.getSystemAlarmTones();
+      if (mounted) {
+        setState(() {
+          _systemAlarmTones = tones;
+        });
+      }
+    } catch (e) {
+      // Ignore errors, will show default name
+    }
+  }
+
+  Future<void> _selectSound() async {
+    final result = await SoundPickerModal.show(context, initialSound: _sound);
+
+    if (result != null) {
+      setState(() {
+        _sound = result.sound;
+      });
+    }
+  }
+
+  Future<void> _configureSnooze() async {
+    final result = await SnoozeConfigModal.show(
+      context,
+      initialConfig: _snoozeConfig,
+    );
+
+    if (result != null) {
+      setState(() {
+        _snoozeConfig = result;
+      });
+    }
+  }
+
+  String _getSoundDisplayName() {
+    return _sound.when(
+      systemRingtone: (id, _) {
+        // Look up the ringtone title from the loaded system tones
+        if (_systemAlarmTones != null) {
+          final tone = _systemAlarmTones!.firstWhere(
+            (tone) => tone.uri == id,
+            orElse: () =>
+                const SystemAlarmTone(title: 'System ringtone', uri: ''),
+          );
+          return tone.title;
+        }
+        return 'System ringtone';
+      },
+      appAsset: (path, _) => 'App Sound',
+      fileUri: (uri, _) => uri.split('/').last,
+    );
+  }
+
+  bool _validate() {
+    // Alarm name is optional, no validation needed
+    return true;
+  }
+
+  Future<void> _save() async {
+    if (!_validate()) {
+      return;
+    }
+
+    // Convert to 24-hour format
+    final hour24 = _isAM
+        ? (_selectedHour == 12 ? 0 : _selectedHour)
+        : (_selectedHour == 12 ? 12 : _selectedHour + 12);
+
+    final alarm = Alarm(
+      id: widget.alarm?.id ?? const Uuid().v4(),
+      label: _label.trim(),
+      timeLocal: TimeLocal(hour: hour24, minute: _selectedMinute),
+      timezone: 'Australia/Melbourne', // TODO: Get device timezone
+      recurrence: _selectedDays.isEmpty
+          ? RecurrenceRule.oneTime(dateLocal: DateTime.now())
+          : RecurrenceRule.weekly(days: _selectedDays),
+      enabled: widget.alarm?.enabled ?? true,
+      snooze: _snoozeConfig,
+      volumeRamp: VolumeRamp(
+        enabled: _volumeRampEnabled,
+        startVolume: 0.3,
+        maxVolume: 1.0,
+        durationSeconds: 30,
+      ),
+      vibration: VibrationConfig(
+        enabled: _vibrationEnabled,
+        patternMs: const [0, 500, 200, 500],
+        intensity: 0.8,
+      ),
+      sound: _sound,
+      missions: widget.alarm?.missions ?? [],
+      createdAt: widget.alarm?.createdAt,
+      updatedAt: DateTime.now(),
+    );
+
+    try {
+      await ref.read(alarmsProvider.notifier).upsert(alarm);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.alarm == null ? 'Alarm created' : 'Alarm updated',
+          ),
+        ),
+      );
+
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error saving alarm: $error')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.alarm == null ? 'Set Alarm' : 'Edit Alarm'),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Time Selector
+                  _buildTimeSelector(),
+                  const SizedBox(height: 24),
+
+                  // Day Selector
+                  _buildDaySelector(),
+                  const SizedBox(height: 24),
+
+                  // Alarm Name Input
+                  _buildAlarmNameInput(),
+                  const SizedBox(height: 24),
+
+                  // Wake-up Missions
+                  _buildWakeupMissions(),
+                  const SizedBox(height: 24),
+
+                  // Alarm Options
+                  _buildAlarmOptions(),
+                  const SizedBox(height: 80), // Space for fixed button
+                ],
+              ),
+            ),
+          ),
+
+          // Save Button (Fixed at bottom)
+          FixedSaveButton(onPressed: _save),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimeSelector() {
+    return TimePicker(
+      initialHour: _selectedHour,
+      initialMinute: _selectedMinute,
+      initialIsAM: _isAM,
+      onTimeChanged: (timeValue) {
+        setState(() {
+          _selectedHour = timeValue.hour;
+          _selectedMinute = timeValue.minute;
+          _isAM = timeValue.isAM;
+        });
+      },
+    );
+  }
+
+  Widget _buildDaySelector() {
+    return DaySelector(
+      initialSelectedDays: _selectedDays,
+      onDaysChanged: (days) {
+        setState(() {
+          _selectedDays = days;
+        });
+      },
+    );
+  }
+
+  Widget _buildAlarmNameInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Alarm name',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _labelController,
+          decoration: const InputDecoration(
+            hintText: 'Alarm name (optional)',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) {
+            setState(() {
+              _label = value;
+            });
+          },
+          onTap: () {
+            // Select all text when tapped
+            _labelController.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: _labelController.text.length,
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWakeupMissions() {
+    // Get missions from existing alarm
+    final missions = widget.alarm?.missions ?? [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Wake-up mission',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        if (missions.isEmpty)
+          const Text(
+            'No missions added yet',
+            style: TextStyle(color: Colors.grey),
+          )
+        else
+          ...missions.map(
+            (mission) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.task),
+                title: Text(switch (mission) {
+                  ShakeMission(:final targetCount) =>
+                    'Shake phone $targetCount times',
+                  SelfieMission() => 'Take a selfie in front of mirror',
+                  VoiceMission() => 'Repeat sentence',
+                  _ => 'Mission',
+                }),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    // TODO: Remove mission
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Mission removal coming soon'),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        if (missions.length < 3)
+          OutlinedButton.icon(
+            onPressed: () {
+              // TODO: Open mission selection
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Mission selection coming soon')),
+              );
+            },
+            icon: const Icon(Icons.add),
+            label: const Text('Add Mission'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 48),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildAlarmOptions() {
+    return Column(
+      children: [
+        OptionCard(
+          title: 'Alarm Sound',
+          subtitle: _getSoundDisplayName(),
+          icon: Icons.music_note,
+          subtitleColor: AppColors.surfaceA60,
+          onTap: _selectSound,
+        ),
+        const SizedBox(height: 12),
+        OptionCard(
+          title: 'Vibration',
+          subtitle: _vibrationEnabled ? 'Enabled' : 'Disabled',
+          icon: Icons.vibration,
+          subtitleColor: AppColors.surfaceA60,
+          trailing: Switch(
+            value: _vibrationEnabled,
+            onChanged: (value) {
+              setState(() {
+                _vibrationEnabled = value;
+              });
+            },
+          ),
+          onTap: () {
+            setState(() {
+              _vibrationEnabled = !_vibrationEnabled;
+            });
+          },
+        ),
+        const SizedBox(height: 12),
+        OptionCard(
+          title: 'Snooze',
+          subtitle: _snoozeConfig.enabled
+              ? '${_snoozeConfig.intervalMinutes} min, ${_snoozeConfig.maxCount} times'
+              : 'Disabled',
+          icon: Icons.snooze,
+          subtitleColor: AppColors.surfaceA60,
+          trailing: Switch(
+            value: _snoozeConfig.enabled,
+            onChanged: (value) {
+              setState(() {
+                _snoozeConfig = SnoozeConfig(
+                  enabled: value,
+                  intervalMinutes: _snoozeConfig.intervalMinutes,
+                  maxCount: _snoozeConfig.maxCount,
+                );
+              });
+            },
+          ),
+          onTap: _configureSnooze,
+        ),
+        const SizedBox(height: 12),
+        OptionCard(
+          title: 'Extra Loud',
+          subtitle: _volumeRampEnabled ? 'Overwrite to max volume' : 'Disabled',
+          icon: Icons.volume_up,
+          subtitleColor: AppColors.surfaceA60,
+          trailing: Switch(
+            value: _volumeRampEnabled,
+            onChanged: (value) {
+              setState(() {
+                _volumeRampEnabled = value;
+              });
+            },
+          ),
+          onTap: () {
+            setState(() {
+              _volumeRampEnabled = !_volumeRampEnabled;
+            });
+          },
+        ),
+      ],
+    );
+  }
+}

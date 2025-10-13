@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 /// NativeAlarmService - Interface to native Android AlarmManager
 /// Schedules alarms that trigger even when app is closed or phone is sleeping
 class NativeAlarmService {
-  static const MethodChannel _channel = MethodChannel('com.example.willup/alarm');
+  static const MethodChannel _channel = MethodChannel(
+    'com.example.willup/alarm',
+  );
 
   /// Schedule an alarm at the specified DateTime
   /// Uses native AlarmManager to ensure reliable triggering
@@ -13,6 +15,10 @@ class NativeAlarmService {
     required DateTime dateTime,
     String? title,
     String? body,
+    String? soundType,
+    String? soundUri,
+    bool? soundLoop,
+    bool? extraLoud,
   }) async {
     if (!Platform.isAndroid) {
       // iOS implementation would go here in the future
@@ -24,6 +30,10 @@ class NativeAlarmService {
       'timestamp': dateTime.millisecondsSinceEpoch,
       'title': title ?? 'WillUp Alarm',
       'body': body ?? 'Time to rise and complete your mission!',
+      'soundType': soundType ?? 'systemRingtone',
+      'soundUri': soundUri ?? 'default',
+      'soundLoop': soundLoop ?? true,
+      'extraLoud': extraLoud ?? false,
     });
   }
 

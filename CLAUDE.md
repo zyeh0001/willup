@@ -270,7 +270,7 @@ WillUp has **two main features** with distinct user flows:
 - Material Design with minimal bright theme (white/yellow/blue)
 - Linting enforced via `flutter_lints` package (analysis_options.yaml)
 
-## Testing Strategy
+## Testing Strategy (no test requirements needed for MVP)
 
 ### Unit Tests
 - Test mission logic (shake counter, voice matching, selfie validation stubs)

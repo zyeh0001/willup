@@ -14,9 +14,7 @@ class SettingsScreen extends StatelessWidget {
           onPressed: () => context.go('/'),
         ),
       ),
-      body: const Center(
-        child: Text('Settings Feature - Coming Soon'),
-      ),
+      body: const Center(child: Text('Settings Feature - Coming Soon')),
     );
   }
 }

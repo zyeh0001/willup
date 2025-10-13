@@ -20,12 +20,20 @@ class AlarmReceiver : BroadcastReceiver() {
         val alarmId = intent.getIntExtra("alarm_id", 0)
         val title = intent.getStringExtra("title") ?: "WillUp Alarm"
         val body = intent.getStringExtra("body") ?: "Time to wake up!"
+        val soundType = intent.getStringExtra("sound_type") ?: "systemRingtone"
+        val soundUri = intent.getStringExtra("sound_uri") ?: "default"
+        val soundLoop = intent.getBooleanExtra("sound_loop", true)
+        val extraLoud = intent.getBooleanExtra("extra_loud", false)
 
         // Start foreground service FIRST (required for background restrictions)
         val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
             putExtra("alarm_id", alarmId)
             putExtra("title", title)
             putExtra("body", body)
+            putExtra("sound_type", soundType)
+            putExtra("sound_uri", soundUri)
+            putExtra("sound_loop", soundLoop)
+            putExtra("extra_loud", extraLoud)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

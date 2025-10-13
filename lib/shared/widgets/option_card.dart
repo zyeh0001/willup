@@ -1,35 +1,44 @@
 import 'package:flutter/material.dart';
-import 'package:willup/shared/widgets/settings_card.dart';
 
-/// Reusable toggleable option card with icon, title, subtitle, and switch.
-/// Used by alarm settings (sound, vibration, snooze) and mode settings
-/// (app blocking, white noise).
+/// Universal configuration card for settings and options
+/// Supports multiple patterns:
+/// 1. Icon + title + subtitle + custom trailing widget (e.g., switch, chevron)
+/// 2. Icon + title + subtitle only (no trailing)
+/// 3. Title + subtitle + custom trailing (no icon)
+/// 4. Custom subtitle color (e.g., AppColors.surfaceA60)
 class OptionCard extends StatelessWidget {
   const OptionCard({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
+    this.subtitle,
+    this.trailing,
     this.onTap,
+    this.subtitleColor,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final VoidCallback? onTap; // Optional: for additional settings
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? subtitleColor;
 
   @override
   Widget build(BuildContext context) {
-    return SettingsCard(
+    return Card(
       child: ListTile(
-        leading: Icon(icon),
+        leading: icon != null ? Icon(icon) : null,
         title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: Switch(value: value, onChanged: onChanged),
+        subtitle: subtitle != null
+            ? Text(
+                subtitle!,
+                style: subtitleColor != null
+                    ? TextStyle(color: subtitleColor)
+                    : null,
+              )
+            : null,
+        trailing: trailing,
         onTap: onTap,
       ),
     );
