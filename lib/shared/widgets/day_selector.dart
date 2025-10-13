@@ -28,7 +28,6 @@ class DaySelector extends StatefulWidget {
 class _DaySelectorState extends State<DaySelector> {
   late Set<int> _selectedDays;
   late bool _isDailySelected;
-  late Set<int> _previousSelection;
 
   @override
   void initState() {
@@ -38,7 +37,6 @@ class _DaySelectorState extends State<DaySelector> {
       _selectedDays = _fallbackDays();
     }
     _isDailySelected = _selectedDays.length == 7;
-    _previousSelection = Set<int>.from(_selectedDays);
   }
 
   Set<int> _fallbackDays() {
@@ -66,19 +64,13 @@ class _DaySelectorState extends State<DaySelector> {
   void _handleDailyChanged(bool value) {
     setState(() {
       if (value) {
-        if (!_isDailySelected) {
-          _previousSelection = Set<int>.from(_selectedDays);
-        }
+        // Select all days
         _isDailySelected = true;
         _selectedDays = {0, 1, 2, 3, 4, 5, 6};
       } else {
+        // Clear all day selections when unchecking daily
         _isDailySelected = false;
-        if (_previousSelection.isNotEmpty) {
-          _selectedDays = Set<int>.from(_previousSelection);
-        } else {
-          _selectedDays = _fallbackDays();
-        }
-        _previousSelection = Set<int>.from(_selectedDays);
+        _selectedDays = <int>{};
       }
     });
     _notifyDaysChanged();
@@ -99,9 +91,6 @@ class _DaySelectorState extends State<DaySelector> {
         updated = true;
       }
       _isDailySelected = _selectedDays.length == 7;
-      if (updated && !_isDailySelected) {
-        _previousSelection = Set<int>.from(_selectedDays);
-      }
     });
     if (updated) {
       _notifyDaysChanged();
@@ -110,7 +99,10 @@ class _DaySelectorState extends State<DaySelector> {
 
   @override
   Widget build(BuildContext context) {
-    final days = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+    // Display order: M T W T F S S (Monday first)
+    // Data model: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+    const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const displayOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon-Sun
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,27 +119,28 @@ class _DaySelectorState extends State<DaySelector> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: List.generate(7, (index) {
-            final isSelected = _selectedDays.contains(index);
+            final dayIndex = displayOrder[index];
+            final isSelected = _selectedDays.contains(dayIndex);
             return GestureDetector(
-              onTap: () => _handleDayTapped(index),
+              onTap: () => _handleDayTapped(dayIndex),
               child: Container(
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? Theme.of(context).colorScheme.primary
+                      ? Colors.white
                       : Theme.of(context).colorScheme.surface,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Text(
-                    days[index],
+                    dayLetters[dayIndex],
                     style: TextStyle(
                       color: isSelected
-                          ? Theme.of(context).colorScheme.onPrimary
+                          ? Colors.black
                           : Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                      fontSize: 14,
                     ),
                   ),
                 ),

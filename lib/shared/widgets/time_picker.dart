@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:willup/shared/widgets/hour_picker.dart';
+import 'package:willup/shared/widgets/minute_picker.dart';
 
 /// Callback type for time changes
 typedef TimePickerValue = ({
@@ -9,6 +11,8 @@ typedef TimePickerValue = ({
 
 /// Reusable time selection widget with hour/minute wheel scrollers and AM/PM toggle.
 /// Used by alarm, pre-sleep mode, and study mode features.
+///
+/// Utilizes HourPicker and MinutePicker components for modular time selection.
 class TimePicker extends StatefulWidget {
   const TimePicker({
     super.key,
@@ -16,12 +20,22 @@ class TimePicker extends StatefulWidget {
     required this.initialMinute,
     required this.initialIsAM,
     required this.onTimeChanged,
+    this.height = 200,
+    this.itemExtent = 60,
+    this.diameterRatio = 2.5,
+    this.selectedFontSize = 32,
+    this.unselectedFontSize = 24,
   });
 
   final int initialHour; // 1-12
   final int initialMinute; // 0-59
   final bool initialIsAM; // true for AM, false for PM
   final ValueChanged<TimePickerValue> onTimeChanged;
+  final double height;
+  final double itemExtent;
+  final double diameterRatio;
+  final double selectedFontSize;
+  final double unselectedFontSize;
 
   @override
   State<TimePicker> createState() => _TimePickerState();
@@ -51,50 +65,23 @@ class _TimePickerState extends State<TimePicker> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 200,
+      height: widget.height,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           // Hour Picker
-          SizedBox(
-            width: 80,
-            child: ListWheelScrollView.useDelegate(
-              itemExtent: 50,
-              diameterRatio: 1.5,
-              physics: const FixedExtentScrollPhysics(),
-              controller: FixedExtentScrollController(
-                initialItem: _selectedHour - 1,
-              ),
-              onSelectedItemChanged: (index) {
-                setState(() {
-                  _selectedHour = (index % 12) + 1;
-                });
-                _notifyTimeChanged();
-              },
-              childDelegate: ListWheelChildBuilderDelegate(
-                builder: (context, index) {
-                  final hour = (index % 12) + 1;
-                  final isSelected = hour == _selectedHour;
-                  return Center(
-                    child: Text(
-                      hour.toString().padLeft(2, '0'),
-                      style: TextStyle(
-                        fontSize: isSelected ? 32 : 24,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: isSelected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  );
-                },
-                childCount: 120, // Infinite scroll
-              ),
-            ),
+          HourPicker(
+            initialHour: _selectedHour,
+            onHourChanged: (hour) {
+              setState(() {
+                _selectedHour = hour;
+              });
+              _notifyTimeChanged();
+            },
+            itemExtent: widget.itemExtent,
+            diameterRatio: widget.diameterRatio,
+            selectedFontSize: widget.selectedFontSize,
+            unselectedFontSize: widget.unselectedFontSize,
           ),
 
           const Text(
@@ -103,45 +90,18 @@ class _TimePickerState extends State<TimePicker> {
           ),
 
           // Minute Picker
-          SizedBox(
-            width: 80,
-            child: ListWheelScrollView.useDelegate(
-              itemExtent: 50,
-              diameterRatio: 1.5,
-              physics: const FixedExtentScrollPhysics(),
-              controller: FixedExtentScrollController(
-                initialItem: _selectedMinute,
-              ),
-              onSelectedItemChanged: (index) {
-                setState(() {
-                  _selectedMinute = index % 60;
-                });
-                _notifyTimeChanged();
-              },
-              childDelegate: ListWheelChildBuilderDelegate(
-                builder: (context, index) {
-                  final minute = index % 60;
-                  final isSelected = minute == _selectedMinute;
-                  return Center(
-                    child: Text(
-                      minute.toString().padLeft(2, '0'),
-                      style: TextStyle(
-                        fontSize: isSelected ? 32 : 24,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: isSelected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  );
-                },
-                childCount: 600, // Infinite scroll
-              ),
-            ),
+          MinutePicker(
+            initialMinute: _selectedMinute,
+            onMinuteChanged: (minute) {
+              setState(() {
+                _selectedMinute = minute;
+              });
+              _notifyTimeChanged();
+            },
+            itemExtent: widget.itemExtent,
+            diameterRatio: widget.diameterRatio,
+            selectedFontSize: widget.selectedFontSize,
+            unselectedFontSize: widget.unselectedFontSize,
           ),
 
           const SizedBox(width: 16),
@@ -172,7 +132,7 @@ class _TimePickerState extends State<TimePicker> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? Theme.of(context).colorScheme.primary
+              ? Colors.white
               : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(8),
         ),
@@ -180,7 +140,7 @@ class _TimePickerState extends State<TimePicker> {
           label,
           style: TextStyle(
             color: isSelected
-                ? Theme.of(context).colorScheme.onPrimary
+                ? Colors.black
                 : Theme.of(context).colorScheme.onSurface,
             fontWeight: FontWeight.bold,
           ),

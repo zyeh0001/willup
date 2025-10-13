@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/providers/alarms_provider.dart';
 
-class MissionsScreen extends StatefulWidget {
+class MissionsScreen extends ConsumerStatefulWidget {
   const MissionsScreen({super.key});
 
   @override
-  State<MissionsScreen> createState() => _MissionsScreenState();
+  ConsumerState<MissionsScreen> createState() => _MissionsScreenState();
 }
 
-class _MissionsScreenState extends State<MissionsScreen> {
+class _MissionsScreenState extends ConsumerState<MissionsScreen> {
   bool _missionCompleted = false;
 
   @override
@@ -25,6 +27,26 @@ class _MissionsScreenState extends State<MissionsScreen> {
   }
 
   Future<void> _finishMission() async {
+    // Find the currently ringing alarm and reset its snooze count
+    final alarmsAsync = ref.read(alarmsProvider);
+    await alarmsAsync.when(
+      data: (alarms) async {
+        final now = DateTime.now();
+        final ringingAlarm = alarms.where((alarm) {
+          if (!alarm.enabled) return false;
+          if (alarm.nextTriggerAtLocal == null) return false;
+          return alarm.nextTriggerAtLocal!.isBefore(now);
+        }).firstOrNull;
+
+        if (ringingAlarm != null) {
+          // Reset snooze count for next trigger
+          await ref.read(alarmsProvider.notifier).resetSnoozeCount(ringingAlarm.id);
+        }
+      },
+      loading: () {},
+      error: (_, _) {},
+    );
+
     // Mission completed - stop the foreground service
     // This will stop audio, vibration, remove notification, and clear alarm state
     await NativeAlarmService.stopAlarmService();

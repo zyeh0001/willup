@@ -20,8 +20,13 @@ class AlarmSoundService {
   /// Audio automatically starts when AlarmForegroundService is launched
   ///
   /// This method is kept for backwards compatibility with existing UI code
-  @Deprecated('Audio is now managed by AlarmForegroundService. This method does nothing.')
-  Future<void> playAlarm({bool fadeIn = true, int fadeDurationSeconds = 30}) async {
+  @Deprecated(
+    'Audio is now managed by AlarmForegroundService. This method does nothing.',
+  )
+  Future<void> playAlarm({
+    bool fadeIn = true,
+    int fadeDurationSeconds = 30,
+  }) async {
     // NO-OP - audio is managed by native foreground service
     // The service automatically starts playing when alarm triggers
   }

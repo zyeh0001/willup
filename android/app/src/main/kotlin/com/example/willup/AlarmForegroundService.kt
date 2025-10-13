@@ -20,6 +20,8 @@ class AlarmForegroundService : Service() {
     private var handler: android.os.Handler? = null
     private var relaunchRunnable: Runnable? = null
     private var relaunchAttempts = 0
+    private var audioManager: android.media.AudioManager? = null
+    private var originalAlarmVolume: Int = -1
 
     companion object {
         const val CHANNEL_ID = "alarm_channel"
@@ -51,6 +53,7 @@ class AlarmForegroundService : Service() {
         Log.d("AlarmForegroundService", "Service created")
         createNotificationChannel()
         handler = android.os.Handler(android.os.Looper.getMainLooper())
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -73,8 +76,12 @@ class AlarmForegroundService : Service() {
                 alarmId = intent?.getIntExtra("alarm_id", 0) ?: 0
                 val title = intent?.getStringExtra("title") ?: "WillUp Alarm"
                 val body = intent?.getStringExtra("body") ?: "Time to wake up!"
+                val soundType = intent?.getStringExtra("sound_type") ?: "systemRingtone"
+                val soundUri = intent?.getStringExtra("sound_uri") ?: "default"
+                val soundLoop = intent?.getBooleanExtra("sound_loop", true) ?: true
+                val extraLoud = intent?.getBooleanExtra("extra_loud", false) ?: false
 
-                startAlarm(alarmId, title, body)
+                startAlarm(alarmId, title, body, soundType, soundUri, soundLoop, extraLoud)
             }
         }
 
@@ -82,8 +89,8 @@ class AlarmForegroundService : Service() {
         return START_STICKY
     }
 
-    private fun startAlarm(id: Int, title: String, body: String) {
-        Log.d("AlarmForegroundService", "Starting alarm: $id")
+    private fun startAlarm(id: Int, title: String, body: String, soundType: String, soundUri: String, soundLoop: Boolean, extraLoud: Boolean) {
+        Log.d("AlarmForegroundService", "Starting alarm: $id with sound type: $soundType, uri: $soundUri, extraLoud: $extraLoud")
 
         // Save alarm state to SharedPreferences
         saveAlarmState(id)
@@ -98,8 +105,8 @@ class AlarmForegroundService : Service() {
         // This works even when app is in background (service context can launch activities)
         launchAlarmActivity(id)
 
-        // Start audio playback
-        startAudioPlayback()
+        // Start audio playback with selected sound
+        startAudioPlayback(soundType, soundUri, soundLoop, extraLoud)
 
         // Start vibration
         startVibration()
@@ -122,16 +129,56 @@ class AlarmForegroundService : Service() {
         }
     }
 
-    private fun startAudioPlayback() {
+    private fun startAudioPlayback(soundType: String, soundUri: String, soundLoop: Boolean, extraLoud: Boolean) {
         try {
             // Release any existing player
             mediaPlayer?.release()
 
+            // Handle extra loud: save current system volume and set to max
+            if (extraLoud && audioManager != null) {
+                // Save current alarm volume
+                originalAlarmVolume = audioManager!!.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
+                // Get max alarm volume
+                val maxVolume = audioManager!!.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM)
+                // Set system alarm volume to maximum
+                audioManager!!.setStreamVolume(
+                    android.media.AudioManager.STREAM_ALARM,
+                    maxVolume,
+                    0 // No UI flags
+                )
+                Log.d("AlarmForegroundService", "Extra Loud enabled: Set system volume from $originalAlarmVolume to $maxVolume")
+            }
+
             mediaPlayer = MediaPlayer().apply {
-                // Use raw resource instead of Flutter assets (Service can't access Flutter assets)
-                val afd = resources.openRawResourceFd(R.raw.alarm)
-                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                afd.close()
+                // Set data source based on sound type
+                when (soundType) {
+                    "systemRingtone" -> {
+                        // Play system ringtone using URI from RingtoneManager
+                        if (soundUri == "default") {
+                            // Use default alarm ringtone
+                            val defaultUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                            setDataSource(applicationContext, defaultUri)
+                        } else {
+                            setDataSource(applicationContext, android.net.Uri.parse(soundUri))
+                        }
+                    }
+                    "appAsset" -> {
+                        // Use raw resource from app bundle (e.g., R.raw.alarm)
+                        val afd = resources.openRawResourceFd(R.raw.alarm)
+                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                        afd.close()
+                    }
+                    "fileUri" -> {
+                        // Play user's local music file
+                        setDataSource(applicationContext, android.net.Uri.parse(soundUri))
+                    }
+                    else -> {
+                        // Fallback to default alarm sound
+                        val afd = resources.openRawResourceFd(R.raw.alarm)
+                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                        afd.close()
+                    }
+                }
 
                 // Configure audio attributes for alarm
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -146,16 +193,28 @@ class AlarmForegroundService : Service() {
                     setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
                 }
 
-                isLooping = true
-                setVolume(0.1f, 0.1f) // Start with low volume
+                isLooping = soundLoop
+
+                // Set MediaPlayer volume based on extraLoud setting
+                if (extraLoud) {
+                    // Extra loud: start at max volume immediately
+                    setVolume(1.0f, 1.0f)
+                    Log.d("AlarmForegroundService", "Extra Loud: MediaPlayer set to max volume (1.0)")
+                } else {
+                    // Normal: start low and fade in
+                    setVolume(0.1f, 0.1f)
+                }
+
                 prepare()
                 start()
 
-                // Fade in volume over 30 seconds
-                fadeInVolume()
+                // Only fade in volume if not extra loud
+                if (!extraLoud) {
+                    fadeInVolume()
+                }
             }
 
-            Log.d("AlarmForegroundService", "Audio playback started")
+            Log.d("AlarmForegroundService", "Audio playback started for $soundType: $soundUri, extraLoud: $extraLoud")
         } catch (e: Exception) {
             Log.e("AlarmForegroundService", "Failed to start audio: ${e.message}")
             e.printStackTrace()
@@ -315,6 +374,17 @@ class AlarmForegroundService : Service() {
         // Stop vibration
         vibrator?.cancel()
         vibrator = null
+
+        // Restore original system volume if it was changed
+        if (originalAlarmVolume >= 0 && audioManager != null) {
+            audioManager!!.setStreamVolume(
+                android.media.AudioManager.STREAM_ALARM,
+                originalAlarmVolume,
+                0 // No UI flags
+            )
+            Log.d("AlarmForegroundService", "Restored system alarm volume to $originalAlarmVolume")
+            originalAlarmVolume = -1 // Reset
+        }
 
         // Clear alarm state
         clearAlarmState()

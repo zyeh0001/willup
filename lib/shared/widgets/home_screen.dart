@@ -80,10 +80,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   _FeatureCard(
                     icon: Icons.alarm,
-                    title: 'Alarm',
+                    title: 'Alarms',
                     description: 'Mission-based alarm clock',
                     color: Colors.orange[400]!,
-                    onTap: () => context.go('/alarm'),
+                    onTap: () => context.go('/alarms'),
                   ),
                   const SizedBox(height: 12),
                   _FeatureCard(

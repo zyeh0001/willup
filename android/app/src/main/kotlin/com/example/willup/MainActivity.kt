@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,9 +20,12 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.example.willup/alarm"
+    private val RINGTONE_CHANNEL = "com.willup/alarm_tones"
     private lateinit var alarmManager: AlarmManager
     private var methodChannel: MethodChannel? = null
+    private var ringtoneMethodChannel: MethodChannel? = null
     private var isAlarmRinging = false
+    private var previewMediaPlayer: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -152,6 +157,7 @@ class MainActivity : FlutterActivity() {
 
         alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
+        // Alarm scheduling method channel
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel?.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -160,8 +166,12 @@ class MainActivity : FlutterActivity() {
                         val timestamp = call.argument<Long>("timestamp") ?: 0L
                         val title = call.argument<String>("title") ?: "Alarm"
                         val body = call.argument<String>("body") ?: "Time to wake up!"
+                        val soundType = call.argument<String>("soundType") ?: "systemRingtone"
+                        val soundUri = call.argument<String>("soundUri") ?: "default"
+                        val soundLoop = call.argument<Boolean>("soundLoop") ?: true
+                        val extraLoud = call.argument<Boolean>("extraLoud") ?: false
 
-                        scheduleAlarm(id, timestamp, title, body)
+                        scheduleAlarm(id, timestamp, title, body, soundType, soundUri, soundLoop, extraLoud)
                         result.success(true)
                     }
                     "cancelAlarm" -> {
@@ -221,13 +231,110 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Ringtone method channel for fetching system alarm tones
+        ringtoneMethodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, RINGTONE_CHANNEL)
+        ringtoneMethodChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getAlarmTones" -> {
+                    try {
+                        val tones = getSystemAlarmTones()
+                        result.success(tones)
+                    } catch (e: Exception) {
+                        result.error("ERROR", "Failed to fetch alarm tones: ${e.message}", null)
+                    }
+                }
+                "playRingtone" -> {
+                    try {
+                        val uri = call.argument<String>("uri")
+                        if (uri != null) {
+                            playRingtonePreview(uri)
+                            result.success(true)
+                        } else {
+                            result.error("INVALID_URI", "URI is null", null)
+                        }
+                    } catch (e: Exception) {
+                        result.error("ERROR", "Failed to play ringtone: ${e.message}", null)
+                    }
+                }
+                "stopRingtone" -> {
+                    try {
+                        stopRingtonePreview()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("ERROR", "Failed to stop ringtone: ${e.message}", null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
-    private fun scheduleAlarm(id: Int, timestamp: Long, title: String, body: String) {
+    private fun getSystemAlarmTones(): List<Map<String, String>> {
+        val manager = RingtoneManager(this)
+        manager.setType(RingtoneManager.TYPE_ALARM)
+        val cursor = manager.cursor
+        val tones = mutableListOf<Map<String, String>>()
+
+        while (cursor.moveToNext()) {
+            val title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX)
+            val uri = manager.getRingtoneUri(cursor.position).toString()
+            tones.add(mapOf("title" to title, "uri" to uri))
+        }
+
+        return tones
+    }
+
+    private fun playRingtonePreview(uri: String) {
+        // Stop any currently playing preview
+        stopRingtonePreview()
+
+        try {
+            previewMediaPlayer = MediaPlayer().apply {
+                setDataSource(applicationContext, Uri.parse(uri))
+                isLooping = false
+                setVolume(0.5f, 0.5f) // 50% volume for preview
+                prepare()
+                start()
+
+                // Auto-stop after 5 seconds
+                setOnCompletionListener {
+                    stopRingtonePreview()
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "Error playing ringtone preview: ${e.message}")
+        }
+    }
+
+    private fun stopRingtonePreview() {
+        previewMediaPlayer?.let {
+            try {
+                if (it.isPlaying) {
+                    it.stop()
+                }
+                it.release()
+            } catch (e: Exception) {
+                android.util.Log.e("MainActivity", "Error stopping ringtone preview: ${e.message}")
+            }
+        }
+        previewMediaPlayer = null
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        stopRingtonePreview()
+    }
+
+    private fun scheduleAlarm(id: Int, timestamp: Long, title: String, body: String, soundType: String, soundUri: String, soundLoop: Boolean, extraLoud: Boolean) {
         val intent = Intent(this, AlarmReceiver::class.java).apply {
             putExtra("alarm_id", id)
             putExtra("title", title)
             putExtra("body", body)
+            putExtra("sound_type", soundType)
+            putExtra("sound_uri", soundUri)
+            putExtra("sound_loop", soundLoop)
+            putExtra("extra_loud", extraLoud)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(

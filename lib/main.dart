@@ -1,30 +1,44 @@
 import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:timezone/data/latest.dart' as tz;
 import 'package:willup/app/router.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
+import 'package:willup/features/alarm/services/alarm_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Hive for local storage
+  await Hive.initFlutter();
+
+  // Initialize timezone data
+  tz.initializeTimeZones();
+
   await NotificationService.init();
   await AlarmSchedulerService.init();
   await ModesRepository.instance.init();
+  await AlarmRepository.instance.init();
 
-  runApp(const MyApp());
+  runApp(const ProviderScope(child: MyApp()));
 }
 
-class MyApp extends StatefulWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  ConsumerState<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   static const platform = MethodChannel('com.example.willup/alarm');
+  late final GoRouter _router;
 
   @override
   void initState() {
@@ -60,7 +74,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       if (route != null && route == '/alarm-ringing') {
         developer.log('Navigating to alarm ringing screen', name: 'AlarmFlow');
         // Navigate to alarm ringing screen
-        appRouter.go('/alarm-ringing');
+        _router.go('/alarm-ringing');
       }
     } catch (e) {
       developer.log('Error checking initial route: $e', name: 'AlarmFlow');
@@ -78,7 +92,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         final route = call.arguments as String?;
         developer.log('Navigating to route: $route', name: 'AlarmFlow');
         if (route != null) {
-          appRouter.go(route);
+          _router.go(route);
         }
       }
     });
@@ -86,12 +100,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Create router with ref access
+    _router = createRouter(ref);
+
     return MaterialApp.router(
       title: 'WillUp',
       theme: darkTheme,
-      routerConfig: appRouter,
+      routerConfig: _router,
       debugShowCheckedModeBanner: false,
     );
   }
 }
-
