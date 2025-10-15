@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:willup/app/router.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/notification_service.dart';
@@ -20,6 +21,10 @@ void main() async {
 
   // Initialize timezone data
   tz.initializeTimeZones();
+
+  // Set to Melbourne timezone (Australia/Melbourne - AEDT/AEST)
+  // For production: detect device timezone using platform channels or system settings
+  tz.setLocalLocation(tz.getLocation('Australia/Melbourne'));
 
   await NotificationService.init();
   await AlarmSchedulerService.init();

@@ -63,15 +63,6 @@ class AlarmsPage extends ConsumerWidget {
   ) async {
     try {
       await ref.read(alarmsProvider.notifier).toggleEnabled(alarm.id, enabled);
-      if (!context.mounted) {
-        return;
-      }
-      final message = enabled
-          ? '${alarm.label} enabled'
-          : '${alarm.label} disabled';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       if (!context.mounted) {
         return;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
@@ -70,12 +71,10 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       _vibrationEnabled = alarm.vibration.enabled;
       _volumeRampEnabled = alarm.volumeRamp.enabled;
     } else {
-      // Defaults for new alarm
-      final now = DateTime.now();
-      final hour24 = now.hour;
-      _isAM = hour24 < 12;
-      _selectedHour = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
-      _selectedMinute = now.minute;
+      // Defaults for new alarm - default to 8:00 AM
+      _selectedHour = 8;
+      _selectedMinute = 0;
+      _isAM = true;
 
       _selectedDays = <int>{};
       _label = '';
@@ -173,7 +172,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       id: widget.alarm?.id ?? const Uuid().v4(),
       label: _label.trim(),
       timeLocal: TimeLocal(hour: hour24, minute: _selectedMinute),
-      timezone: 'Australia/Melbourne', // TODO: Get device timezone
+      timezone: tz.local.name,
       recurrence: _selectedDays.isEmpty
           ? RecurrenceRule.oneTime(dateLocal: DateTime.now())
           : RecurrenceRule.weekly(days: _selectedDays),
@@ -201,12 +200,35 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
       if (!mounted) return;
 
+      // Calculate time until alarm and show appropriate message
+      final now = DateTime.now();
+      // Create alarm time in local timezone (using regular DateTime)
+      final alarmTime = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        hour24,
+        _selectedMinute,
+      );
+
+      // If alarm time has passed today, it's for tomorrow
+      final nextAlarmTime = alarmTime.isBefore(now)
+          ? alarmTime.add(const Duration(days: 1))
+          : alarmTime;
+
+      final difference = nextAlarmTime.difference(now);
+      final hours = difference.inHours;
+      final minutes = difference.inMinutes;
+
+      final String message;
+      if (hours >= 1) {
+        message = 'Alarm set for $hours ${hours == 1 ? 'hour' : 'hours'} from now';
+      } else {
+        message = 'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.alarm == null ? 'Alarm created' : 'Alarm updated',
-          ),
-        ),
+        SnackBar(content: Text(message)),
       );
 
       Navigator.of(context).pop(true);

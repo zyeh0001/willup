@@ -22,22 +22,21 @@ class AlarmCard extends StatelessWidget {
   String _formatDays() {
     return alarm.recurrence.when(
       oneTime: (dateLocal) {
-        // One-time alarm shows the date
+        // One-time alarm - check if alarm time has passed today
         final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
-        final alarmDate = DateTime(
-          dateLocal.year,
-          dateLocal.month,
-          dateLocal.day,
+        final alarmTimeToday = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          alarm.timeLocal.hour,
+          alarm.timeLocal.minute,
         );
 
-        if (alarmDate == today) {
-          return 'Today';
-        } else if (alarmDate == today.add(const Duration(days: 1))) {
+        // If alarm time has passed today, it will ring tomorrow
+        if (alarmTimeToday.isBefore(now)) {
           return 'Tomorrow';
         } else {
-          // Format as "Mon, Jan 15"
-          return '${_dayName(alarmDate.weekday % 7)}, ${_monthName(alarmDate.month)} ${alarmDate.day}';
+          return 'Today';
         }
       },
       weekly: (days) {
@@ -82,27 +81,6 @@ class AlarmCard extends StatelessWidget {
     );
   }
 
-  String _dayName(int weekday) {
-    switch (weekday) {
-      case 0:
-        return 'Sun';
-      case 1:
-        return 'Mon';
-      case 2:
-        return 'Tue';
-      case 3:
-        return 'Wed';
-      case 4:
-        return 'Thu';
-      case 5:
-        return 'Fri';
-      case 6:
-        return 'Sat';
-      default:
-        return '';
-    }
-  }
-
   String _dayNameFull(int weekday) {
     switch (weekday) {
       case 0:
@@ -119,37 +97,6 @@ class AlarmCard extends StatelessWidget {
         return 'Friday';
       case 6:
         return 'Saturday';
-      default:
-        return '';
-    }
-  }
-
-  String _monthName(int month) {
-    switch (month) {
-      case 1:
-        return 'Jan';
-      case 2:
-        return 'Feb';
-      case 3:
-        return 'Mar';
-      case 4:
-        return 'Apr';
-      case 5:
-        return 'May';
-      case 6:
-        return 'Jun';
-      case 7:
-        return 'Jul';
-      case 8:
-        return 'Aug';
-      case 9:
-        return 'Sep';
-      case 10:
-        return 'Oct';
-      case 11:
-        return 'Nov';
-      case 12:
-        return 'Dec';
       default:
         return '';
     }

@@ -36,7 +36,7 @@ class AlarmRepository {
     alarmsNotifier.value = alarms;
   }
 
-  /// Get all alarms sorted by next trigger time
+  /// Get all alarms sorted by alarm time (earliest first)
   Future<List<Alarm>> getAll() async {
     if (_box == null) {
       throw StateError('AlarmRepository not initialized. Call init() first.');
@@ -57,14 +57,12 @@ class AlarmRepository {
       }
     }
 
-    // Sort by next trigger time (null values last)
+    // Sort by alarm time (hour:minute) - earlier times appear first
     alarms.sort((a, b) {
-      if (a.nextTriggerAtLocal == null && b.nextTriggerAtLocal == null) {
-        return 0;
-      }
-      if (a.nextTriggerAtLocal == null) return 1;
-      if (b.nextTriggerAtLocal == null) return -1;
-      return a.nextTriggerAtLocal!.compareTo(b.nextTriggerAtLocal!);
+      // Convert alarm time to minutes since midnight for comparison
+      final aMinutes = a.timeLocal.hour * 60 + a.timeLocal.minute;
+      final bMinutes = b.timeLocal.hour * 60 + b.timeLocal.minute;
+      return aMinutes.compareTo(bMinutes);
     });
 
     return alarms;
