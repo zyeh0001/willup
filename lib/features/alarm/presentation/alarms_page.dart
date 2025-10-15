@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/presentation/widgets/alarm_card.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 
 /// AlarmsPage displays the list of all alarms
-/// Provides create, edit, toggle, and delete operations
+/// Provides create, edit, toggle, duplicate, and delete operations
 class AlarmsPage extends ConsumerWidget {
   const AlarmsPage({super.key});
 
@@ -52,6 +53,38 @@ class AlarmsPage extends ConsumerWidget {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Error deleting alarm: $error')));
+    }
+  }
+
+  Future<void> _duplicateAlarm(
+    BuildContext context,
+    WidgetRef ref,
+    Alarm alarm,
+  ) async {
+    try {
+      // Create a duplicate with a new ID and current timestamps
+      final duplicatedAlarm = alarm.copyWith(
+        id: const Uuid().v4(),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      await ref.read(alarmsProvider.notifier).upsert(duplicatedAlarm);
+
+      if (!context.mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Alarm duplicated')),
+      );
+    } catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error duplicating alarm: $error')));
     }
   }
 
@@ -109,6 +142,7 @@ class AlarmsPage extends ConsumerWidget {
                   onTap: () => context.push('/alarms/edit/${alarm.id}'),
                   onToggle: (enabled) =>
                       _toggleAlarm(context, ref, alarm, enabled),
+                  onDuplicate: () => _duplicateAlarm(context, ref, alarm),
                   onDelete: () => _deleteAlarm(context, ref, alarm),
                 );
               },

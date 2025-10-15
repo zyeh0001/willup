@@ -10,12 +10,14 @@ class AlarmCard extends StatelessWidget {
     required this.alarm,
     required this.onTap,
     required this.onToggle,
+    this.onDuplicate,
     this.onDelete,
   });
 
   final Alarm alarm;
   final VoidCallback onTap;
   final ValueChanged<bool> onToggle;
+  final VoidCallback? onDuplicate;
   final VoidCallback? onDelete;
 
   /// Format days display: Single day = "SUN", multiple = M•T•W with dots above selected
@@ -170,11 +172,26 @@ class AlarmCard extends StatelessWidget {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (onDelete != null)
+                  if (onDuplicate != null || onDelete != null)
                     PopupMenuButton<String>(
-                      onSelected: (_) => onDelete?.call(),
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      onSelected: (value) {
+                        if (value == 'duplicate') {
+                          onDuplicate?.call();
+                        } else if (value == 'delete') {
+                          onDelete?.call();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (onDuplicate != null)
+                          const PopupMenuItem(
+                            value: 'duplicate',
+                            child: Text('Duplicate'),
+                          ),
+                        if (onDelete != null)
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete'),
+                          ),
                       ],
                     ),
                   Switch.adaptive(value: alarm.enabled, onChanged: onToggle),
