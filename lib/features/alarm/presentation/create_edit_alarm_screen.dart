@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
+import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
@@ -148,7 +149,22 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         }
         return 'System ringtone';
       },
-      appAsset: (path, _) => 'App Sound',
+      appAsset: (path, _) {
+        // Look up the app asset sound title
+        final allAssetSounds = [
+          ...AppAssetSoundService.getAlarmSounds(),
+          ...AppAssetSoundService.getWhiteNoiseSounds(),
+        ];
+
+        final sound = allAssetSounds.firstWhere(
+          (sound) => sound.assetPath == path,
+          orElse: () => const AppAssetSound(
+            assetPath: '',
+            title: 'App Sound',
+          ),
+        );
+        return sound.title;
+      },
       fileUri: (uri, _) => uri.split('/').last,
     );
   }
@@ -168,6 +184,10 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         ? (_selectedHour == 12 ? 0 : _selectedHour)
         : (_selectedHour == 12 ? 12 : _selectedHour + 12);
 
+    // Debug: Print sound before saving
+    print('🎵 CreateEditAlarm: Saving alarm with sound: $_sound');
+    print('🎵 CreateEditAlarm: Sound type: ${_sound.runtimeType}');
+
     final alarm = Alarm(
       id: widget.alarm?.id ?? const Uuid().v4(),
       label: _label.trim(),
@@ -176,7 +196,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       recurrence: _selectedDays.isEmpty
           ? RecurrenceRule.oneTime(dateLocal: DateTime.now())
           : RecurrenceRule.weekly(days: _selectedDays),
-      enabled: widget.alarm?.enabled ?? true,
+      enabled: true, // Always enable alarm when saving
       snooze: _snoozeConfig,
       volumeRamp: VolumeRamp(
         enabled: _volumeRampEnabled,
@@ -221,7 +241,9 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       final minutes = difference.inMinutes;
 
       final String message;
-      if (hours >= 1) {
+      if (minutes < 1) {
+        message = 'Alarm set to ring in less than a minute';
+      } else if (hours >= 1) {
         message = 'Alarm set for $hours ${hours == 1 ? 'hour' : 'hours'} from now';
       } else {
         message = 'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';

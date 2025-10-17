@@ -34,6 +34,9 @@ class AlarmSchedulerService {
     bool soundLoop;
 
     final sound = alarm.sound;
+    print('🔊 AlarmScheduler: Alarm sound type: ${sound.runtimeType}');
+    print('🔊 AlarmScheduler: Full alarm sound: $sound');
+
     if (sound is SystemRingtone) {
       soundType = 'systemRingtone';
       soundUri = sound.ringtoneId;
@@ -52,6 +55,8 @@ class AlarmSchedulerService {
       soundUri = 'default';
       soundLoop = true;
     }
+
+    print('🔊 AlarmScheduler: Scheduling with soundType=$soundType, soundUri=$soundUri');
 
     // Schedule the alarm using the alarm ID's hash code as integer ID
     await NativeAlarmService.scheduleAlarm(

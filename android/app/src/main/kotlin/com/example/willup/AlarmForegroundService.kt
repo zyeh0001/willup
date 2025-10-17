@@ -163,20 +163,32 @@ class AlarmForegroundService : Service() {
                         }
                     }
                     "appAsset" -> {
-                        // Use raw resource from app bundle (e.g., R.raw.alarm)
-                        val afd = resources.openRawResourceFd(R.raw.alarm)
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        afd.close()
+                        // Play from Flutter assets folder
+                        // soundUri format: "assets/audio/alarm/campfire.mp3"
+                        // Flutter assets keep the full path including "assets/" prefix
+                        // They are stored as "flutter_assets/assets/audio/alarm/campfire.mp3"
+                        val flutterAssetPath = "flutter_assets/$soundUri"
+                        try {
+                            val afd = assets.openFd(flutterAssetPath)
+                            setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                            afd.close()
+                            Log.d("AlarmForegroundService", "Loaded app asset: $flutterAssetPath")
+                        } catch (e: Exception) {
+                            Log.e("AlarmForegroundService", "Failed to load asset $flutterAssetPath: ${e.message}")
+                            e.printStackTrace()
+                            // Fallback to default alarm if asset not found
+                            val defaultUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                            setDataSource(applicationContext, defaultUri)
+                        }
                     }
                     "fileUri" -> {
                         // Play user's local music file
                         setDataSource(applicationContext, android.net.Uri.parse(soundUri))
                     }
                     else -> {
-                        // Fallback to default alarm sound
-                        val afd = resources.openRawResourceFd(R.raw.alarm)
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        afd.close()
+                        // Fallback to default system alarm sound
+                        val defaultUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                        setDataSource(applicationContext, defaultUri)
                     }
                 }
 

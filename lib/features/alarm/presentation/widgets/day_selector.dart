@@ -18,15 +18,6 @@ class DaySelector extends StatelessWidget {
   // Data model: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
   static const List<int> _displayOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon-Sun
   static const List<String> _dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  static const List<String> _dayNames = [
-    'Sun',
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-  ];
 
   void _toggleDay(int day) {
     final newSelection = Set<int>.from(selectedDays);
