@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
@@ -8,6 +9,9 @@ import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/name_field.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
+import 'package:willup/shared/widgets/sound_picker_modal.dart';
+import 'package:willup/features/alarm/models/alarm_sound.dart';
+import 'package:willup/core/services/app_asset_sound_service.dart';
 
 class ModeSettingScreenArgs {
   const ModeSettingScreenArgs({this.mode, this.draft});
@@ -359,6 +363,39 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
     }
   }
 
+  String _whiteNoiseSubtitle() {
+    if (!_draft.whiteNoise) {
+      return 'Play soothing sound during session';
+    }
+
+    final sound = _draft.whiteNoiseSound;
+    if (sound == null) {
+      return 'Play soothing sound during session';
+    }
+
+    // Try to get the name from app assets
+    return sound.when(
+      appAsset: (assetPath, _) {
+        // Find the sound in the white noise sounds list
+        final whiteNoiseSounds = AppAssetSoundService.getWhiteNoiseSounds();
+        final matchingSound = whiteNoiseSounds.firstWhere(
+          (s) => s.assetPath == assetPath,
+          orElse: () => const AppAssetSound(
+            assetPath: '',
+            title: 'Selected sound',
+          ),
+        );
+        return matchingSound.title;
+      },
+      systemRingtone: (id, loop) => 'System ringtone',
+      fileUri: (uri, _) {
+        // Extract filename from URI
+        final parts = uri.split('/');
+        return parts.isNotEmpty ? parts.last : 'Custom sound';
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -374,192 +411,228 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-              Text('Type', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              IgnorePointer(
-                ignoring: _draft.isBuiltIn,
-                child: Opacity(
-                  opacity: _draft.isBuiltIn ? 0.6 : 1,
-                  child: SegmentedButton<ModeType>(
-                    segments: const <ButtonSegment<ModeType>>[
-                      ButtonSegment(
-                        value: ModeType.preSleep,
-                        label: Text('Pre-Sleep'),
+                  Text('Type', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  IgnorePointer(
+                    ignoring: _draft.isBuiltIn,
+                    child: Opacity(
+                      opacity: _draft.isBuiltIn ? 0.6 : 1,
+                      child: SegmentedButton<ModeType>(
+                        segments: const <ButtonSegment<ModeType>>[
+                          ButtonSegment(
+                            value: ModeType.preSleep,
+                            label: Text('Pre-Sleep'),
+                          ),
+                          ButtonSegment(
+                            value: ModeType.focus,
+                            label: Text('Focus'),
+                          ),
+                          ButtonSegment(
+                            value: ModeType.custom,
+                            label: Text('Custom'),
+                          ),
+                        ],
+                        selected: <ModeType>{_draft.type},
+                        onSelectionChanged: (selection) {
+                          if (selection.isNotEmpty) {
+                            _handleTypeSelection(selection.first);
+                          }
+                        },
                       ),
-                      ButtonSegment(
-                        value: ModeType.focus,
-                        label: Text('Focus'),
+                    ),
+                  ),
+                  if (_draft.isBuiltIn)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Built-in modes keep their original type.',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      ButtonSegment(
-                        value: ModeType.custom,
-                        label: Text('Custom'),
-                      ),
-                    ],
-                    selected: <ModeType>{_draft.type},
-                    onSelectionChanged: (selection) {
-                      if (selection.isNotEmpty) {
-                        _handleTypeSelection(selection.first);
+                    ),
+                  const SizedBox(height: 24),
+                  NameField(
+                    controller: _nameController,
+                    labelText: 'Mode name',
+                    hintText: 'Please fill in the mode name',
+                    suffixIcon: const Icon(Icons.clear),
+                    selectAllOnTap: false,
+                    onChanged: (value) {
+                      if (_errorMessage != null) {
+                        setState(() {
+                          _errorMessage = null;
+                        });
                       }
                     },
                   ),
-                ),
-              ),
-              if (_draft.isBuiltIn)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Built-in modes keep their original type.',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  const SizedBox(height: 24),
+                  OptionCard(
+                    title: 'Schedule',
+                    subtitle: _scheduleSubtitle(),
+                    subtitleColor: AppColors.surfaceA60,
+                    onTap: _draft.schedule.enabled ? _openScheduleEditor : null,
+                    trailing: Switch.adaptive(
+                      value: _draft.schedule.enabled,
+                      onChanged: (value) async {
+                        if (!mounted) {
+                          return;
+                        }
+                        setState(() {
+                          _draft = _draft.copyWith(
+                            schedule: _draft.schedule.copyWith(enabled: value),
+                          );
+                        });
+                        if (value) {
+                          await _openScheduleEditor();
+                        }
+                      },
+                    ),
                   ),
-                ),
-              const SizedBox(height: 24),
-              NameField(
-                controller: _nameController,
-                labelText: 'Mode name',
-                hintText: 'Please fill in the mode name',
-                suffixIcon: const Icon(Icons.clear),
-                selectAllOnTap: false,
-                onChanged: (value) {
-                  if (_errorMessage != null) {
-                    setState(() {
-                      _errorMessage = null;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-              OptionCard(
-                title: 'Schedule',
-                subtitle: _scheduleSubtitle(),
-                onTap: _draft.schedule.enabled ? _openScheduleEditor : null,
-                trailing: Switch.adaptive(
-                  value: _draft.schedule.enabled,
-                  onChanged: (value) async {
-                    if (!mounted) {
-                      return;
-                    }
-                    setState(() {
-                      _draft = _draft.copyWith(
-                        schedule: _draft.schedule.copyWith(enabled: value),
+                  const SizedBox(height: 16),
+                  OptionCard(
+                    title: 'Duration',
+                    subtitle: _durationLabel(_draft.duration),
+                    subtitleColor: AppColors.surfaceA60,
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _selectDuration,
+                  ),
+                  const SizedBox(height: 16),
+                  OptionCard(
+                    icon: Icons.music_note,
+                    title: 'White Noise',
+                    subtitle: _whiteNoiseSubtitle(),
+                    subtitleColor: AppColors.surfaceA60,
+                    onTap: () async {
+                      // Open sound picker modal for white noise selection
+                      final result = await SoundPickerModal.show(
+                        context,
+                        initialSound:
+                            _draft.whiteNoiseSound ??
+                            const AlarmSound.appAsset(
+                              assetPath:
+                                  'assets/audio/white_noise/campfire.mp3',
+                              loop: true,
+                            ),
+                        initialVolume: _draft.whiteNoiseVolume,
+                        type: SoundPickerType.whiteNoise,
                       );
-                    });
-                    if (value) {
-                      await _openScheduleEditor();
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              OptionCard(
-                title: 'Duration',
-                subtitle: _durationLabel(_draft.duration),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _selectDuration,
-              ),
-              const SizedBox(height: 16),
-              OptionCard(
-                icon: Icons.music_note,
-                title: 'White Noise',
-                subtitle: 'Play soothing sound during session',
-                onTap: () => context.push('/modes/white-noise'),
-                trailing: Switch.adaptive(
-                  value: _draft.whiteNoise,
-                  onChanged: (value) {
-                    setState(() {
-                      _draft = _draft.copyWith(whiteNoise: value);
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-              OptionCard(
-                icon: Icons.block,
-                title: 'App Blocker',
-                subtitle: _draft.blockedPackages.isEmpty
-                    ? 'No apps selected'
-                    : '${_draft.blockedPackages.length} apps selected',
-                onTap: _editBlockedApps,
-                trailing: Switch.adaptive(
-                  value: _draft.appBlockerEnabled,
-                  onChanged: (value) {
-                    setState(() {
-                      _draft = _draft.copyWith(appBlockerEnabled: value);
-                    });
-                  },
-                ),
-              ),
-              if (_draft.appBlockerEnabled && _draft.blockedPackages.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, left: 12, right: 12),
-                  child: Text(
-                    'No apps selected yet',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.secondary,
+
+                      if (result != null && mounted) {
+                        setState(() {
+                          _draft = _draft.copyWith(
+                            whiteNoiseSound: result.sound,
+                            whiteNoiseVolume: result.volume,
+                            whiteNoise:
+                                true, // Enable white noise when a sound is selected
+                          );
+                        });
+                      }
+                    },
+                    trailing: Switch.adaptive(
+                      value: _draft.whiteNoise,
+                      onChanged: (value) {
+                        setState(() {
+                          _draft = _draft.copyWith(whiteNoise: value);
+                        });
+                      },
                     ),
                   ),
-                ),
-              const SizedBox(height: 12),
-              OptionCard(
-                icon: Icons.notifications_off,
-                title: 'Do Not Disturb',
-                subtitle: 'Silence notifications (Android DND; stub for now)',
-                trailing: Switch.adaptive(
-                  value: _draft.doNotDisturb,
-                  onChanged: (value) {
-                    setState(() {
-                      _draft = _draft.copyWith(doNotDisturb: value);
-                    });
-                  },
-                ),
-                onTap: () {
-                  setState(() {
-                    _draft = _draft.copyWith(
-                      doNotDisturb: !_draft.doNotDisturb,
-                    );
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              OptionCard(
-                icon: Icons.lock,
-                title: 'Strict Mode',
-                subtitle: 'Prevent stopping early (UI-only in MVP)',
-                trailing: Switch.adaptive(
-                  value: _draft.strictMode,
-                  onChanged: (value) {
-                    setState(() {
-                      _draft = _draft.copyWith(strictMode: value);
-                    });
-                  },
-                ),
-                onTap: () {
-                  setState(() {
-                    _draft = _draft.copyWith(strictMode: !_draft.strictMode);
-                  });
-                },
-              ),
-              const SizedBox(height: 24),
-              if (_errorMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Text(
-                    _errorMessage!,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.error,
+                  const SizedBox(height: 12),
+                  OptionCard(
+                    icon: Icons.block,
+                    title: 'App Blocker',
+                    subtitle: _draft.blockedPackages.isEmpty
+                        ? 'No apps selected'
+                        : '${_draft.blockedPackages.length} apps selected',
+                    subtitleColor: AppColors.surfaceA60,
+                    onTap: _editBlockedApps,
+                    trailing: Switch.adaptive(
+                      value: _draft.appBlockerEnabled,
+                      onChanged: (value) {
+                        setState(() {
+                          _draft = _draft.copyWith(appBlockerEnabled: value);
+                        });
+                      },
                     ),
                   ),
-                ),
-              const SizedBox(height: 80), // Space for fixed button
+                  if (_draft.appBlockerEnabled &&
+                      _draft.blockedPackages.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: 8,
+                        left: 12,
+                        right: 12,
+                      ),
+                      child: Text(
+                        'No apps selected yet',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  OptionCard(
+                    icon: Icons.notifications_off,
+                    title: 'Do Not Disturb',
+                    subtitle:
+                        'Silence notifications (Android DND; stub for now)',
+                    subtitleColor: AppColors.surfaceA60,
+                    trailing: Switch.adaptive(
+                      value: _draft.doNotDisturb,
+                      onChanged: (value) {
+                        setState(() {
+                          _draft = _draft.copyWith(doNotDisturb: value);
+                        });
+                      },
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _draft = _draft.copyWith(
+                          doNotDisturb: !_draft.doNotDisturb,
+                        );
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  OptionCard(
+                    icon: Icons.lock,
+                    title: 'Strict Mode',
+                    subtitle: 'Prevent stopping early (UI-only in MVP)',
+                    subtitleColor: AppColors.surfaceA60,
+                    trailing: Switch.adaptive(
+                      value: _draft.strictMode,
+                      onChanged: (value) {
+                        setState(() {
+                          _draft = _draft.copyWith(strictMode: value);
+                        });
+                      },
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _draft = _draft.copyWith(
+                          strictMode: !_draft.strictMode,
+                        );
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  if (_errorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Text(
+                        _errorMessage!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 80), // Space for fixed button
                 ],
               ),
             ),
           ),
 
           // Save Button (Fixed at bottom)
-          FixedSaveButton(
-            onPressed: _save,
-            isLoading: _saving,
-          ),
+          FixedSaveButton(onPressed: _save, isLoading: _saving),
         ],
       ),
     );
@@ -573,6 +646,8 @@ class ModeDraft {
     required this.type,
     required this.duration,
     required this.whiteNoise,
+    this.whiteNoiseSound,
+    this.whiteNoiseVolume = 0.8,
     required this.appBlockerEnabled,
     required this.blockedPackages,
     required this.doNotDisturb,
@@ -589,6 +664,8 @@ class ModeDraft {
   final ModeType type;
   final Duration duration;
   final bool whiteNoise;
+  final AlarmSound? whiteNoiseSound;
+  final double whiteNoiseVolume;
   final bool appBlockerEnabled;
   final List<String> blockedPackages;
   final bool doNotDisturb;
@@ -606,6 +683,8 @@ class ModeDraft {
       type: mode.type,
       duration: mode.duration,
       whiteNoise: mode.whiteNoise,
+      whiteNoiseSound: mode.whiteNoiseSound,
+      whiteNoiseVolume: mode.whiteNoiseVolume,
       appBlockerEnabled: mode.appBlockerEnabled,
       blockedPackages: List<String>.from(mode.blockedPackages),
       doNotDisturb: mode.doNotDisturb,
@@ -625,6 +704,8 @@ class ModeDraft {
       type: type,
       duration: duration,
       whiteNoise: whiteNoise,
+      whiteNoiseSound: whiteNoiseSound,
+      whiteNoiseVolume: whiteNoiseVolume,
       appBlockerEnabled: appBlockerEnabled,
       blockedPackages: List<String>.from(blockedPackages),
       doNotDisturb: doNotDisturb,
@@ -643,6 +724,8 @@ class ModeDraft {
       type: type,
       duration: duration,
       whiteNoise: whiteNoise,
+      whiteNoiseSound: whiteNoiseSound,
+      whiteNoiseVolume: whiteNoiseVolume,
       appBlockerEnabled: appBlockerEnabled,
       blockedPackages: List<String>.from(blockedPackages),
       doNotDisturb: doNotDisturb,
@@ -660,6 +743,8 @@ class ModeDraft {
     ModeType? type,
     Duration? duration,
     bool? whiteNoise,
+    AlarmSound? whiteNoiseSound,
+    double? whiteNoiseVolume,
     bool? appBlockerEnabled,
     List<String>? blockedPackages,
     bool? doNotDisturb,
@@ -676,6 +761,8 @@ class ModeDraft {
       type: type ?? this.type,
       duration: duration ?? this.duration,
       whiteNoise: whiteNoise ?? this.whiteNoise,
+      whiteNoiseSound: whiteNoiseSound ?? this.whiteNoiseSound,
+      whiteNoiseVolume: whiteNoiseVolume ?? this.whiteNoiseVolume,
       appBlockerEnabled: appBlockerEnabled ?? this.appBlockerEnabled,
       blockedPackages:
           blockedPackages ?? List<String>.from(this.blockedPackages),

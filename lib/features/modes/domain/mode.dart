@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import 'package:willup/features/alarm/models/alarm_sound.dart';
 
 const _uuid = Uuid();
 
@@ -151,6 +152,8 @@ class Mode {
     required this.type,
     required this.duration,
     required this.whiteNoise,
+    this.whiteNoiseSound,
+    this.whiteNoiseVolume = 0.8,
     required this.appBlockerEnabled,
     required this.blockedPackages,
     required this.doNotDisturb,
@@ -166,6 +169,8 @@ class Mode {
   final ModeType type;
   final Duration duration;
   final bool whiteNoise;
+  final AlarmSound? whiteNoiseSound;
+  final double whiteNoiseVolume; // 0.0 to 1.0
   final bool appBlockerEnabled;
   final List<String> blockedPackages;
   final bool doNotDisturb;
@@ -180,6 +185,8 @@ class Mode {
     required ModeType type,
     required Duration duration,
     required bool whiteNoise,
+    AlarmSound? whiteNoiseSound,
+    double whiteNoiseVolume = 0.8,
     required bool appBlockerEnabled,
     required List<String> blockedPackages,
     required bool doNotDisturb,
@@ -194,6 +201,8 @@ class Mode {
       type: type,
       duration: duration,
       whiteNoise: whiteNoise,
+      whiteNoiseSound: whiteNoiseSound,
+      whiteNoiseVolume: whiteNoiseVolume,
       appBlockerEnabled: appBlockerEnabled,
       blockedPackages: blockedPackages,
       doNotDisturb: doNotDisturb,
@@ -212,6 +221,10 @@ class Mode {
       type: modeTypeFromString(json['type'] as String?),
       duration: Duration(minutes: json['durationMinutes'] as int? ?? 30),
       whiteNoise: json['whiteNoise'] as bool? ?? false,
+      whiteNoiseSound: json['whiteNoiseSound'] != null
+          ? AlarmSound.fromJson(json['whiteNoiseSound'] as Map<String, dynamic>)
+          : null,
+      whiteNoiseVolume: (json['whiteNoiseVolume'] as num?)?.toDouble() ?? 0.8,
       appBlockerEnabled: json['appBlockerEnabled'] as bool? ?? false,
       blockedPackages:
           (json['blockedPackages'] as List<dynamic>? ?? const <dynamic>[])
@@ -238,6 +251,8 @@ class Mode {
     'type': modeTypeToString(type),
     'durationMinutes': duration.inMinutes,
     'whiteNoise': whiteNoise,
+    'whiteNoiseSound': whiteNoiseSound?.toJson(),
+    'whiteNoiseVolume': whiteNoiseVolume,
     'appBlockerEnabled': appBlockerEnabled,
     'blockedPackages': blockedPackages,
     'doNotDisturb': doNotDisturb,
@@ -254,6 +269,8 @@ class Mode {
     ModeType? type,
     Duration? duration,
     bool? whiteNoise,
+    AlarmSound? whiteNoiseSound,
+    double? whiteNoiseVolume,
     bool? appBlockerEnabled,
     List<String>? blockedPackages,
     bool? doNotDisturb,
@@ -269,6 +286,8 @@ class Mode {
       type: type ?? this.type,
       duration: duration ?? this.duration,
       whiteNoise: whiteNoise ?? this.whiteNoise,
+      whiteNoiseSound: whiteNoiseSound ?? this.whiteNoiseSound,
+      whiteNoiseVolume: whiteNoiseVolume ?? this.whiteNoiseVolume,
       appBlockerEnabled: appBlockerEnabled ?? this.appBlockerEnabled,
       blockedPackages:
           blockedPackages ?? List<String>.from(this.blockedPackages),
