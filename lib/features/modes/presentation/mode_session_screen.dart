@@ -1,435 +1,366 @@
 import 'dart:async';
+import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:willup/features/modes/domain/app_blocker_session_manager.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:willup/features/modes/domain/block_attempt_log.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/domain/mode_session_controller.dart';
+import 'package:willup/shared/widgets/option_card.dart';
 
-class ModeSessionScreen extends StatefulWidget {
-  const ModeSessionScreen({super.key, required this.mode});
+class ModeSessionScreen extends ConsumerStatefulWidget {
+  const ModeSessionScreen({super.key, this.mode, this.popOnStop = true});
 
-  final Mode mode;
+  final Mode? mode;
+  final bool popOnStop;
 
   @override
-  State<ModeSessionScreen> createState() => _ModeSessionScreenState();
+  ConsumerState<ModeSessionScreen> createState() => _ModeSessionScreenState();
 }
 
-class _ModeSessionScreenState extends State<ModeSessionScreen> {
-  static const int _maxRecentBlocks = 20;
-
-  late Duration _remaining;
-  Timer? _timer;
-  bool _completed = false;
-  late final AppBlockerSessionManager _sessionManager;
-  StreamSubscription<BlockAttemptLog>? _blockListener;
-  List<BlockAttemptLog> _recentBlocks = <BlockAttemptLog>[];
-  bool _appBlockerReady = false;
-  bool _appBlockerActive = false;
-  bool _recentBlocksExpanded = false;
-  bool _sessionStopped = false;
+class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
+  Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
-    _remaining = widget.mode.duration;
-    _sessionManager = AppBlockerSessionManager();
-    unawaited(_sessionManager.setDebugLoggingEnabled(kDebugMode));
-    _startCountdown();
-    _initAppBlocker();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _blockListener?.cancel();
-    unawaited(_sessionManager.dispose());
+    _ticker?.cancel();
     super.dispose();
-  }
-
-  void _startCountdown() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        _remaining -= const Duration(seconds: 1);
-        if (_remaining.isNegative || _remaining == Duration.zero) {
-          _remaining = Duration.zero;
-          _completed = true;
-          timer.cancel();
-        }
-      });
-    });
-  }
-
-  String _format(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    final seconds = duration.inSeconds.remainder(60);
-    final buffer = StringBuffer();
-    if (hours > 0) {
-      buffer.write(hours.toString().padLeft(2, '0'));
-      buffer.write(':');
-    }
-    buffer.write(minutes.toString().padLeft(2, '0'));
-    buffer.write(':');
-    buffer.write(seconds.toString().padLeft(2, '0'));
-    return buffer.toString();
-  }
-
-  Future<void> _stopAppBlocker() async {
-    if (_sessionStopped) {
-      return;
-    }
-    _sessionStopped = true;
-    await _blockListener?.cancel();
-    _blockListener = null;
-    try {
-      await _sessionManager.stopSession(widget.mode.id);
-    } catch (error, stackTrace) {
-      debugPrint('ModeSessionScreen: stop session failed $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
-  }
-
-  Future<void> _finishSession() async {
-    await _stopAppBlocker();
-    if (!mounted) {
-      return;
-    }
-    Navigator.of(context).pop(true);
-  }
-
-  Future<void> _initAppBlocker() async {
-    final bool supported =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    if (!supported) {
-      return;
-    }
-    final settings = widget.mode.appBlocker;
-    if (!settings.enabled || settings.blockedTargets.isEmpty) {
-      return;
-    }
-    try {
-      final snapshot = await _sessionManager.startSession(
-        modeId: widget.mode.id,
-        settings: settings,
-        strictMode: widget.mode.strictMode,
-      );
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _appBlockerReady = true;
-        _appBlockerActive = snapshot.allGranted;
-      });
-      if (!snapshot.allGranted) {
-        return;
-      }
-      _blockListener = _sessionManager.events.listen((event) {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _recentBlocks = <BlockAttemptLog>[event, ..._recentBlocks];
-          if (_recentBlocks.length > _maxRecentBlocks) {
-            _recentBlocks = _recentBlocks.sublist(0, _maxRecentBlocks);
-          }
-        });
-        _showBlockSnack(event);
-      });
-    } catch (error, stackTrace) {
-      debugPrint('ModeSessionScreen: failed to start App Blocker $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _appBlockerReady = true;
-        _appBlockerActive = false;
-      });
-    }
-  }
-
-  void _showBlockSnack(BlockAttemptLog log) {
-    final surface = _surfaceLabel(log.surface);
-    final targetLabel = log.targetId;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Blocked $targetLabel ($surface)'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
-  String _appBlockerSubtitle() {
-    final settings = widget.mode.appBlocker;
-    if (!settings.enabled) {
-      return 'Disabled';
-    }
-    if (settings.blockedTargets.isEmpty) {
-      return 'Enabled · No selections yet';
-    }
-    final apps = settings.blockedTargets
-        .where((target) => target.type == BlockedTargetType.app)
-        .length;
-    final websites = settings.blockedTargets
-        .where((target) => target.type == BlockedTargetType.website)
-        .length;
-    final parts = <String>[];
-    if (apps > 0) {
-      parts.add('$apps app${apps == 1 ? '' : 's'}');
-    }
-    if (websites > 0) {
-      parts.add('$websites website${websites == 1 ? '' : 's'}');
-    }
-    final summary = parts.isEmpty ? 'No selections' : parts.join(', ');
-    if (!_appBlockerReady) {
-      return 'Preparing · $summary';
-    }
-    if (!_appBlockerActive) {
-      return 'Action required · Permissions missing';
-    }
-    return 'Active · $summary';
-  }
-
-  String _surfaceLabel(BlockSurface surface) {
-    switch (surface) {
-      case BlockSurface.fullScreen:
-        return 'full screen';
-      case BlockSurface.splitScreen:
-        return 'split-screen';
-      case BlockSurface.popUp:
-        return 'pop-up';
-      case BlockSurface.webView:
-        return 'webview';
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final state = ref.watch(modeSessionControllerProvider);
+    final controller = ref.read(modeSessionControllerProvider.notifier);
+    final Mode? mode = state.mode ?? widget.mode;
+    final bool hasActiveSession = state.isActive && mode != null;
+    final Duration remaining = state.remaining;
+
     return WillPopScope(
-      onWillPop: () async {
-        await _stopAppBlocker();
-        return true;
-      },
+      onWillPop: () async => true,
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.mode.name)),
+        appBar: AppBar(
+          title: Text(mode?.name ?? 'Active Session'),
+        ),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 24),
-                        Center(
-                          child: Text(
-                            _completed
-                                ? 'Session Complete'
-                                : 'Session in Progress',
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Center(
-                          child: Text(
-                            _format(_remaining),
-                            style: theme.textTheme.displayMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        _SessionStatusTile(
-                          icon: Icons.music_note,
-                          title: 'White Noise',
-                          enabled: widget.mode.whiteNoise,
-                        ),
-                        const SizedBox(height: 12),
-                        _SessionStatusTile(
-                          icon: Icons.block,
-                          title: 'App Blocker',
-                          enabled:
-                              widget.mode.appBlocker.enabled && _appBlockerActive,
-                          subtitle: _appBlockerSubtitle(),
-                        ),
-                        const SizedBox(height: 12),
-                        _SessionStatusTile(
-                          icon: Icons.notifications_off,
-                          title: 'Do Not Disturb',
-                          enabled: widget.mode.doNotDisturb,
-                        ),
-                        const SizedBox(height: 12),
-                        _SessionStatusTile(
-                          icon: Icons.lock,
-                          title: 'Strict Mode',
-                          enabled: widget.mode.strictMode,
-                          subtitle: widget.mode.strictMode
-                              ? 'Stop disabled during strict mode'
-                              : 'You may stop anytime',
-                        ),
-                        _buildRecentBlocksSection(theme),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
-                  ),
-                ),
-                if (!widget.mode.strictMode)
-                  FilledButton.tonal(
-                    onPressed: () => unawaited(_finishSession()),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text('Stop'),
+            child: hasActiveSession
+                ? _ActiveSessionView(
+                    mode: mode,
+                    state: state,
+                    remaining: remaining,
+                    onStop: () async {
+                      await controller.stop();
+                      if (!mounted) {
+                        return;
+                      }
+                      if (widget.popOnStop && Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else if (widget.popOnStop) {
+                        context.go('/');
+                      }
+                    },
                   )
-                else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'Strict Mode enabled — Stop is hidden',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall,
-                    ),
+                : _InactiveSessionView(
+                    errorMessage: state.errorMessage,
+                    onRefresh: () async {
+                      await controller.refreshMode();
+                      await controller.ensureSessionActive();
+                    },
                   ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed:
-                      _completed ? () => unawaited(_finishSession()) : null,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  child: const Text('Finish'),
-                ),
-              ],
-            ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildRecentBlocksSection(ThemeData theme) {
-    if (_recentBlocks.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    final countLabel = _recentBlocks.length > 99
-        ? '99+'
-        : '${_recentBlocks.length}';
-    final chevron = _recentBlocksExpanded
-        ? Icons.expand_less
-        : Icons.expand_more;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: () {
-            setState(() {
-              _recentBlocksExpanded = !_recentBlocksExpanded;
-            });
-          },
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            child: Row(
-              children: [
-                const Icon(Icons.shield_moon_outlined),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Recent blocks',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withAlpha(56),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(countLabel, style: theme.textTheme.labelSmall),
-                ),
-                const SizedBox(width: 8),
-                Icon(chevron),
-              ],
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOut,
-          child: _recentBlocksExpanded
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 220),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: _recentBlocks.length,
-                      separatorBuilder: (context, _) =>
-                          const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final log = _recentBlocks[index];
-                        return Card(
-                          child: ListTile(
-                            leading: const Icon(Icons.shield_moon),
-                            title: Text(log.targetId),
-                            subtitle: Text(
-                              '${_surfaceLabel(log.surface)} · ${log.timestamp.toLocal().toString().substring(11, 19)}',
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
     );
   }
 }
 
-class _SessionStatusTile extends StatelessWidget {
-  const _SessionStatusTile({
-    required this.icon,
-    required this.title,
-    required this.enabled,
-    this.subtitle,
+class _InactiveSessionView extends StatelessWidget {
+  const _InactiveSessionView({
+    required this.onRefresh,
+    this.errorMessage,
   });
 
-  final IconData icon;
-  final String title;
-  final bool enabled;
-  final String? subtitle;
+  final Future<void> Function() onRefresh;
+  final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: subtitle != null ? Text(subtitle!) : null,
-        trailing: Icon(
-          enabled ? Icons.check_circle : Icons.cancel,
-          color: enabled ? Colors.green : Colors.grey,
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.timer_off, size: 48),
+          const SizedBox(height: 16),
+          Text(
+            'No active session',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            errorMessage ??
+                'Start a mode from the Modes screen to enable the App Blocker.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => onRefresh(),
+            child: const Text('Refresh'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveSessionView extends StatelessWidget {
+  const _ActiveSessionView({
+    required this.mode,
+    required this.state,
+    required this.remaining,
+    required this.onStop,
+  });
+
+  final Mode mode;
+  final ModeSessionState state;
+  final Duration remaining;
+  final Future<void> Function() onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appBlockerSettings = mode.appBlocker;
+    final bool whiteNoiseEnabled = mode.whiteNoise;
+    final bool doNotDisturbEnabled = mode.doNotDisturb;
+    final bool strictModeEnabled = state.active?.strictMode ?? mode.strictMode;
+    final int appCount = appBlockerSettings.blockedTargets
+        .where((BlockedTarget target) => target.type == BlockedTargetType.app)
+        .length;
+    final int websiteCount = appBlockerSettings.blockedTargets
+        .where(
+          (BlockedTarget target) => target.type == BlockedTargetType.website,
+        )
+        .length;
+    final String subtitle = <String>[
+      if (appCount > 0) '$appCount app${appCount == 1 ? '' : 's'}',
+      if (websiteCount > 0) '$websiteCount website${websiteCount == 1 ? '' : 's'}',
+    ].join(', ');
+
+    final Color enabledColor = theme.colorScheme.primary;
+    final Color disabledColor = theme.disabledColor;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              const SizedBox(height: 16),
+              Center(
+                child: Column(
+                  children: [
+                    Text(
+                      remaining == Duration.zero
+                          ? 'Session Complete'
+                          : 'Session Active',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _formatDuration(remaining),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.shield_moon_outlined),
+                  title: const Text('App Blocker'),
+                  subtitle: Text(
+                    appBlockerSettings.enabled
+                        ? (subtitle.isEmpty
+                            ? 'Enabled'
+                            : 'Enabled · $subtitle')
+                        : 'Disabled',
+                  ),
+                  trailing: Icon(
+                    appBlockerSettings.enabled
+                        ? Icons.check_circle
+                        : Icons.cancel,
+                    color: appBlockerSettings.enabled
+                        ? Colors.green
+                        : Colors.grey,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OptionCard(
+                icon: Icons.music_note,
+                title: 'White noise',
+                subtitle: whiteNoiseEnabled ? 'Enabled' : 'Disabled',
+                trailing: Icon(
+                  whiteNoiseEnabled ? Icons.check_circle : Icons.cancel,
+                  color: whiteNoiseEnabled ? enabledColor : disabledColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OptionCard(
+                icon: Icons.notifications_off,
+                title: 'Do Not Disturb',
+                subtitle:
+                    doNotDisturbEnabled ? 'Enabled' : 'Notifications allowed',
+                trailing: Icon(
+                  doNotDisturbEnabled ? Icons.check_circle : Icons.cancel,
+                  color: doNotDisturbEnabled ? enabledColor : disabledColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OptionCard(
+                icon: Icons.lock,
+                title: 'Strict mode',
+                subtitle: strictModeEnabled
+                    ? 'Stopping early is restricted'
+                    : 'You can stop anytime',
+                trailing: Icon(
+                  strictModeEnabled ? Icons.check_circle : Icons.cancel,
+                  color: strictModeEnabled ? enabledColor : disabledColor,
+                ),
+              ),
+              if (state.errorMessage != null) ...[
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    state.errorMessage!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              _RecentBlocksList(logs: state.recentBlocks),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
+        FilledButton.icon(
+          onPressed: () => onStop(),
+          icon: const Icon(Icons.stop_circle),
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          label: const Text('Stop Session'),
+        ),
+      ],
+    );
+  }
+
+  String _formatDuration(Duration duration) {
+    final Duration target = duration.isNegative ? Duration.zero : duration;
+    final int hours = target.inHours;
+    final int minutes = target.inMinutes.remainder(60);
+    final int seconds = target.inSeconds.remainder(60);
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    }
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+}
+
+class _RecentBlocksList extends StatelessWidget {
+  const _RecentBlocksList({required this.logs});
+
+  final List<BlockAttemptLog> logs;
+
+  String _surfaceLabel(BlockSurface surface) {
+    switch (surface) {
+      case BlockSurface.fullScreen:
+        return 'Full screen';
+      case BlockSurface.splitScreen:
+        return 'Split screen';
+      case BlockSurface.popUp:
+        return 'Pop-up';
+      case BlockSurface.webView:
+        return 'Web view';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: ExpansionTile(
+        initiallyExpanded: logs.isNotEmpty,
+        leading: const Icon(Icons.shield),
+        title: Text(
+          'Recent blocks',
+          style: textTheme.titleMedium,
+        ),
+        subtitle: Text(
+          logs.isEmpty
+              ? 'No block attempts yet'
+              : '${logs.length} attempt${logs.length == 1 ? '' : 's'}',
+        ),
+        childrenPadding: const EdgeInsets.only(bottom: 12),
+        children: logs.isEmpty
+            ? <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    'We will show new block attempts here once they occur.',
+                    style: textTheme.bodyMedium,
+                  ),
+                ),
+              ]
+            : <Widget>[
+                const Divider(height: 1),
+                ...List.generate(logs.length, (int index) {
+                  final BlockAttemptLog log = logs[index];
+                  final String timeLabel = TimeOfDay.fromDateTime(
+                    log.timestamp.toLocal(),
+                  ).format(context);
+                  return Column(
+                    children: [
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.timelapse_outlined),
+                        title: Text(log.targetId),
+                        subtitle: Text(
+                          '${_surfaceLabel(log.surface)} · $timeLabel',
+                        ),
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      if (index != logs.length - 1)
+                        const Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                        ),
+                    ],
+                  );
+                }),
+              ],
       ),
     );
   }
