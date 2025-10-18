@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/features/modes/domain/block_attempt_log.dart';
@@ -10,11 +12,35 @@ import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 
+enum ModeSessionEntry {
+  quickStart,
+  intercept,
+  resume,
+}
+
+class ModeSessionRouteArgs {
+  const ModeSessionRouteArgs({
+    this.mode,
+    this.modeId,
+    this.entry = ModeSessionEntry.quickStart,
+  });
+
+  final Mode? mode;
+  final String? modeId;
+  final ModeSessionEntry entry;
+}
+
 class ModeSessionScreen extends ConsumerStatefulWidget {
-  const ModeSessionScreen({super.key, this.mode, this.popOnStop = true});
+  const ModeSessionScreen({
+    super.key,
+    this.mode,
+    this.popOnStop = true,
+    this.entry = ModeSessionEntry.quickStart,
+  });
 
   final Mode? mode;
   final bool popOnStop;
+  final ModeSessionEntry entry;
 
   @override
   ConsumerState<ModeSessionScreen> createState() => _ModeSessionScreenState();
@@ -48,10 +74,25 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
     final Duration remaining = state.remaining;
 
     return WillPopScope(
-      onWillPop: () async => true,
+      onWillPop: () => _handleBackNavigation(context),
       child: Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Text(mode?.name ?? 'Active Session'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () async {
+              final bool shouldPop = await _handleBackNavigation(context);
+              if (!shouldPop) {
+                return;
+              }
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                context.go('/');
+              }
+            },
+          ),
         ),
         body: SafeArea(
           child: Padding(
@@ -84,6 +125,25 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         ),
       ),
     );
+  }
+
+  Future<bool> _handleBackNavigation(BuildContext context) async {
+    switch (widget.entry) {
+      case ModeSessionEntry.intercept:
+        final bool isAndroid =
+            !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
+        if (isAndroid) {
+          await SystemNavigator.pop();
+        } else {
+          context.go('/');
+        }
+        return false;
+      case ModeSessionEntry.resume:
+        context.go('/');
+        return false;
+      case ModeSessionEntry.quickStart:
+        return true;
+    }
   }
 }
 

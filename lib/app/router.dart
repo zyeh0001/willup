@@ -83,21 +83,30 @@ GoRouter createRouter(WidgetRef ref) {
           GoRoute(
             path: 'session',
             builder: (context, state) {
-              final extra = state.extra;
+              final dynamic extra = state.extra;
               Mode? mode;
-              if (extra is Mode) {
+              ModeSessionEntry entry = ModeSessionEntry.quickStart;
+              String? modeId;
+
+              if (extra is ModeSessionRouteArgs) {
+                mode = extra.mode;
+                modeId = extra.modeId;
+                entry = extra.entry;
+              } else if (extra is Mode) {
                 mode = extra;
-              }
-              final String? modeId;
-              if (extra is String && (mode == null || mode.id != extra)) {
+              } else if (extra is String && extra.isNotEmpty) {
                 modeId = extra;
-              } else {
-                modeId = state.uri.queryParameters['modeId'];
               }
+
+              final String? querySource = state.uri.queryParameters['source'];
+              entry = _parseSessionEntry(querySource) ?? entry;
+
+              final String? queryModeId = state.uri.queryParameters['modeId'];
+              modeId ??= queryModeId;
               if (mode == null && modeId != null && modeId.isNotEmpty) {
                 mode = ModesRepository.instance.getById(modeId);
               }
-              return ModeSessionScreen(mode: mode);
+              return ModeSessionScreen(mode: mode, entry: entry);
             },
           ),
           GoRoute(
@@ -115,6 +124,19 @@ GoRouter createRouter(WidgetRef ref) {
       ),
     ],
   );
+}
+
+ModeSessionEntry? _parseSessionEntry(String? source) {
+  switch (source) {
+    case 'intercept':
+      return ModeSessionEntry.intercept;
+    case 'resume':
+      return ModeSessionEntry.resume;
+    case 'quick':
+      return ModeSessionEntry.quickStart;
+    default:
+      return null;
+  }
 }
 
 class _MissingModeScreen extends StatelessWidget {

@@ -147,7 +147,14 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     final modeId = sessionState.active!.modeId;
     if (currentLocation == null ||
         !currentLocation.startsWith('/modes/session')) {
-      _router.go('/modes/session?modeId=$modeId');
+      final uri = Uri(
+        path: '/modes/session',
+        queryParameters: <String, String>{
+          'modeId': modeId,
+          'source': 'resume',
+        },
+      );
+      _router.go(uri.toString());
     }
   }
 

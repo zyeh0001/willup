@@ -482,7 +482,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         lastModeSessionLaunch = now
 
         val encodedModeId = Uri.encode(modeId)
-        val route = "$MODE_SESSION_ROUTE?modeId=$encodedModeId"
+        val route = "$MODE_SESSION_ROUTE?modeId=$encodedModeId&source=intercept"
         val launchIntent = context.packageManager
             .getLaunchIntentForPackage(context.packageName)
             ?.apply {

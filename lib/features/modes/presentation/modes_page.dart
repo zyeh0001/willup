@@ -8,6 +8,7 @@ import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_setup_wizard.dart';
+import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 
 class ModesPage extends ConsumerStatefulWidget {
@@ -320,7 +321,13 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       return;
     }
     if (state.isActive && state.active?.modeId == mode.id) {
-      context.push('/modes/session', extra: mode);
+      context.push(
+        '/modes/session',
+        extra: ModeSessionRouteArgs(
+          mode: mode,
+          entry: ModeSessionEntry.quickStart,
+        ),
+      );
     } else if (state.errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(state.errorMessage!)),

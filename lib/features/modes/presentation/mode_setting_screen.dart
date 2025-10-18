@@ -14,6 +14,7 @@ import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
 import 'package:willup/features/modes/presentation/app_blocker/permission_onboarding_flow.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
+import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/name_field.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
@@ -370,7 +371,13 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
     });
 
     if (startNow) {
-      context.push('/modes/session', extra: toPersist);
+      context.push(
+        '/modes/session',
+        extra: ModeSessionRouteArgs(
+          mode: toPersist,
+          entry: ModeSessionEntry.quickStart,
+        ),
+      );
       return;
     }
 

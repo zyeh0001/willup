@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import android.net.Uri
 import com.example.willup.MainActivity
 import com.example.willup.R
 import android.content.pm.ServiceInfo
@@ -52,7 +53,13 @@ class AppBlockerForegroundService : Service() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra("route", if (modeId.isNullOrEmpty()) "/modes/session" else "/modes/session?modeId=$modeId")
+            val encodedModeId = modeId?.let(Uri::encode)
+            val sessionRoute = if (encodedModeId.isNullOrEmpty()) {
+                "/modes/session?source=resume"
+            } else {
+                "/modes/session?modeId=$encodedModeId&source=resume"
+            }
+            putExtra("route", sessionRoute)
         }
 
         val openPending = PendingIntent.getActivity(
