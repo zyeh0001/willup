@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/modes/data/app_blocker_store.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
@@ -92,9 +93,13 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     return modes.first;
   }
 
-  Widget _buildQuickStartSection(List<Mode> modes) {
+  Widget _buildQuickStartSection(
+    List<Mode> modes,
+    ModeSessionState sessionState,
+  ) {
     final theme = Theme.of(context);
     final selectedMode = _selectedQuickStartMode(modes);
+    final bool hasSession = sessionState.isActive;
 
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -157,9 +162,26 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                       ),
                     ),
                     const SizedBox(width: 16),
-                    FilledButton(
-                      onPressed: () => _startQuickStartMode(selectedMode),
-                      child: const Text('Start'),
+                    Builder(
+                      builder: (context) {
+                        Widget button = FilledButton(
+                          onPressed: selectedMode == null || hasSession
+                              ? null
+                              : () => _startQuickStartMode(selectedMode),
+                          child: const Text('Start'),
+                        );
+                        if (hasSession) {
+                          button = Tooltip(
+                            message: 'A session is already active',
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _showActiveSessionSnack(sessionState),
+                              child: AbsorbPointer(child: button),
+                            ),
+                          );
+                        }
+                        return button;
+                      },
                     ),
                   ],
                 ),
@@ -173,6 +195,38 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
   Future<void> _startQuickStartMode(Mode mode) async {
     await _startMode(mode);
+  }
+
+  void _showActiveSessionSnack(ModeSessionState sessionState) {
+    if (!mounted) {
+      return;
+    }
+    final String? activeModeId = sessionState.active?.modeId;
+    final Mode? activeMode =
+        sessionState.mode ?? (activeModeId != null ? _repository.getById(activeModeId) : null);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('A session is already active.'),
+          action: SnackBarAction(
+            label: 'View',
+            onPressed: () {
+              if (!mounted) {
+                return;
+              }
+              context.push(
+                '/modes/session',
+                extra: ModeSessionRouteArgs(
+                  mode: activeMode,
+                  modeId: activeModeId,
+                  entry: ModeSessionEntry.quickStart,
+                ),
+              );
+            },
+          ),
+        ),
+      );
   }
 
   Future<void> _maybeShowAppBlockerOnboarding() async {
@@ -421,6 +475,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final ModeSessionState sessionState = ref.watch(modeSessionControllerProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Modes')),
       body: SafeArea(
@@ -431,7 +486,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                 builder: (context, modes, _) {
                   final theme = Theme.of(context);
                   final children = <Widget>[
-                    _buildQuickStartSection(modes),
+                    _buildQuickStartSection(modes, sessionState),
                     const SizedBox(height: 24),
                     Text('Schedules', style: theme.textTheme.titleMedium),
                     const SizedBox(height: 12),
@@ -456,6 +511,8 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                           subtitle: _subtitleForMode(mode),
                           scheduleLabel: _scheduleLabel(mode),
                           scheduleEnabled: mode.schedule.enabled,
+                          isActive: sessionState.isActive &&
+                              sessionState.active?.modeId == mode.id,
                           onTap: () => _openMode(mode),
                           onScheduleToggle: (enabled) =>
                               _onScheduleToggle(mode, enabled),
@@ -492,6 +549,7 @@ class _ModeListTile extends StatelessWidget {
     required this.subtitle,
     required this.scheduleLabel,
     required this.scheduleEnabled,
+    required this.isActive,
     required this.onTap,
     required this.onScheduleToggle,
     this.onDelete,
@@ -502,6 +560,7 @@ class _ModeListTile extends StatelessWidget {
   final String subtitle;
   final String scheduleLabel;
   final bool scheduleEnabled;
+  final bool isActive;
   final VoidCallback onTap;
   final ValueChanged<bool> onScheduleToggle;
   final VoidCallback? onDelete;
@@ -509,9 +568,15 @@ class _ModeListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final BorderSide borderSide = isActive
+        ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
+        : BorderSide.none;
 
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: borderSide,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -523,19 +588,15 @@ class _ModeListTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Icon
                   CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
                   const SizedBox(width: 16),
-                  // Content
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ROW 1: (Name + Subtitle)  |  ⋮ menu
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Left: Name + Subtitle stacked
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,15 +607,25 @@ class _ModeListTile extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(
-                                    subtitle,
-                                    style: theme.textTheme.bodyMedium,
-                                    overflow: TextOverflow.ellipsis,
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          subtitle,
+                                          style: theme.textTheme.bodyMedium,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (isActive) ...[
+                                        const SizedBox(width: 8),
+                                        _ActiveBadge(color: theme.colorScheme.primary),
+                                      ],
+                                    ],
                                   ),
                                 ],
                               ),
                             ),
-                            // Right: menu
                             if (onDelete != null)
                               PopupMenuButton<String>(
                                 onSelected: (_) => onDelete?.call(),
@@ -567,10 +638,15 @@ class _ModeListTile extends StatelessWidget {
                               ),
                           ],
                         ),
-                        // ROW 2: schedule info  |  switch
+                        const SizedBox(height: 12),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Left: schedule label
+                            _ScheduleDaysIndicator(
+                              schedule: mode.schedule,
+                              enabled: scheduleEnabled,
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 scheduleLabel,
@@ -580,7 +656,6 @@ class _ModeListTile extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            // Right: switch
                             Switch.adaptive(
                               value: scheduleEnabled,
                               onChanged: onScheduleToggle,
@@ -596,6 +671,77 @@ class _ModeListTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ActiveBadge extends StatelessWidget {
+  const _ActiveBadge({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withOpacity(0.4)),
+      ),
+      child: Text(
+        'Active',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
+    );
+  }
+}
+
+class _ScheduleDaysIndicator extends StatelessWidget {
+  const _ScheduleDaysIndicator({
+    required this.schedule,
+    required this.enabled,
+  });
+
+  final ModeSchedule schedule;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const displayOrder = [1, 2, 3, 4, 5, 6, 0];
+
+    final Set<int> selectedDays;
+    if (!enabled) {
+      selectedDays = const <int>{};
+    } else if (schedule.daily) {
+      selectedDays = {0, 1, 2, 3, 4, 5, 6};
+    } else {
+      selectedDays = schedule.days.toSet();
+    }
+
+    final Color selectedColor = Theme.of(context).colorScheme.primary;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(displayOrder.length, (index) {
+        final dayIndex = displayOrder[index];
+        final bool isSelected = selectedDays.contains(dayIndex);
+        return Padding(
+          padding: EdgeInsets.only(right: index < displayOrder.length - 1 ? 4 : 0),
+          child: Text(
+            dayLetters[dayIndex],
+            style: TextStyle(
+              fontSize: 12,
+              color: isSelected ? selectedColor : AppColors.surfaceA60,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        );
+      }),
     );
   }
 }
