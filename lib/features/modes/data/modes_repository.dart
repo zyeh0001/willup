@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:willup/features/modes/data/app_blocker_store.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/domain/mode_schedule_coordinator.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 
 class ModesRepository {
@@ -18,11 +20,13 @@ class ModesRepository {
 
   bool _initialized = false;
   SharedPreferences? _prefs;
+  final AppBlockerStore _appBlockerStore = AppBlockerStore.instance;
 
   Future<void> init() async {
     if (_initialized) {
       return;
     }
+    await _appBlockerStore.init();
     _prefs = await SharedPreferences.getInstance();
     await _load();
     _initialized = true;
@@ -44,14 +48,25 @@ class ModesRepository {
     if (values.isEmpty) {
       await seedDefaultsIfEmpty();
     } else {
-      modes.value = values;
+      final hydrated = <Mode>[];
+      for (final mode in values) {
+        hydrated.add(await _hydrateAppBlocker(mode));
+      }
+      modes.value = hydrated;
+      await _syncSchedulesForModes(hydrated);
     }
   }
 
   Future<void> seedDefaultsIfEmpty() async {
     final defaults = <Mode>[createPreSleepMode(), createFocusMode()];
     modes.value = defaults;
+    await Future.wait(
+      defaults.map(
+        (mode) => _appBlockerStore.saveSettings(mode.id, mode.appBlocker),
+      ),
+    );
     await _persist();
+    await _syncSchedulesForModes(defaults);
   }
 
   Future<List<Mode>> getAll() async {
@@ -99,7 +114,9 @@ class ModesRepository {
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
     modes.value = updated;
+    await _appBlockerStore.saveSettings(mode.id, mode.appBlocker);
     await _persist();
+    await ModeScheduleCoordinator.instance.syncMode(mode);
     return mode;
   }
 
@@ -113,9 +130,11 @@ class ModesRepository {
     if (updated[index].isBuiltIn) {
       throw StateError('Cannot delete built-in mode');
     }
-    updated.removeAt(index);
+    final removed = updated.removeAt(index);
     modes.value = updated;
+    await _appBlockerStore.deleteSettings(removed.id);
     await _persist();
+    await ModeScheduleCoordinator.instance.cancel(removed.id);
   }
 
   Future<void> _persist() async {
@@ -123,5 +142,28 @@ class ModesRepository {
         .map((mode) => json.encode(mode.toJson()))
         .toList();
     await _prefs?.setStringList(_storageKey, encoded);
+  }
+
+  Future<Mode> _hydrateAppBlocker(Mode mode) async {
+    try {
+      final settings = await _appBlockerStore.loadSettings(mode.id);
+      if (settings.enabled || settings.blockedTargets.isNotEmpty) {
+        return mode.copyWith(appBlocker: settings);
+      }
+
+      // Persist initial state for future lookups
+      await _appBlockerStore.saveSettings(mode.id, mode.appBlocker);
+      return mode;
+    } catch (error, stackTrace) {
+      debugPrint('Failed to hydrate AppBlocker for mode ${mode.id}: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return mode;
+    }
+  }
+
+  Future<void> _syncSchedulesForModes(List<Mode> entries) async {
+    for (final mode in entries) {
+      await ModeScheduleCoordinator.instance.syncMode(mode);
+    }
   }
 }

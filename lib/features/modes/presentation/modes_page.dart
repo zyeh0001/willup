@@ -1,18 +1,25 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/features/modes/data/app_blocker_store.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
+import 'package:willup/features/modes/presentation/app_blocker/app_blocker_setup_wizard.dart';
+import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 
-class ModesPage extends StatefulWidget {
+class ModesPage extends ConsumerStatefulWidget {
   const ModesPage({super.key});
 
   @override
-  State<ModesPage> createState() => _ModesPageState();
+  ConsumerState<ModesPage> createState() => _ModesPageState();
 }
 
-class _ModesPageState extends State<ModesPage> {
+class _ModesPageState extends ConsumerState<ModesPage> {
   final ModesRepository _repository = ModesRepository.instance;
   bool _loading = true;
   String? _quickStartModeId;
@@ -34,6 +41,10 @@ class _ModesPageState extends State<ModesPage> {
           ? availableModes.first.id
           : null;
       _loading = false;
+    });
+    await ref.read(modeSessionControllerProvider.notifier).initialize();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowAppBlockerOnboarding();
     });
   }
 
@@ -82,9 +93,13 @@ class _ModesPageState extends State<ModesPage> {
     return modes.first;
   }
 
-  Widget _buildQuickStartSection(List<Mode> modes) {
+  Widget _buildQuickStartSection(
+    List<Mode> modes,
+    ModeSessionState sessionState,
+  ) {
     final theme = Theme.of(context);
     final selectedMode = _selectedQuickStartMode(modes);
+    final bool hasSession = sessionState.isActive;
 
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -147,9 +162,27 @@ class _ModesPageState extends State<ModesPage> {
                       ),
                     ),
                     const SizedBox(width: 16),
-                    FilledButton(
-                      onPressed: () => _startQuickStartMode(selectedMode),
-                      child: const Text('Start'),
+                    Builder(
+                      builder: (context) {
+                        Widget button = FilledButton(
+                          onPressed: selectedMode == null || hasSession
+                              ? null
+                              : () => _startQuickStartMode(selectedMode),
+                          child: const Text('Start'),
+                        );
+                        if (hasSession) {
+                          button = Tooltip(
+                            message: 'A session is already active',
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  _showActiveSessionSnack(sessionState),
+                              child: AbsorbPointer(child: button),
+                            ),
+                          );
+                        }
+                        return button;
+                      },
                     ),
                   ],
                 ),
@@ -161,55 +194,96 @@ class _ModesPageState extends State<ModesPage> {
     );
   }
 
-  void _startQuickStartMode(Mode mode) {
-    _startMode(mode);
+  Future<void> _startQuickStartMode(Mode mode) async {
+    await _startMode(mode);
   }
 
+  void _showActiveSessionSnack(ModeSessionState sessionState) {
+    if (!mounted) {
+      return;
+    }
+    final String? activeModeId = sessionState.active?.modeId;
+    final Mode? activeMode =
+        sessionState.mode ??
+        (activeModeId != null ? _repository.getById(activeModeId) : null);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('A session is already active.'),
+          action: SnackBarAction(
+            label: 'View',
+            onPressed: () {
+              if (!mounted) {
+                return;
+              }
+              context.push(
+                '/modes/session',
+                extra: ModeSessionRouteArgs(
+                  mode: activeMode,
+                  modeId: activeModeId,
+                  entry: ModeSessionEntry.quickStart,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _maybeShowAppBlockerOnboarding() async {
+    if (!mounted) {
+      return;
+    }
+    final bool supported =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    if (!supported) {
+      return;
+    }
+    final store = AppBlockerStore.instance;
+    final bool onboarded = await store.isPermissionsOnboarded();
+    if (!mounted) {
+      return;
+    }
+    if (onboarded) {
+      return;
+    }
+    final bool? completed = await showAppBlockerSetupWizard(context);
+    if (!mounted) {
+      return;
+    }
+    if (completed == true) {
+      await store.setPermissionsOnboarded(true);
+    }
+  }
+
+  // UPDATED: don't repeat days; use Today/Tomorrow for single occurrence,
+  // Daily • time for daily; otherwise just show the time (days are in MTWTFSS).
   String _scheduleLabel(Mode mode) {
     final schedule = mode.schedule;
-    if (!schedule.enabled) {
-      return 'Schedule off';
-    }
-    final timeLabel = schedule.time.format();
-    if (schedule.daily) {
-      return 'Daily \u2022 $timeLabel';
-    }
-    if (schedule.days.isEmpty) {
-      final now = DateTime.now();
-      final todayOccurrence = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        schedule.time.hour24,
-        schedule.time.minute,
-      );
-      final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
-      return '$dayLabel \u2022 $timeLabel';
-    }
-    final sortedDays = List<int>.from(schedule.days)..sort();
-    final dayLabel = sortedDays.map(_dayLabel).join(', ');
-    return '$dayLabel \u2022 $timeLabel';
-  }
 
-  String _dayLabel(int day) {
-    switch (day) {
-      case 0:
-        return 'Sun';
-      case 1:
-        return 'Mon';
-      case 2:
-        return 'Tue';
-      case 3:
-        return 'Wed';
-      case 4:
-        return 'Thu';
-      case 5:
-        return 'Fri';
-      case 6:
-        return 'Sat';
-      default:
-        return 'Day';
+    // Case 4: Schedule off
+    if (!schedule.enabled) return 'Schedule off';
+
+    final timeLabel = schedule.time.format();
+
+    // Recurring (daily or specific days): label is only the time;
+    // MTWTFSS is shown by the indicator.
+    if (schedule.daily || schedule.days.isNotEmpty) {
+      return timeLabel; // just "HH:MM"
     }
+
+    // One-off today/tomorrow
+    final now = DateTime.now();
+    final todayOccurrence = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      schedule.time.hour24,
+      schedule.time.minute,
+    );
+    final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
+    return '$dayLabel \u2022 $timeLabel';
   }
 
   Future<void> _openMode(Mode mode) async {
@@ -265,8 +339,40 @@ class _ModesPageState extends State<ModesPage> {
     }
   }
 
-  void _startMode(Mode mode) {
-    context.push('/modes/session', extra: mode);
+  Future<void> _startMode(Mode mode) async {
+    if (mode.appBlocker.enabled && mode.appBlocker.blockedTargets.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Add targets to ${mode.name} before starting App Blocker.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final controller = ref.read(modeSessionControllerProvider.notifier);
+    await controller.start(mode);
+    final state = ref.read(modeSessionControllerProvider);
+    if (!mounted) {
+      return;
+    }
+    if (state.isActive && state.active?.modeId == mode.id) {
+      context.push(
+        '/modes/session',
+        extra: ModeSessionRouteArgs(
+          mode: mode,
+          entry: ModeSessionEntry.quickStart,
+        ),
+      );
+    } else if (state.errorMessage != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+    }
   }
 
   Future<void> _onScheduleToggle(Mode mode, bool enabled) async {
@@ -355,6 +461,9 @@ class _ModesPageState extends State<ModesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final ModeSessionState sessionState = ref.watch(
+      modeSessionControllerProvider,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Modes')),
       body: SafeArea(
@@ -365,7 +474,7 @@ class _ModesPageState extends State<ModesPage> {
                 builder: (context, modes, _) {
                   final theme = Theme.of(context);
                   final children = <Widget>[
-                    _buildQuickStartSection(modes),
+                    _buildQuickStartSection(modes, sessionState),
                     const SizedBox(height: 24),
                     Text('Schedules', style: theme.textTheme.titleMedium),
                     const SizedBox(height: 12),
@@ -390,6 +499,9 @@ class _ModesPageState extends State<ModesPage> {
                           subtitle: _subtitleForMode(mode),
                           scheduleLabel: _scheduleLabel(mode),
                           scheduleEnabled: mode.schedule.enabled,
+                          isActive:
+                              sessionState.isActive &&
+                              sessionState.active?.modeId == mode.id,
                           onTap: () => _openMode(mode),
                           onScheduleToggle: (enabled) =>
                               _onScheduleToggle(mode, enabled),
@@ -426,6 +538,7 @@ class _ModeListTile extends StatelessWidget {
     required this.subtitle,
     required this.scheduleLabel,
     required this.scheduleEnabled,
+    required this.isActive,
     required this.onTap,
     required this.onScheduleToggle,
     this.onDelete,
@@ -436,6 +549,7 @@ class _ModeListTile extends StatelessWidget {
   final String subtitle;
   final String scheduleLabel;
   final bool scheduleEnabled;
+  final bool isActive;
   final VoidCallback onTap;
   final ValueChanged<bool> onScheduleToggle;
   final VoidCallback? onDelete;
@@ -444,8 +558,21 @@ class _ModeListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // Card border highlights when active
+    final BorderSide borderSide = isActive
+        ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
+        : BorderSide.none;
+
+    // Show MTWTFSS indicator only for recurring schedules (daily or selected days)
+    final bool showDaysIndicator =
+        scheduleEnabled &&
+        (mode.schedule.daily || mode.schedule.days.isNotEmpty);
+
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: borderSide,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -457,19 +584,25 @@ class _ModeListTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Icon
-                  CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
+                  // LEFT: icon with "Active" badge underneath
+                  Column(
+                    children: [
+                      CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
+                      const SizedBox(height: 8),
+                      if (isActive)
+                        _ActiveBadge(color: theme.colorScheme.primary),
+                    ],
+                  ),
                   const SizedBox(width: 16),
-                  // Content
+
+                  // RIGHT: title, subtitle, schedule section
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ROW 1: (Name + Subtitle)  |  ⋮ menu
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Left: Name + Subtitle stacked
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,14 +614,13 @@ class _ModeListTile extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    subtitle,
+                                    subtitle, // e.g., "50 min • White noise"
                                     style: theme.textTheme.bodyMedium,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
                             ),
-                            // Right: menu
                             if (onDelete != null)
                               PopupMenuButton<String>(
                                 onSelected: (_) => onDelete?.call(),
@@ -501,12 +633,23 @@ class _ModeListTile extends StatelessWidget {
                               ),
                           ],
                         ),
-                        // ROW 2: schedule info  |  switch
+
+                        // SCHEDULE ROW
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Left: schedule label
+                            if (showDaysIndicator) ...[
+                              _ScheduleDaysIndicator(
+                                schedule: mode.schedule,
+                                enabled: scheduleEnabled,
+                              ),
+                              const SizedBox(width: 12),
+                            ],
                             Expanded(
                               child: Text(
+                                // This is already computed outside and passed in:
+                                // One of: "MTWTFSS • HH:MM", "Today • HH:MM",
+                                // "Tomorrow • HH:MM", "Schedule off"
                                 scheduleLabel,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -514,7 +657,6 @@ class _ModeListTile extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            // Right: switch
                             Switch.adaptive(
                               value: scheduleEnabled,
                               onChanged: onScheduleToggle,
@@ -530,6 +672,76 @@ class _ModeListTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ActiveBadge extends StatelessWidget {
+  const _ActiveBadge({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withOpacity(0.4)),
+      ),
+      child: Text(
+        'Active',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _ScheduleDaysIndicator extends StatelessWidget {
+  const _ScheduleDaysIndicator({required this.schedule, required this.enabled});
+
+  final ModeSchedule schedule;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const displayOrder = [1, 2, 3, 4, 5, 6, 0];
+
+    final Set<int> selectedDays;
+    if (!enabled) {
+      selectedDays = const <int>{};
+    } else if (schedule.daily) {
+      selectedDays = {0, 1, 2, 3, 4, 5, 6};
+    } else {
+      selectedDays = schedule.days.toSet();
+    }
+
+    final Color selectedColor = Theme.of(context).colorScheme.primary;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(displayOrder.length, (index) {
+        final dayIndex = displayOrder[index];
+        final bool isSelected = selectedDays.contains(dayIndex);
+        return Padding(
+          padding: EdgeInsets.only(
+            right: index < displayOrder.length - 1 ? 4 : 0,
+          ),
+          child: Text(
+            dayLetters[dayIndex],
+            style: TextStyle(
+              fontSize: 12,
+              color: isSelected ? selectedColor : AppColors.surfaceA60,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        );
+      }),
     );
   }
 }

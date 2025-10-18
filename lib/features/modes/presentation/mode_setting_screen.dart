@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
+import 'package:willup/features/modes/domain/app_blocker_settings.dart';
+import 'package:willup/features/modes/data/app_blocker_store.dart';
+import 'package:willup/features/modes/domain/app_blocker_session_manager.dart';
+import 'package:willup/features/modes/domain/blocked_target.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
+import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
+import 'package:willup/features/modes/presentation/app_blocker/permission_onboarding_flow.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
+import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/name_field.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
@@ -164,18 +173,97 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
     });
   }
 
-  Future<void> _editBlockedApps() async {
-    final packages = await showModalBottomSheet<List<String>>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) {
-        return _AppPickerSheet(initial: _draft.blockedPackages);
-      },
+  Future<void> _openAppBlockerSettings() async {
+    final updated = await context.push<AppBlockerSettings>(
+      '/modes/app-blocker',
+      extra: AppBlockerPickerArgs(
+        modeId: _draft.id,
+        modeName: _draft.name,
+        initial: _draft.appBlocker,
+      ),
     );
-    if (packages != null && mounted) {
+    if (updated != null && mounted) {
       setState(() {
-        _draft = _draft.copyWith(blockedPackages: packages);
+        _draft = _draft.copyWith(appBlocker: updated);
       });
+    }
+  }
+
+  Future<void> _onAppBlockerToggle(bool value) async {
+    if (!mounted) {
+      return;
+    }
+    if (!value) {
+      setState(() {
+        _draft = _draft.copyWith(
+          appBlocker: _draft.appBlocker.copyWith(enabled: false),
+        );
+      });
+      return;
+    }
+    final bool supported =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    if (!supported) {
+      setState(() {
+        _draft = _draft.copyWith(
+          appBlocker: _draft.appBlocker.copyWith(enabled: true),
+        );
+      });
+      return;
+    }
+
+    final bool granted = await _ensureAppBlockerPermissions();
+    if (!mounted) {
+      return;
+    }
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Grant App Blocker permissions before enabling.'),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _draft = _draft.copyWith(
+        appBlocker: _draft.appBlocker.copyWith(enabled: true),
+      );
+    });
+    if (_draft.appBlocker.blockedTargets.isEmpty) {
+      _openAppBlockerSettings();
+    }
+  }
+
+  Future<bool> _ensureAppBlockerPermissions() async {
+    final sessionManager = AppBlockerSessionManager();
+    try {
+      final snapshot = await sessionManager.checkPermissions();
+      if (!mounted) {
+        return false;
+      }
+      if (snapshot.allGranted) {
+        await AppBlockerStore.instance.setPermissionsOnboarded(true);
+        return true;
+      }
+      final bool? granted = await showAppBlockerPermissionFlow(
+        context: context,
+        initialSnapshot: snapshot,
+        requestPermissions: sessionManager.requestPermissions,
+        loadPermissions: sessionManager.checkPermissions,
+      );
+      if (!mounted) {
+        return false;
+      }
+      if (granted == true) {
+        final refreshed = await sessionManager.checkPermissions();
+        if (refreshed.allGranted) {
+          await AppBlockerStore.instance.setPermissionsOnboarded(true);
+          return true;
+        }
+      }
+      return false;
+    } finally {
+      unawaited(sessionManager.dispose());
     }
   }
 
@@ -253,6 +341,14 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
 
     final uniqueName = _resolveUniqueName(trimmedName, allModes);
 
+    if (_draft.appBlocker.enabled && _draft.appBlocker.blockedTargets.isEmpty) {
+      setState(() {
+        _errorMessage =
+            'Add at least one app or website when App Blocker is enabled.';
+      });
+      return;
+    }
+
     setState(() {
       _saving = true;
       _errorMessage = null;
@@ -275,7 +371,13 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
     });
 
     if (startNow) {
-      context.push('/modes/session', extra: toPersist);
+      context.push(
+        '/modes/session',
+        extra: ModeSessionRouteArgs(
+          mode: toPersist,
+          entry: ModeSessionEntry.quickStart,
+        ),
+      );
       return;
     }
 
@@ -373,10 +475,8 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
       return 'Play soothing sound during session';
     }
 
-    // Try to get the name from app assets
     return sound.when(
       appAsset: (assetPath, _) {
-        // Find the sound in the white noise sounds list
         final whiteNoiseSounds = AppAssetSoundService.getWhiteNoiseSounds();
         final matchingSound = whiteNoiseSounds.firstWhere(
           (s) => s.assetPath == assetPath,
@@ -389,17 +489,43 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
       },
       systemRingtone: (id, loop) => 'System ringtone',
       fileUri: (uri, _) {
-        // Extract filename from URI
         final parts = uri.split('/');
         return parts.isNotEmpty ? parts.last : 'Custom sound';
       },
     );
   }
 
+  String _appBlockerSubtitle() {
+    if (!_draft.appBlocker.enabled) {
+      return 'Disabled';
+    }
+    final targets = _draft.appBlocker.blockedTargets;
+    if (targets.isEmpty) {
+      return 'Enabled · No selections yet';
+    }
+    final apps = targets
+        .where((target) => target.type == BlockedTargetType.app)
+        .length;
+    final websites = targets
+        .where((target) => target.type == BlockedTargetType.website)
+        .length;
+    final parts = <String>[];
+    if (apps > 0) {
+      parts.add('$apps app${apps == 1 ? '' : 's'}');
+    }
+    if (websites > 0) {
+      parts.add('$websites website${websites == 1 ? '' : 's'}');
+    }
+    final summary = parts.isEmpty ? 'No selections' : parts.join(', ');
+    return 'Enabled · $summary';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isEditing = !_draft.isNew;
+    final bool appBlockerSupported =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
     return Scaffold(
       appBar: AppBar(title: Text(isEditing ? 'Edit Mode' : 'Create Mode')),
@@ -468,7 +594,6 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                   OptionCard(
                     title: 'Schedule',
                     subtitle: _scheduleSubtitle(),
-                    subtitleColor: AppColors.surfaceA60,
                     onTap: _draft.schedule.enabled ? _openScheduleEditor : null,
                     trailing: Switch.adaptive(
                       value: _draft.schedule.enabled,
@@ -491,7 +616,6 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                   OptionCard(
                     title: 'Duration',
                     subtitle: _durationLabel(_draft.duration),
-                    subtitleColor: AppColors.surfaceA60,
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _selectDuration,
                   ),
@@ -500,16 +624,12 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                     icon: Icons.music_note,
                     title: 'White Noise',
                     subtitle: _whiteNoiseSubtitle(),
-                    subtitleColor: AppColors.surfaceA60,
                     onTap: () async {
-                      // Open sound picker modal for white noise selection
                       final result = await SoundPickerModal.show(
                         context,
-                        initialSound:
-                            _draft.whiteNoiseSound ??
+                        initialSound: _draft.whiteNoiseSound ??
                             const AlarmSound.appAsset(
-                              assetPath:
-                                  'assets/audio/white_noise/campfire.mp3',
+                              assetPath: 'assets/audio/white_noise/campfire.mp3',
                               loop: true,
                             ),
                         initialVolume: _draft.whiteNoiseVolume,
@@ -521,8 +641,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                           _draft = _draft.copyWith(
                             whiteNoiseSound: result.sound,
                             whiteNoiseVolume: result.volume,
-                            whiteNoise:
-                                true, // Enable white noise when a sound is selected
+                            whiteNoise: true,
                           );
                         });
                       }
@@ -537,45 +656,39 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  OptionCard(
-                    icon: Icons.block,
-                    title: 'App Blocker',
-                    subtitle: _draft.blockedPackages.isEmpty
-                        ? 'No apps selected'
-                        : '${_draft.blockedPackages.length} apps selected',
-                    subtitleColor: AppColors.surfaceA60,
-                    onTap: _editBlockedApps,
-                    trailing: Switch.adaptive(
-                      value: _draft.appBlockerEnabled,
-                      onChanged: (value) {
-                        setState(() {
-                          _draft = _draft.copyWith(appBlockerEnabled: value);
-                        });
-                      },
-                    ),
-                  ),
-                  if (_draft.appBlockerEnabled &&
-                      _draft.blockedPackages.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: 8,
-                        left: 12,
-                        right: 12,
+                  if (appBlockerSupported) ...[
+                    OptionCard(
+                      icon: Icons.block,
+                      title: 'App Blocker',
+                      subtitle: _appBlockerSubtitle(),
+                      onTap: _openAppBlockerSettings,
+                      trailing: Switch.adaptive(
+                        value: _draft.appBlocker.enabled,
+                        onChanged: (value) => _onAppBlockerToggle(value),
                       ),
-                      child: Text(
-                        'No apps selected yet',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.secondary,
+                    ),
+                    if (_draft.appBlocker.enabled &&
+                        _draft.appBlocker.blockedTargets.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: 8,
+                          left: 12,
+                          right: 12,
+                        ),
+                        child: Text(
+                          'No apps selected yet',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.secondary,
+                          ),
                         ),
                       ),
-                    ),
+                  ],
                   const SizedBox(height: 12),
                   OptionCard(
                     icon: Icons.notifications_off,
                     title: 'Do Not Disturb',
                     subtitle:
                         'Silence notifications (Android DND; stub for now)',
-                    subtitleColor: AppColors.surfaceA60,
                     trailing: Switch.adaptive(
                       value: _draft.doNotDisturb,
                       onChanged: (value) {
@@ -597,7 +710,6 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
                     icon: Icons.lock,
                     title: 'Strict Mode',
                     subtitle: 'Prevent stopping early (UI-only in MVP)',
-                    subtitleColor: AppColors.surfaceA60,
                     trailing: Switch.adaptive(
                       value: _draft.strictMode,
                       onChanged: (value) {
@@ -648,8 +760,7 @@ class ModeDraft {
     required this.whiteNoise,
     this.whiteNoiseSound,
     this.whiteNoiseVolume = 0.8,
-    required this.appBlockerEnabled,
-    required this.blockedPackages,
+    required this.appBlocker,
     required this.doNotDisturb,
     required this.strictMode,
     required this.schedule,
@@ -666,8 +777,7 @@ class ModeDraft {
   final bool whiteNoise;
   final AlarmSound? whiteNoiseSound;
   final double whiteNoiseVolume;
-  final bool appBlockerEnabled;
-  final List<String> blockedPackages;
+  final AppBlockerSettings appBlocker;
   final bool doNotDisturb;
   final bool strictMode;
   final ModeSchedule schedule;
@@ -685,8 +795,7 @@ class ModeDraft {
       whiteNoise: mode.whiteNoise,
       whiteNoiseSound: mode.whiteNoiseSound,
       whiteNoiseVolume: mode.whiteNoiseVolume,
-      appBlockerEnabled: mode.appBlockerEnabled,
-      blockedPackages: List<String>.from(mode.blockedPackages),
+      appBlocker: mode.appBlocker.copyWith(),
       doNotDisturb: mode.doNotDisturb,
       strictMode: mode.strictMode,
       schedule: mode.schedule,
@@ -706,8 +815,11 @@ class ModeDraft {
       whiteNoise: whiteNoise,
       whiteNoiseSound: whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume,
-      appBlockerEnabled: appBlockerEnabled,
-      blockedPackages: List<String>.from(blockedPackages),
+      appBlockerSettings: appBlocker.copyWith(
+        blockedTargets: appBlocker.blockedTargets
+            .map((target) => target.copyWith())
+            .toList(),
+      ),
       doNotDisturb: doNotDisturb,
       strictMode: strictMode,
       schedule: schedule,
@@ -726,8 +838,11 @@ class ModeDraft {
       whiteNoise: whiteNoise,
       whiteNoiseSound: whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume,
-      appBlockerEnabled: appBlockerEnabled,
-      blockedPackages: List<String>.from(blockedPackages),
+      appBlockerSettings: appBlocker.copyWith(
+        blockedTargets: appBlocker.blockedTargets
+            .map((target) => target.copyWith())
+            .toList(),
+      ),
       doNotDisturb: doNotDisturb,
       strictMode: strictMode,
       schedule: schedule,
@@ -745,8 +860,7 @@ class ModeDraft {
     bool? whiteNoise,
     AlarmSound? whiteNoiseSound,
     double? whiteNoiseVolume,
-    bool? appBlockerEnabled,
-    List<String>? blockedPackages,
+    AppBlockerSettings? appBlocker,
     bool? doNotDisturb,
     bool? strictMode,
     ModeSchedule? schedule,
@@ -763,9 +877,13 @@ class ModeDraft {
       whiteNoise: whiteNoise ?? this.whiteNoise,
       whiteNoiseSound: whiteNoiseSound ?? this.whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume ?? this.whiteNoiseVolume,
-      appBlockerEnabled: appBlockerEnabled ?? this.appBlockerEnabled,
-      blockedPackages:
-          blockedPackages ?? List<String>.from(this.blockedPackages),
+      appBlocker:
+          appBlocker ??
+          this.appBlocker.copyWith(
+            blockedTargets: this.appBlocker.blockedTargets
+                .map((target) => target.copyWith())
+                .toList(),
+          ),
       doNotDisturb: doNotDisturb ?? this.doNotDisturb,
       strictMode: strictMode ?? this.strictMode,
       schedule: schedule ?? this.schedule,
@@ -773,118 +891,6 @@ class ModeDraft {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       isNew: isNew ?? this.isNew,
-    );
-  }
-}
-
-class _AppPickerSheet extends StatefulWidget {
-  const _AppPickerSheet({required this.initial});
-
-  final List<String> initial;
-
-  @override
-  State<_AppPickerSheet> createState() => _AppPickerSheetState();
-}
-
-class _AppPickerSheetState extends State<_AppPickerSheet> {
-  late List<String> _packages;
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _packages = List<String>.from(widget.initial);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _addPackage() {
-    final value = _controller.text.trim();
-    if (value.isEmpty) {
-      return;
-    }
-    setState(() {
-      if (!_packages.contains(value)) {
-        _packages.add(value);
-      }
-      _controller.clear();
-    });
-  }
-
-  void _removePackage(String package) {
-    setState(() {
-      _packages.remove(package);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Select apps to block',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  decoration: const InputDecoration(
-                    hintText: 'Enter package name',
-                  ),
-                  onSubmitted: (_) => _addPackage(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton(onPressed: _addPackage, child: const Text('Add')),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_packages.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('No apps selected'),
-            )
-          else
-            SizedBox(
-              height: 240,
-              child: ListView.separated(
-                itemBuilder: (context, index) {
-                  final package = _packages[index];
-                  return ListTile(
-                    title: Text(package),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => _removePackage(package),
-                    ),
-                  );
-                },
-                separatorBuilder: (context, _) => const Divider(height: 1),
-                itemCount: _packages.length,
-              ),
-            ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(_packages),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
     );
   }
 }
