@@ -52,6 +52,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
     private val installedAppsCache = mutableMapOf<String, Map<String, Any?>>()
 
     private var activeModeId: String? = null
+    private var activeModeName: String? = null
     private var strictMode: Boolean = false
     private var packageObserver: BroadcastReceiver? = null
     private var lastModeSessionLaunch = 0L
@@ -108,6 +109,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
     private fun handleInitialize(call: MethodCall, result: MethodChannel.Result) {
         val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()
         activeModeId = args["modeId"] as? String
+        activeModeName = args["modeName"] as? String
         strictMode = args["strict"] as? Boolean ?: false
         updateTargetsFromArgs(args["targets"])
         lastModeSessionLaunch = 0L
@@ -115,6 +117,14 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         log("initializeService modeId=$activeModeId strict=$strictMode apps=${blockedApps.size} websites=${blockedWebsiteHosts.size}")
 
         val granted = permissionSnapshot()
+
+        if (!activeModeId.isNullOrEmpty()) {
+            AppBlockerForegroundService.start(
+                context,
+                activeModeId,
+                activeModeName ?: "Focus mode",
+            )
+        }
 
         result.success(
             mapOf(
@@ -133,15 +143,8 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
 
     private fun handleStop(call: MethodCall, result: MethodChannel.Result) {
         val modeId = call.argument<String>("modeId")
-        if (modeId != null && modeId == activeModeId) {
-            log("stopService for $modeId")
-            activeModeId = null
-            strictMode = false
-            blockedApps.clear()
-            blockedWebsiteHosts.clear()
-            lastModeSessionLaunch = 0L
-            recentBlocks.clear()
-        }
+        performStop(modeId, true)
+        clearStoredSession()
         result.success(mapOf("status" to "ok"))
     }
 
@@ -188,6 +191,13 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         debugLogging = enabled
         Log.i(TAG, "Debug logging ${if (enabled) "enabled" else "disabled"}")
         result.success(mapOf("status" to "ok"))
+    }
+
+    fun handleStopFromForeground() {
+        val modeId = activeModeId
+        performStop(modeId, false)
+        clearStoredSession()
+        notifySessionStopped(modeId)
     }
 
     private fun updateTargetsFromArgs(raw: Any?) {
@@ -531,6 +541,44 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
     }
 
     fun isDebugLoggingEnabled(): Boolean = debugLogging
+
+    private fun performStop(modeId: String?, stopService: Boolean) {
+        if (modeId != null && modeId == activeModeId) {
+            log("stopService for $modeId")
+            activeModeId = null
+            activeModeName = null
+            strictMode = false
+            blockedApps.clear()
+            blockedWebsiteHosts.clear()
+            lastModeSessionLaunch = 0L
+            recentBlocks.clear()
+        }
+        if (stopService) {
+            AppBlockerForegroundService.stop(context)
+        }
+    }
+
+    private fun notifySessionStopped(modeId: String?) {
+        try {
+            if (this::methodChannel.isInitialized) {
+                methodChannel.invokeMethod(
+                    "sessionStopped",
+                    mapOf("modeId" to (modeId ?: "")),
+                )
+            }
+        } catch (error: Exception) {
+            Log.d(TAG, "Unable to notify Flutter about stop: ${error.message}")
+        }
+    }
+
+    private fun clearStoredSession() {
+        try {
+            val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            prefs.edit().remove("flutter.active_mode_session").apply()
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to clear stored session: ${error.message}")
+        }
+    }
 
     private fun normalizeDomain(raw: String?): String? {
         if (raw.isNullOrBlank()) return null

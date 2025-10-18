@@ -177,6 +177,7 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
       '/modes/app-blocker',
       extra: AppBlockerPickerArgs(
         modeId: _draft.id,
+        modeName: _draft.name,
         initial: _draft.appBlocker,
       ),
     );

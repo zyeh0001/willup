@@ -8,9 +8,10 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:willup/app/router.dart';
 import 'package:willup/app/theme/dark_theme.dart';
-import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
+import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
+import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/alarm/services/alarm_repository.dart';
 
 void main() async {
@@ -44,12 +45,14 @@ class MyApp extends ConsumerStatefulWidget {
 class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   static const platform = MethodChannel('com.example.willup/alarm');
   late final GoRouter _router;
+  bool _routerReady = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _setupMethodCallHandler();
+    ref.read(modeSessionControllerProvider.notifier).initialize();
 
     // Check initial route after first frame is rendered
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,6 +72,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       developer.log('App resumed, checking for alarm route', name: 'AlarmFlow');
       _checkInitialRoute();
+      _showSessionIfActive();
     }
   }
 
@@ -78,6 +82,8 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       developer.log('Initial route from native: $route', name: 'AlarmFlow');
       if (route != null) {
         _navigateToRoute(route);
+      } else {
+        await _showSessionIfActive();
       }
     } catch (e) {
       developer.log('Error checking initial route: $e', name: 'AlarmFlow');
@@ -112,6 +118,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   }
 
   void _navigateToRoute(String route, {Object? extra}) {
+    if (!_routerReady) {
+      return;
+    }
     if (route == '/alarm-ringing') {
       developer.log('Routing to alarm ringing screen', name: 'AlarmFlow');
       _router.go('/alarm-ringing');
@@ -121,10 +130,32 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     _router.go(route, extra: extra);
   }
 
+  Future<void> _showSessionIfActive() async {
+    final controller = ref.read(modeSessionControllerProvider.notifier);
+    await controller.ensureSessionActive();
+    final sessionState = ref.read(modeSessionControllerProvider);
+    if (!sessionState.isActive) {
+      return;
+    }
+    if (!_routerReady) {
+      return;
+    }
+    final String? currentLocation = _currentLocation();
+    if (currentLocation == '/alarm-ringing') {
+      return;
+    }
+    final modeId = sessionState.active!.modeId;
+    if (currentLocation == null ||
+        !currentLocation.startsWith('/modes/session')) {
+      _router.go('/modes/session?modeId=$modeId');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Create router with ref access
     _router = createRouter(ref);
+    _routerReady = true;
 
     return MaterialApp.router(
       title: 'WillUp',
@@ -132,5 +163,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       routerConfig: _router,
       debugShowCheckedModeBanner: false,
     );
+  }
+
+  String? _currentLocation() {
+    if (!_routerReady) {
+      return null;
+    }
+    final matches = _router.routerDelegate.currentConfiguration;
+    if (matches.isEmpty) {
+      return null;
+    }
+    return matches.last.matchedLocation;
   }
 }

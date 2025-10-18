@@ -23,10 +23,12 @@ class AppBlockerChannel {
     Uuid? uuid,
   }) : _methodChannel =
            methodChannel ?? const MethodChannel(_methodChannelName),
-       _eventChannel = eventChannel ?? const EventChannel(_eventChannelName),
-       _appsEventChannel =
-           appsEventChannel ?? const EventChannel(_appsEventChannelName),
-       _uuid = uuid ?? const Uuid();
+      _eventChannel = eventChannel ?? const EventChannel(_eventChannelName),
+      _appsEventChannel =
+          appsEventChannel ?? const EventChannel(_appsEventChannelName),
+      _uuid = uuid ?? const Uuid() {
+    _ensureMethodHandler();
+  }
 
   final MethodChannel _methodChannel;
   final EventChannel _eventChannel;
@@ -34,8 +36,47 @@ class AppBlockerChannel {
   final Uuid _uuid;
   Stream<BlockAttemptLog>? _blockEventStream;
   Stream<AppInventoryEvent>? _appInventoryStream;
+  static StreamController<String?>? _sessionStoppedController;
+  static bool _handlerInitialized = false;
+
+  void _ensureMethodHandler() {
+    _sessionStoppedController ??= StreamController<String?>.broadcast(
+      sync: true,
+      onCancel: () {
+        scheduleMicrotask(() {
+          if (_sessionStoppedController?.hasListener ?? false) {
+            return;
+          }
+          _sessionStoppedController?.close();
+          _sessionStoppedController = null;
+          _handlerInitialized = false;
+        });
+      },
+    );
+    if (_handlerInitialized) {
+      return;
+    }
+    _handlerInitialized = true;
+    _methodChannel.setMethodCallHandler((MethodCall call) async {
+      switch (call.method) {
+        case 'sessionStopped':
+          String? modeId;
+          final dynamic args = call.arguments;
+          if (args is Map) {
+            modeId = args['modeId']?.toString();
+          } else if (args is String) {
+            modeId = args.isEmpty ? null : args;
+          }
+          _sessionStoppedController?.add(modeId);
+          break;
+        default:
+          break;
+      }
+    });
+  }
 
   Stream<BlockAttemptLog> blockEvents() {
+    _ensureMethodHandler();
     _blockEventStream ??= _eventChannel
         .receiveBroadcastStream()
         .where((dynamic event) => event is Map)
@@ -47,6 +88,7 @@ class AppBlockerChannel {
   }
 
   Stream<AppInventoryEvent> appInventoryEvents() {
+    _ensureMethodHandler();
     _appInventoryStream ??= _appsEventChannel
         .receiveBroadcastStream()
         .where((dynamic event) => event is Map)
@@ -65,7 +107,9 @@ class AppBlockerChannel {
     required String modeId,
     required AppBlockerSettings settings,
     required bool strictMode,
+    String? modeName,
   }) async {
+    _ensureMethodHandler();
     final response =
         await _invokeMapMethod('initializeService', <String, dynamic>{
           'modeId': modeId,
@@ -73,6 +117,7 @@ class AppBlockerChannel {
               .map((BlockedTarget target) => target.toJson())
               .toList(),
           'strict': strictMode,
+          if (modeName != null) 'modeName': modeName,
         });
 
     final Map<String, dynamic>? granted = _asStringKeyedMap(
@@ -92,10 +137,12 @@ class AppBlockerChannel {
   }
 
   Future<void> stopSession(String modeId) async {
+    _ensureMethodHandler();
     await _invokeMapMethod('stopService', <String, dynamic>{'modeId': modeId});
   }
 
   Future<PermissionSnapshot> checkPermissions() async {
+    _ensureMethodHandler();
     final Map<String, dynamic> response = await _invokeMapMethod(
       'checkPermissions',
       <String, dynamic>{},
@@ -111,6 +158,7 @@ class AppBlockerChannel {
   Future<List<InstalledApp>> listInstalledApps({
     bool includeSystemApps = false,
   }) async {
+    _ensureMethodHandler();
     final Map<String, dynamic> response = await _invokeMapMethod(
       'listInstalledApps',
       <String, dynamic>{'includeSystemApps': includeSystemApps},
@@ -134,6 +182,7 @@ class AppBlockerChannel {
   Future<PermissionRequestResult> requestPermissions(
     List<String> permissions,
   ) async {
+    _ensureMethodHandler();
     final response = await _invokeMapMethod(
       'requestPermissions',
       <String, dynamic>{'permissions': permissions},
@@ -153,9 +202,15 @@ class AppBlockerChannel {
   }
 
   Future<void> setDebugLoggingEnabled(bool enabled) async {
+    _ensureMethodHandler();
     await _invokeMapMethod('setDebugLoggingEnabled', <String, dynamic>{
       'enabled': enabled,
     });
+  }
+
+  Stream<String?> sessionStoppedEvents() {
+    _ensureMethodHandler();
+    return _sessionStoppedController!.stream;
   }
 
   Future<Map<String, dynamic>> _invokeMapMethod(

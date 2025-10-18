@@ -9,9 +9,14 @@ import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
 
 class AppBlockerPickerArgs {
-  const AppBlockerPickerArgs({required this.modeId, required this.initial});
+  const AppBlockerPickerArgs({
+    required this.modeId,
+    required this.modeName,
+    required this.initial,
+  });
 
   final String modeId;
+  final String modeName;
   final AppBlockerSettings initial;
 }
 
@@ -37,6 +42,7 @@ class _AppBlockerPickerScreenState
     super.initState();
     _controllerArgs = AppBlockerControllerArgs(
       modeId: widget.args.modeId,
+      modeName: widget.args.modeName,
       initialSettings: widget.args.initial,
     );
     _searchController = TextEditingController()

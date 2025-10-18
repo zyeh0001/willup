@@ -60,6 +60,7 @@ class ModeScheduleCoordinator {
         modeId: mode.id,
         settings: mode.appBlocker,
         strictMode: mode.strictMode,
+        modeName: mode.name,
       );
     } catch (error, stackTrace) {
       debugPrint('ModeScheduleCoordinator: failed to start session $error');

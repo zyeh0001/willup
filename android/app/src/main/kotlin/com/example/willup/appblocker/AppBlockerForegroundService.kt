@@ -1,0 +1,136 @@
+package com.example.willup.appblocker
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import com.example.willup.MainActivity
+import com.example.willup.R
+import android.content.pm.ServiceInfo
+
+class AppBlockerForegroundService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                AppBlockerPlugin.handleStopFromForeground()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+            ACTION_START -> {
+                val modeId = intent?.getStringExtra(EXTRA_MODE_ID)
+                val modeName = intent?.getStringExtra(EXTRA_MODE_NAME) ?: "Focus mode"
+                val notification = buildNotification(modeId, modeName)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                    )
+                } else {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun buildNotification(modeId: String?, modeName: String): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("route", if (modeId.isNullOrEmpty()) "/modes/session" else "/modes/session?modeId=$modeId")
+        }
+
+        val openPending = PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or pendingIntentFlags()
+        )
+
+        val stopIntent = Intent(this, AppBlockerForegroundService::class.java).apply {
+            action = ACTION_STOP
+            putExtra(EXTRA_MODE_ID, modeId)
+        }
+        val stopPending = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or pendingIntentFlags()
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("App Blocker active")
+            .setContentText(modeName)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setOngoing(true)
+            .setContentIntent(openPending)
+            .addAction(android.R.drawable.ic_menu_view, "Open Session", openPending)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPending)
+            .build()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return
+        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "App Blocker",
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun pendingIntentFlags(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE
+        } else {
+            0
+        }
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "app_blocker_channel"
+        private const val NOTIFICATION_ID = 2010
+        const val ACTION_START = "com.willup.appblocker.ACTION_START"
+        const val ACTION_STOP = "com.willup.appblocker.ACTION_STOP"
+        const val EXTRA_MODE_ID = "extra_mode_id"
+        const val EXTRA_MODE_NAME = "extra_mode_name"
+
+        fun start(context: Context, modeId: String?, modeName: String?) {
+            val intent = Intent(context, AppBlockerForegroundService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_MODE_ID, modeId)
+                putExtra(EXTRA_MODE_NAME, modeName)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, AppBlockerForegroundService::class.java).apply {
+                action = ACTION_STOP
+            }
+            context.startService(intent)
+        }
+    }
+}

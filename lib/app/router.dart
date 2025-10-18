@@ -63,33 +63,41 @@ GoRouter createRouter(WidgetRef ref) {
           GoRoute(
             path: 'edit',
             builder: (context, state) {
-              final args = state.extra as ModeSettingScreenArgs;
-              return ModeSettingScreen(args: args);
+              final extra = state.extra;
+              if (extra is! ModeSettingScreenArgs) {
+                return const _MissingModeScreen();
+              }
+              return ModeSettingScreen(args: extra);
             },
           ),
           GoRoute(
             path: 'schedule',
             builder: (context, state) {
-              final args = state.extra as ModeScheduleScreenArgs;
-              return ModeScheduleScreen(args: args);
+              final extra = state.extra;
+              if (extra is! ModeScheduleScreenArgs) {
+                return const _MissingModeScreen();
+              }
+              return ModeScheduleScreen(args: extra);
             },
           ),
           GoRoute(
             path: 'session',
             builder: (context, state) {
               final extra = state.extra;
+              Mode? mode;
               if (extra is Mode) {
-                return ModeSessionScreen(mode: extra);
+                mode = extra;
               }
-              final modeId =
-                  state.uri.queryParameters['modeId'] ?? (extra as String?);
-              if (modeId != null && modeId.isNotEmpty) {
-                final mode = ModesRepository.instance.getById(modeId);
-                if (mode != null) {
-                  return ModeSessionScreen(mode: mode);
-                }
+              final String? modeId;
+              if (extra is String && (mode == null || mode.id != extra)) {
+                modeId = extra;
+              } else {
+                modeId = state.uri.queryParameters['modeId'];
               }
-              return const _MissingModeScreen();
+              if (mode == null && modeId != null && modeId.isNotEmpty) {
+                mode = ModesRepository.instance.getById(modeId);
+              }
+              return ModeSessionScreen(mode: mode);
             },
           ),
           GoRoute(

@@ -17,12 +17,14 @@ import 'package:willup/core/services/app_blocker_channel.dart';
 class AppBlockerControllerArgs {
   const AppBlockerControllerArgs({
     required this.modeId,
+    required this.modeName,
     required this.initialSettings,
     this.sessionManager,
     this.store,
   });
 
   final String modeId;
+  final String modeName;
   final AppBlockerSettings initialSettings;
   final AppBlockerSessionManager? sessionManager;
   final AppBlockerStore? store;
@@ -40,6 +42,7 @@ class AppBlockerController extends Notifier<AppBlockerState> {
   late final AppBlockerSessionManager _sessionManager;
   late final AppBlockerStore _store;
   late String _modeId;
+  late String _modeName;
   VoidCallback? _removeAnalyticsListener;
   StreamSubscription<AppInventoryEvent>? _appInventorySubscription;
   bool _bootstrapped = false;
@@ -49,6 +52,7 @@ class AppBlockerController extends Notifier<AppBlockerState> {
   @override
   AppBlockerState build() {
     _modeId = _args.modeId;
+    _modeName = _args.modeName;
     _sessionManager = _args.sessionManager ?? AppBlockerSessionManager();
     _store = _args.store ?? AppBlockerStore.instance;
     _removeAnalyticsListener = _store.registerAnalyticsListener(
@@ -389,6 +393,7 @@ class AppBlockerController extends Notifier<AppBlockerState> {
       modeId: modeId,
       settings: state.settings,
       strictMode: strictMode,
+      modeName: _modeName,
     );
     final updatedSettings = state.settings.copyWith(permissionState: snapshot);
     await _store.saveSettings(modeId, updatedSettings);

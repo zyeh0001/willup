@@ -31,6 +31,7 @@ class AppBlockerSessionManager {
     required String modeId,
     required AppBlockerSettings settings,
     required bool strictMode,
+    String? modeName,
   }) async {
     _ensureListening();
 
@@ -38,6 +39,7 @@ class AppBlockerSessionManager {
       modeId: modeId,
       settings: settings,
       strictMode: strictMode,
+      modeName: modeName,
     );
 
     final AppBlockerSettings updatedSettings = settings.copyWith(
@@ -61,15 +63,22 @@ class AppBlockerSessionManager {
     }
   }
 
-  Future<void> stopSession(String modeId) async {
+  Future<void> stopSession(
+    String modeId, {
+    bool notifyNative = true,
+  }) async {
     if (_activeModeId == modeId) {
-      await _channel.stopSession(modeId);
+      if (notifyNative) {
+        await _channel.stopSession(modeId);
+      }
       final settings = _activeSettings;
       if (settings != null) {
         await _store.saveSettings(modeId, settings);
       }
       _activeModeId = null;
       _activeSettings = null;
+    } else if (notifyNative) {
+      await _channel.stopSession(modeId);
     }
   }
 
@@ -99,6 +108,10 @@ class AppBlockerSessionManager {
 
   Stream<AppInventoryEvent> appInventoryEvents() {
     return _channel.appInventoryEvents();
+  }
+
+  Stream<String?> sessionStoppedEvents() {
+    return _channel.sessionStoppedEvents();
   }
 
   Future<PermissionSnapshot> checkPermissions() {

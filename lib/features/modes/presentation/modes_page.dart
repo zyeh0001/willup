@@ -1,22 +1,23 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/features/modes/data/app_blocker_store.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
-import 'package:willup/features/modes/domain/app_blocker_session_manager.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_setup_wizard.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 
-class ModesPage extends StatefulWidget {
+class ModesPage extends ConsumerStatefulWidget {
   const ModesPage({super.key});
 
   @override
-  State<ModesPage> createState() => _ModesPageState();
+  ConsumerState<ModesPage> createState() => _ModesPageState();
 }
 
-class _ModesPageState extends State<ModesPage> {
+class _ModesPageState extends ConsumerState<ModesPage> {
   final ModesRepository _repository = ModesRepository.instance;
   bool _loading = true;
   String? _quickStartModeId;
@@ -39,6 +40,7 @@ class _ModesPageState extends State<ModesPage> {
           : null;
       _loading = false;
     });
+    await ref.read(modeSessionControllerProvider.notifier).initialize();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeShowAppBlockerOnboarding();
     });
@@ -311,50 +313,19 @@ class _ModesPageState extends State<ModesPage> {
       return;
     }
 
-    final bool appBlockerSupported =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
-    if (appBlockerSupported && mode.appBlocker.enabled) {
-      final sessionManager = AppBlockerSessionManager();
-      try {
-        final snapshot = await sessionManager.startSession(
-          modeId: mode.id,
-          settings: mode.appBlocker,
-          strictMode: mode.strictMode,
-        );
-        await sessionManager.stopSession(mode.id);
-        await sessionManager.dispose();
-        if (!snapshot.allGranted) {
-          if (!mounted) {
-            return;
-          }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Grant App Blocker permissions before starting ${mode.name}.'),
-            ),
-          );
-          return;
-        }
-      } catch (error, stackTrace) {
-        debugPrint('ModesPage: failed to preflight App Blocker $error');
-        debugPrintStack(stackTrace: stackTrace);
-        await sessionManager.dispose();
-        if (!mounted) {
-          return;
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Unable to start App Blocker for ${mode.name}.'),
-          ),
-        );
-        return;
-      }
-    }
-
+    final controller = ref.read(modeSessionControllerProvider.notifier);
+    await controller.start(mode);
+    final state = ref.read(modeSessionControllerProvider);
     if (!mounted) {
       return;
     }
-    context.push('/modes/session', extra: mode);
+    if (state.isActive && state.active?.modeId == mode.id) {
+      context.push('/modes/session', extra: mode);
+    } else if (state.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(state.errorMessage!)),
+      );
+    }
   }
 
   Future<void> _onScheduleToggle(Mode mode, bool enabled) async {
