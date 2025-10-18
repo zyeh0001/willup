@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 
+import 'app_blocker_settings.dart';
+import 'blocked_target.dart';
+import 'permission_snapshot.dart';
+
 const _uuid = Uuid();
 
 enum ModeType { preSleep, focus, custom }
@@ -154,15 +158,19 @@ class Mode {
     required this.whiteNoise,
     this.whiteNoiseSound,
     this.whiteNoiseVolume = 0.8,
-    required this.appBlockerEnabled,
-    required this.blockedPackages,
+    required AppBlockerSettings appBlockerSettings,
     required this.doNotDisturb,
     required this.strictMode,
     required this.schedule,
     required this.isBuiltIn,
     required this.createdAt,
     required this.updatedAt,
-  });
+  }) : appBlocker = appBlockerSettings,
+       assert(
+         !appBlockerSettings.enabled ||
+             appBlockerSettings.blockedTargets.isNotEmpty,
+         'App Blocker cannot be enabled without selections.',
+       );
 
   final String id;
   final String name;
@@ -171,14 +179,24 @@ class Mode {
   final bool whiteNoise;
   final AlarmSound? whiteNoiseSound;
   final double whiteNoiseVolume; // 0.0 to 1.0
-  final bool appBlockerEnabled;
-  final List<String> blockedPackages;
+  final AppBlockerSettings appBlocker;
   final bool doNotDisturb;
   final bool strictMode;
   final ModeSchedule schedule;
   final bool isBuiltIn;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  bool get appBlockerEnabled => appBlocker.enabled;
+
+  List<BlockedTarget> get blockedTargets => appBlocker.blockedTargets;
+
+  List<String> get blockedPackages => blockedPackagesLegacy;
+
+  List<String> get blockedPackagesLegacy => blockedTargets
+      .where((BlockedTarget target) => target.type == BlockedTargetType.app)
+      .map((BlockedTarget target) => target.id)
+      .toList(growable: false);
 
   factory Mode.create({
     required String name,
@@ -187,8 +205,7 @@ class Mode {
     required bool whiteNoise,
     AlarmSound? whiteNoiseSound,
     double whiteNoiseVolume = 0.8,
-    required bool appBlockerEnabled,
-    required List<String> blockedPackages,
+    AppBlockerSettings? appBlocker,
     required bool doNotDisturb,
     required bool strictMode,
     required ModeSchedule schedule,
@@ -203,8 +220,7 @@ class Mode {
       whiteNoise: whiteNoise,
       whiteNoiseSound: whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume,
-      appBlockerEnabled: appBlockerEnabled,
-      blockedPackages: blockedPackages,
+      appBlockerSettings: appBlocker ?? AppBlockerSettings.disabled(),
       doNotDisturb: doNotDisturb,
       strictMode: strictMode,
       schedule: schedule,
@@ -225,11 +241,7 @@ class Mode {
           ? AlarmSound.fromJson(json['whiteNoiseSound'] as Map<String, dynamic>)
           : null,
       whiteNoiseVolume: (json['whiteNoiseVolume'] as num?)?.toDouble() ?? 0.8,
-      appBlockerEnabled: json['appBlockerEnabled'] as bool? ?? false,
-      blockedPackages:
-          (json['blockedPackages'] as List<dynamic>? ?? const <dynamic>[])
-              .map((value) => value as String)
-              .toList(),
+      appBlockerSettings: _parseAppBlocker(json),
       doNotDisturb: json['doNotDisturb'] as bool? ?? false,
       strictMode: json['strictMode'] as bool? ?? false,
       schedule: ModeSchedule.fromJson(
@@ -253,8 +265,10 @@ class Mode {
     'whiteNoise': whiteNoise,
     'whiteNoiseSound': whiteNoiseSound?.toJson(),
     'whiteNoiseVolume': whiteNoiseVolume,
-    'appBlockerEnabled': appBlockerEnabled,
-    'blockedPackages': blockedPackages,
+    'appBlocker': appBlocker.toJson(),
+    // Legacy fields retained for backward compatibility with pre-AppBlockerSettings
+    'appBlockerEnabled': appBlocker.enabled,
+    'blockedPackages': blockedPackagesLegacy,
     'doNotDisturb': doNotDisturb,
     'strictMode': strictMode,
     'schedule': schedule.toJson(),
@@ -271,6 +285,7 @@ class Mode {
     bool? whiteNoise,
     AlarmSound? whiteNoiseSound,
     double? whiteNoiseVolume,
+    AppBlockerSettings? appBlocker,
     bool? appBlockerEnabled,
     List<String>? blockedPackages,
     bool? doNotDisturb,
@@ -288,9 +303,12 @@ class Mode {
       whiteNoise: whiteNoise ?? this.whiteNoise,
       whiteNoiseSound: whiteNoiseSound ?? this.whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume ?? this.whiteNoiseVolume,
-      appBlockerEnabled: appBlockerEnabled ?? this.appBlockerEnabled,
-      blockedPackages:
-          blockedPackages ?? List<String>.from(this.blockedPackages),
+      appBlockerSettings: _resolveAppBlockerCopy(
+        current: this.appBlocker,
+        appBlocker: appBlocker,
+        legacyAppBlockerEnabled: appBlockerEnabled,
+        legacyBlockedPackages: blockedPackages,
+      ),
       doNotDisturb: doNotDisturb ?? this.doNotDisturb,
       strictMode: strictMode ?? this.strictMode,
       schedule: schedule ?? this.schedule,
@@ -304,4 +322,66 @@ class Mode {
 
   static Mode decode(String source) =>
       Mode.fromJson(json.decode(source) as Map<String, dynamic>);
+}
+
+AppBlockerSettings _parseAppBlocker(Map<String, dynamic> json) {
+  final dynamic raw = json['appBlocker'];
+  if (raw is Map<String, dynamic>) {
+    return AppBlockerSettings.fromJson(raw);
+  }
+
+  final bool enabled = json['appBlockerEnabled'] as bool? ?? false;
+  final List<String> legacyPackages =
+      (json['blockedPackages'] as List<dynamic>? ?? const <dynamic>[])
+          .map((dynamic value) => value as String)
+          .where((String value) => value.isNotEmpty)
+          .toList();
+
+  final List<BlockedTarget> targets = legacyPackages
+      .map(_blockedTargetFromLegacyPackage)
+      .toList();
+
+  return AppBlockerSettings(
+    enabled: enabled && targets.isNotEmpty,
+    blockedTargets: targets,
+    permissionState: PermissionSnapshot.initial(),
+  );
+}
+
+AppBlockerSettings _resolveAppBlockerCopy({
+  required AppBlockerSettings current,
+  AppBlockerSettings? appBlocker,
+  bool? legacyAppBlockerEnabled,
+  List<String>? legacyBlockedPackages,
+}) {
+  AppBlockerSettings resolved = appBlocker ?? current;
+  bool mutatedLegacy = false;
+
+  if (legacyBlockedPackages != null) {
+    final List<BlockedTarget> targets = legacyBlockedPackages
+        .map(_blockedTargetFromLegacyPackage)
+        .toList();
+    resolved = resolved.copyWith(blockedTargets: targets);
+    mutatedLegacy = true;
+  }
+
+  if (legacyAppBlockerEnabled != null) {
+    resolved = resolved.copyWith(enabled: legacyAppBlockerEnabled);
+    mutatedLegacy = true;
+  }
+
+  if (mutatedLegacy && appBlocker == null) {
+    resolved = resolved.copyWith(lastSavedAt: DateTime.now());
+  }
+
+  return resolved;
+}
+
+BlockedTarget _blockedTargetFromLegacyPackage(String packageName) {
+  return BlockedTarget(
+    id: packageName,
+    type: BlockedTargetType.app,
+    label: packageName,
+    addedByUser: true,
+  );
 }

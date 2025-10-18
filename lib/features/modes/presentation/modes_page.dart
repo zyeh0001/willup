@@ -1,8 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/features/modes/data/app_blocker_store.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
+import 'package:willup/features/modes/domain/app_blocker_session_manager.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
+import 'package:willup/features/modes/presentation/app_blocker/app_blocker_setup_wizard.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 
 class ModesPage extends StatefulWidget {
@@ -34,6 +38,9 @@ class _ModesPageState extends State<ModesPage> {
           ? availableModes.first.id
           : null;
       _loading = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowAppBlockerOnboarding();
     });
   }
 
@@ -161,8 +168,34 @@ class _ModesPageState extends State<ModesPage> {
     );
   }
 
-  void _startQuickStartMode(Mode mode) {
-    _startMode(mode);
+  Future<void> _startQuickStartMode(Mode mode) async {
+    await _startMode(mode);
+  }
+
+  Future<void> _maybeShowAppBlockerOnboarding() async {
+    if (!mounted) {
+      return;
+    }
+    final bool supported =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    if (!supported) {
+      return;
+    }
+    final store = AppBlockerStore.instance;
+    final bool onboarded = await store.isPermissionsOnboarded();
+    if (!mounted) {
+      return;
+    }
+    if (onboarded) {
+      return;
+    }
+    final bool? completed = await showAppBlockerSetupWizard(context);
+    if (!mounted) {
+      return;
+    }
+    if (completed == true) {
+      await store.setPermissionsOnboarded(true);
+    }
   }
 
   String _scheduleLabel(Mode mode) {
@@ -265,7 +298,62 @@ class _ModesPageState extends State<ModesPage> {
     }
   }
 
-  void _startMode(Mode mode) {
+  Future<void> _startMode(Mode mode) async {
+    if (mode.appBlocker.enabled && mode.appBlocker.blockedTargets.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Add targets to ${mode.name} before starting App Blocker.'),
+        ),
+      );
+      return;
+    }
+
+    final bool appBlockerSupported =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+    if (appBlockerSupported && mode.appBlocker.enabled) {
+      final sessionManager = AppBlockerSessionManager();
+      try {
+        final snapshot = await sessionManager.startSession(
+          modeId: mode.id,
+          settings: mode.appBlocker,
+          strictMode: mode.strictMode,
+        );
+        await sessionManager.stopSession(mode.id);
+        await sessionManager.dispose();
+        if (!snapshot.allGranted) {
+          if (!mounted) {
+            return;
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Grant App Blocker permissions before starting ${mode.name}.'),
+            ),
+          );
+          return;
+        }
+      } catch (error, stackTrace) {
+        debugPrint('ModesPage: failed to preflight App Blocker $error');
+        debugPrintStack(stackTrace: stackTrace);
+        await sessionManager.dispose();
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to start App Blocker for ${mode.name}.'),
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) {
+      return;
+    }
     context.push('/modes/session', extra: mode);
   }
 

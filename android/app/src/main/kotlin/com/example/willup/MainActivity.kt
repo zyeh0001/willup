@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
+import com.example.willup.appblocker.AppBlockerPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -67,16 +68,20 @@ class MainActivity : FlutterActivity() {
 
         // Handle new alarm intent when app is already running
         val route = intent.getStringExtra("route")
-        if (route == "/alarm-ringing") {
-            android.util.Log.d("MainActivity", "Alarm route in onNewIntent, showing over lockscreen and navigating")
-            isAlarmRinging = true
-            showOverLockscreen()
-
-            // Update intent for getInitialRoute()
+        if (route != null) {
             setIntent(intent)
-
-            // Notify Flutter to navigate to alarm screen
-            methodChannel?.invokeMethod("navigateToRoute", route)
+            if (route == "/alarm-ringing") {
+                android.util.Log.d("MainActivity", "Alarm route in onNewIntent, showing over lockscreen and navigating")
+                isAlarmRinging = true
+                showOverLockscreen()
+                methodChannel?.invokeMethod("navigateToRoute", route)
+            } else {
+                android.util.Log.d("MainActivity", "Forwarding navigation request for $route")
+                methodChannel?.invokeMethod(
+                    "navigateToRoute",
+                    mapOf("route" to route),
+                )
+            }
         }
     }
 
@@ -156,6 +161,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
 
         alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+        AppBlockerPlugin.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
         // Alarm scheduling method channel
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)

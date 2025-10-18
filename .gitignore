@@ -54,3 +54,14 @@ app.*.map.json
 # User-specific files
 *.lock
 pubspec.lock
+
+# Codex sessions files
+.codex/sessions/
+.codex/history.jsonl
+.codex/auth.json
+.codex/config.toml
+.codex/log
+.codex/version.json
+
+# Test
+test/features/modes

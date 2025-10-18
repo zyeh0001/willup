@@ -76,10 +76,8 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     try {
       final route = await platform.invokeMethod('getInitialRoute');
       developer.log('Initial route from native: $route', name: 'AlarmFlow');
-      if (route != null && route == '/alarm-ringing') {
-        developer.log('Navigating to alarm ringing screen', name: 'AlarmFlow');
-        // Navigate to alarm ringing screen
-        _router.go('/alarm-ringing');
+      if (route != null) {
+        _navigateToRoute(route);
       }
     } catch (e) {
       developer.log('Error checking initial route: $e', name: 'AlarmFlow');
@@ -94,13 +92,33 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
         name: 'AlarmFlow',
       );
       if (call.method == 'navigateToRoute') {
-        final route = call.arguments as String?;
-        developer.log('Navigating to route: $route', name: 'AlarmFlow');
-        if (route != null) {
-          _router.go(route);
+        final dynamic payload = call.arguments;
+        if (payload is String) {
+          developer.log('Navigating to route: $payload', name: 'AlarmFlow');
+          _navigateToRoute(payload);
+        } else if (payload is Map) {
+          final route = payload['route'] as String?;
+          final extra = payload['extra'];
+          developer.log(
+            'Navigating to route: $route with extra: $extra',
+            name: 'AlarmFlow',
+          );
+          if (route != null) {
+            _navigateToRoute(route, extra: extra);
+          }
         }
       }
     });
+  }
+
+  void _navigateToRoute(String route, {Object? extra}) {
+    if (route == '/alarm-ringing') {
+      developer.log('Routing to alarm ringing screen', name: 'AlarmFlow');
+      _router.go('/alarm-ringing');
+      return;
+    }
+    developer.log('Routing to $route', name: 'Navigation');
+    _router.go(route, extra: extra);
   }
 
   @override

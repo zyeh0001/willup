@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/features/alarm/presentation/alarm_ringing_screen.dart';
@@ -5,7 +6,9 @@ import 'package:willup/features/alarm/presentation/alarms_page.dart';
 import 'package:willup/features/alarm/presentation/create_edit_alarm_screen.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/missions_screen.dart';
+import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
@@ -74,8 +77,26 @@ GoRouter createRouter(WidgetRef ref) {
           GoRoute(
             path: 'session',
             builder: (context, state) {
-              final mode = state.extra as Mode;
-              return ModeSessionScreen(mode: mode);
+              final extra = state.extra;
+              if (extra is Mode) {
+                return ModeSessionScreen(mode: extra);
+              }
+              final modeId =
+                  state.uri.queryParameters['modeId'] ?? (extra as String?);
+              if (modeId != null && modeId.isNotEmpty) {
+                final mode = ModesRepository.instance.getById(modeId);
+                if (mode != null) {
+                  return ModeSessionScreen(mode: mode);
+                }
+              }
+              return const _MissingModeScreen();
+            },
+          ),
+          GoRoute(
+            path: 'app-blocker',
+            builder: (context, state) {
+              final args = state.extra as AppBlockerPickerArgs;
+              return AppBlockerPickerScreen(args: args);
             },
           ),
         ],
@@ -86,4 +107,24 @@ GoRouter createRouter(WidgetRef ref) {
       ),
     ],
   );
+}
+
+class _MissingModeScreen extends StatelessWidget {
+  const _MissingModeScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mode Session')),
+      body: const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'We can\'t find that mode right now. Start the session again to continue.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+  }
 }
