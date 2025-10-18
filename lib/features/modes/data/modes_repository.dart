@@ -53,6 +53,7 @@ class ModesRepository {
         hydrated.add(await _hydrateAppBlocker(mode));
       }
       modes.value = hydrated;
+      await _syncSchedulesForModes(hydrated);
     }
   }
 
@@ -65,6 +66,7 @@ class ModesRepository {
       ),
     );
     await _persist();
+    await _syncSchedulesForModes(defaults);
   }
 
   Future<List<Mode>> getAll() async {
@@ -156,6 +158,12 @@ class ModesRepository {
       debugPrint('Failed to hydrate AppBlocker for mode ${mode.id}: $error');
       debugPrintStack(stackTrace: stackTrace);
       return mode;
+    }
+  }
+
+  Future<void> _syncSchedulesForModes(List<Mode> entries) async {
+    for (final mode in entries) {
+      await ModeScheduleCoordinator.instance.syncMode(mode);
     }
   }
 }
