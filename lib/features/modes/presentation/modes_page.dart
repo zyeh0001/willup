@@ -175,7 +175,8 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                             message: 'A session is already active',
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onTap: () => _showActiveSessionSnack(sessionState),
+                              onTap: () =>
+                                  _showActiveSessionSnack(sessionState),
                               child: AbsorbPointer(child: button),
                             ),
                           );
@@ -203,7 +204,8 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     }
     final String? activeModeId = sessionState.active?.modeId;
     final Mode? activeMode =
-        sessionState.mode ?? (activeModeId != null ? _repository.getById(activeModeId) : null);
+        sessionState.mode ??
+        (activeModeId != null ? _repository.getById(activeModeId) : null);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -255,51 +257,33 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     }
   }
 
+  // UPDATED: don't repeat days; use Today/Tomorrow for single occurrence,
+  // Daily • time for daily; otherwise just show the time (days are in MTWTFSS).
   String _scheduleLabel(Mode mode) {
     final schedule = mode.schedule;
-    if (!schedule.enabled) {
-      return 'Schedule off';
-    }
-    final timeLabel = schedule.time.format();
-    if (schedule.daily) {
-      return 'Daily \u2022 $timeLabel';
-    }
-    if (schedule.days.isEmpty) {
-      final now = DateTime.now();
-      final todayOccurrence = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        schedule.time.hour24,
-        schedule.time.minute,
-      );
-      final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
-      return '$dayLabel \u2022 $timeLabel';
-    }
-    final sortedDays = List<int>.from(schedule.days)..sort();
-    final dayLabel = sortedDays.map(_dayLabel).join(', ');
-    return '$dayLabel \u2022 $timeLabel';
-  }
 
-  String _dayLabel(int day) {
-    switch (day) {
-      case 0:
-        return 'Sun';
-      case 1:
-        return 'Mon';
-      case 2:
-        return 'Tue';
-      case 3:
-        return 'Wed';
-      case 4:
-        return 'Thu';
-      case 5:
-        return 'Fri';
-      case 6:
-        return 'Sat';
-      default:
-        return 'Day';
+    // Case 4: Schedule off
+    if (!schedule.enabled) return 'Schedule off';
+
+    final timeLabel = schedule.time.format();
+
+    // Recurring (daily or specific days): label is only the time;
+    // MTWTFSS is shown by the indicator.
+    if (schedule.daily || schedule.days.isNotEmpty) {
+      return timeLabel; // just "HH:MM"
     }
+
+    // One-off today/tomorrow
+    final now = DateTime.now();
+    final todayOccurrence = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      schedule.time.hour24,
+      schedule.time.minute,
+    );
+    final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
+    return '$dayLabel \u2022 $timeLabel';
   }
 
   Future<void> _openMode(Mode mode) async {
@@ -362,7 +346,9 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Add targets to ${mode.name} before starting App Blocker.'),
+          content: Text(
+            'Add targets to ${mode.name} before starting App Blocker.',
+          ),
         ),
       );
       return;
@@ -383,9 +369,9 @@ class _ModesPageState extends ConsumerState<ModesPage> {
         ),
       );
     } else if (state.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(state.errorMessage!)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
     }
   }
 
@@ -475,7 +461,9 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final ModeSessionState sessionState = ref.watch(modeSessionControllerProvider);
+    final ModeSessionState sessionState = ref.watch(
+      modeSessionControllerProvider,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Modes')),
       body: SafeArea(
@@ -511,7 +499,8 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                           subtitle: _subtitleForMode(mode),
                           scheduleLabel: _scheduleLabel(mode),
                           scheduleEnabled: mode.schedule.enabled,
-                          isActive: sessionState.isActive &&
+                          isActive:
+                              sessionState.isActive &&
                               sessionState.active?.modeId == mode.id,
                           onTap: () => _openMode(mode),
                           onScheduleToggle: (enabled) =>
@@ -568,9 +557,16 @@ class _ModeListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    // Card border highlights when active
     final BorderSide borderSide = isActive
         ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
         : BorderSide.none;
+
+    // Show MTWTFSS indicator only for recurring schedules (daily or selected days)
+    final bool showDaysIndicator =
+        scheduleEnabled &&
+        (mode.schedule.daily || mode.schedule.days.isNotEmpty);
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -588,8 +584,18 @@ class _ModeListTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
+                  // LEFT: icon with "Active" badge underneath
+                  Column(
+                    children: [
+                      CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
+                      const SizedBox(height: 8),
+                      if (isActive)
+                        _ActiveBadge(color: theme.colorScheme.primary),
+                    ],
+                  ),
                   const SizedBox(width: 16),
+
+                  // RIGHT: title, subtitle, schedule section
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -607,21 +613,10 @@ class _ModeListTile extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          subtitle,
-                                          style: theme.textTheme.bodyMedium,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      if (isActive) ...[
-                                        const SizedBox(width: 8),
-                                        _ActiveBadge(color: theme.colorScheme.primary),
-                                      ],
-                                    ],
+                                  Text(
+                                    subtitle, // e.g., "50 min • White noise"
+                                    style: theme.textTheme.bodyMedium,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
@@ -638,17 +633,23 @@ class _ModeListTile extends StatelessWidget {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+
+                        // SCHEDULE ROW
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            _ScheduleDaysIndicator(
-                              schedule: mode.schedule,
-                              enabled: scheduleEnabled,
-                            ),
-                            const SizedBox(width: 12),
+                            if (showDaysIndicator) ...[
+                              _ScheduleDaysIndicator(
+                                schedule: mode.schedule,
+                                enabled: scheduleEnabled,
+                              ),
+                              const SizedBox(width: 12),
+                            ],
                             Expanded(
                               child: Text(
+                                // This is already computed outside and passed in:
+                                // One of: "MTWTFSS • HH:MM", "Today • HH:MM",
+                                // "Tomorrow • HH:MM", "Schedule off"
                                 scheduleLabel,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -692,19 +693,16 @@ class _ActiveBadge extends StatelessWidget {
       child: Text(
         'Active',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 }
 
 class _ScheduleDaysIndicator extends StatelessWidget {
-  const _ScheduleDaysIndicator({
-    required this.schedule,
-    required this.enabled,
-  });
+  const _ScheduleDaysIndicator({required this.schedule, required this.enabled});
 
   final ModeSchedule schedule;
   final bool enabled;
@@ -731,7 +729,9 @@ class _ScheduleDaysIndicator extends StatelessWidget {
         final dayIndex = displayOrder[index];
         final bool isSelected = selectedDays.contains(dayIndex);
         return Padding(
-          padding: EdgeInsets.only(right: index < displayOrder.length - 1 ? 4 : 0),
+          padding: EdgeInsets.only(
+            right: index < displayOrder.length - 1 ? 4 : 0,
+          ),
           child: Text(
             dayLetters[dayIndex],
             style: TextStyle(
