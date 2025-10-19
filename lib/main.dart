@@ -23,9 +23,34 @@ void main() async {
   // Initialize timezone data
   tz.initializeTimeZones();
 
-  // Set to Melbourne timezone (Australia/Melbourne - AEDT/AEST)
-  // For production: detect device timezone using platform channels or system settings
-  tz.setLocalLocation(tz.getLocation('Australia/Melbourne'));
+  // Detect device timezone from native side and configure Timezone package
+  try {
+    const MethodChannel timezoneChannel = MethodChannel(
+      'com.example.willup/device',
+    );
+    final String? timeZoneName = await timezoneChannel.invokeMethod<String>(
+      'getLocalTimezone',
+    );
+    if (timeZoneName != null && timeZoneName.isNotEmpty) {
+      tz.setLocalLocation(tz.getLocation(timeZoneName));
+      developer.log(
+        'Timezone initialized to $timeZoneName',
+        name: 'TimezoneInit',
+      );
+    } else {
+      developer.log(
+        'Device timezone unavailable, using default.',
+        name: 'TimezoneInit',
+      );
+    }
+  } catch (error, stackTrace) {
+    developer.log(
+      'Failed to determine device timezone, falling back to default.',
+      name: 'TimezoneInit',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
 
   await NotificationService.init();
   await AlarmSchedulerService.init();
@@ -149,10 +174,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
         !currentLocation.startsWith('/modes/session')) {
       final uri = Uri(
         path: '/modes/session',
-        queryParameters: <String, String>{
-          'modeId': modeId,
-          'source': 'resume',
-        },
+        queryParameters: <String, String>{'modeId': modeId, 'source': 'resume'},
       );
       _router.go(uri.toString());
     }

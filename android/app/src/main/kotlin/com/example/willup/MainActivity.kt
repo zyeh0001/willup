@@ -22,9 +22,11 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.example.willup/alarm"
     private val RINGTONE_CHANNEL = "com.willup/alarm_tones"
+    private val DEVICE_CHANNEL = "com.example.willup/device"
     private lateinit var alarmManager: AlarmManager
     private var methodChannel: MethodChannel? = null
     private var ringtoneMethodChannel: MethodChannel? = null
+    private var deviceMethodChannel: MethodChannel? = null
     private var isAlarmRinging = false
     private var previewMediaPlayer: MediaPlayer? = null
 
@@ -271,6 +273,19 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("ERROR", "Failed to stop ringtone: ${e.message}", null)
                     }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // Device info channel
+        deviceMethodChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL)
+        deviceMethodChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getLocalTimezone" -> {
+                    val timezoneId = java.util.TimeZone.getDefault().id
+                    result.success(timezoneId)
                 }
                 else -> result.notImplemented()
             }
