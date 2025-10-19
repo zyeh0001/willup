@@ -221,6 +221,9 @@ class _ActiveSessionView extends StatelessWidget {
     final Color enabledColor = theme.colorScheme.primary;
     final Color disabledColor = theme.disabledColor;
 
+    final bool canStopSessionEarly =
+        !strictModeEnabled || remaining <= Duration.zero;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -321,16 +324,28 @@ class _ActiveSessionView extends StatelessWidget {
             ],
           ),
         ),
-        FilledButton.icon(
-          onPressed: () => onStop(),
-          icon: const Icon(Icons.stop_circle),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            backgroundColor: theme.colorScheme.error,
-            foregroundColor: theme.colorScheme.onError,
+        if (canStopSessionEarly)
+          FilledButton.icon(
+            onPressed: () => onStop(),
+            icon: const Icon(Icons.stop_circle),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              backgroundColor: theme.colorScheme.error,
+              foregroundColor: theme.colorScheme.onError,
+            ),
+            label: const Text('Stop Session'),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+            child: Text(
+              'Strict mode is active. The session will unlock once the timer completes.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.disabledColor,
+              ),
+            ),
           ),
-          label: const Text('Stop Session'),
-        ),
       ],
     );
   }
