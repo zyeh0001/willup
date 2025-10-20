@@ -150,14 +150,32 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
 
     private fun handleRequestPermissions(call: MethodCall, result: MethodChannel.Result) {
         val permissions = call.argument<List<String>>("permissions") ?: emptyList()
+        Log.d(TAG, "handleRequestPermissions called with: $permissions")
         val missing = mutableListOf<String>()
         permissions.forEach { permission ->
+            Log.d(TAG, "Requesting permission: $permission")
             when (permission) {
-                "usage" -> if (!PermissionNavigator.requestUsageAccess(context)) missing.add("usage")
-                "notification" -> if (!PermissionNavigator.requestNotificationListener(context)) missing.add("notification")
-                "accessibility" -> if (!PermissionNavigator.requestAccessibility(context)) missing.add("accessibility")
+                "usage" -> {
+                    val success = PermissionNavigator.requestUsageAccess(context)
+                    Log.d(TAG, "Usage access request result: $success")
+                    if (!success) missing.add("usage")
+                }
+                "notification" -> {
+                    val success = PermissionNavigator.requestNotificationListener(context)
+                    Log.d(TAG, "Notification listener request result: $success")
+                    if (!success) missing.add("notification")
+                }
+                "accessibility" -> {
+                    val success = PermissionNavigator.requestAccessibility(context)
+                    Log.d(TAG, "Accessibility request result: $success")
+                    if (!success) missing.add("accessibility")
+                }
+                else -> {
+                    Log.w(TAG, "Unknown permission: $permission")
+                }
             }
         }
+        Log.d(TAG, "Request complete - missing: $missing")
         result.success(
             mapOf(
                 "status" to "ok",

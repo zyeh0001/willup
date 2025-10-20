@@ -62,6 +62,9 @@ dependencies:
   file_picker: ^8.1.6
   vibration: ^2.0.0
 
+  # Permissions
+  permission_handler: ^11.3.1
+
   # Utilities
   freezed_annotation: ^3.1.0
   json_annotation: ^4.9.0

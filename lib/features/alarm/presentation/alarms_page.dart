@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
+import 'package:willup/core/permissions/permission_keys.dart';
+import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/presentation/widgets/alarm_card.dart';
+import 'package:willup/features/alarm/providers/alarm_permissions_provider.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
+import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 
 /// AlarmsPage displays the list of all alarms
 /// Provides create, edit, toggle, duplicate, and delete operations
@@ -109,6 +113,15 @@ class AlarmsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alarmsAsync = ref.watch(alarmsProvider);
+    final permissionsAsync = ref.watch(hasAllAlarmPermissionsProvider);
+    final onboardingCompletedAsync =
+        ref.watch(alarmPermissionOnboardingCompletedProvider);
+
+    // Determine if we should show FAB (only when showing alarms list)
+    final shouldShowFab = permissionsAsync.maybeWhen(
+      data: (hasAllPermissions) => hasAllPermissions,
+      orElse: () => false,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -119,7 +132,171 @@ class AlarmsPage extends ConsumerWidget {
         title: const Text('Alarms'),
       ),
       body: SafeArea(
-        child: alarmsAsync.when(
+        child: permissionsAsync.when(
+          data: (hasAllPermissions) {
+            return onboardingCompletedAsync.when(
+              data: (onboardingCompleted) {
+                // If permissions missing and onboarding not completed, show setup screen
+                if (!hasAllPermissions && !onboardingCompleted) {
+                  return _buildPermissionSetup(context, ref);
+                }
+
+                // If permissions revoked after onboarding, show setup screen again (FR-017)
+                if (!hasAllPermissions && onboardingCompleted) {
+                  return _buildPermissionSetup(context, ref);
+                }
+
+                // All permissions granted or user skipped - show alarms list
+                return _buildAlarmsList(context, ref, alarmsAsync);
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) =>
+                  const Center(child: CircularProgressIndicator()),
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) =>
+              const Center(child: CircularProgressIndicator()),
+        ),
+      ),
+      floatingActionButton: shouldShowFab
+          ? FloatingActionButton(
+              onPressed: () => _onCreateAlarmTap(context, ref),
+              child: const Icon(Icons.add),
+            )
+          : null,
+    );
+  }
+
+  /// Handle create alarm button tap (check permissions first)
+  Future<void> _onCreateAlarmTap(BuildContext context, WidgetRef ref) async {
+    if (!context.mounted) return;
+
+    final hasAllPermissions =
+        await ref.read(hasAllAlarmPermissionsProvider.future);
+
+    if (!hasAllPermissions) {
+      if (!context.mounted) return;
+
+      // Load initial permission snapshot
+      final service = ref.read(permissionServiceProvider);
+      final initialSnapshot = await service.checkPermissions(
+        PermissionKeys.basicAlarmPermissions,
+      );
+
+      if (!context.mounted) return;
+
+      // Show permission wizard before allowing alarm creation (FR-012)
+      final granted = await showPermissionWizard(
+        context: context,
+        steps: service.basicAlarmPermissionSteps,
+        initialSnapshot: initialSnapshot,
+        requestPermissions: (keys) async {
+          return await service.requestPermissions(keys);
+        },
+        loadPermissions: () async {
+          return await service.checkPermissions(
+            PermissionKeys.basicAlarmPermissions,
+          );
+        },
+        onComplete: () async {
+          await service.setFeatureOnboarded('alarm');
+        },
+        dismissible: true,
+      );
+
+      if (granted != true) {
+        return; // User canceled
+      }
+
+      // Refresh permission state
+      ref.invalidate(hasAllAlarmPermissionsProvider);
+      ref.invalidate(alarmPermissionsSnapshotProvider);
+    }
+
+    if (!context.mounted) return;
+    context.push('/alarms/create');
+  }
+
+  /// Build permission setup screen (shows button to open modal)
+  Widget _buildPermissionSetup(BuildContext context, WidgetRef ref) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.notifications_active_outlined,
+              size: 80,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Permissions Required',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'WillUp needs certain permissions to trigger alarms and run missions.',
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 32),
+            FilledButton.icon(
+              onPressed: () => _showPermissionModal(context, ref),
+              icon: const Icon(Icons.security),
+              label: const Text('Setup Permissions'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Show permission wizard modal
+  Future<void> _showPermissionModal(BuildContext context, WidgetRef ref) async {
+    final service = ref.read(permissionServiceProvider);
+    final initialSnapshot = await service.checkPermissions(
+      PermissionKeys.basicAlarmPermissions,
+    );
+
+    if (!context.mounted) return;
+
+    final granted = await showPermissionWizard(
+      context: context,
+      steps: service.basicAlarmPermissionSteps,
+      initialSnapshot: initialSnapshot,
+      requestPermissions: (keys) async {
+        return await service.requestPermissions(keys);
+      },
+      loadPermissions: () async {
+        return await service.checkPermissions(
+          PermissionKeys.basicAlarmPermissions,
+        );
+      },
+      onComplete: () async {
+        await service.setFeatureOnboarded('alarm');
+      },
+      dismissible: true, // Allow skip per FR-006
+    );
+
+    if (granted == true) {
+      // Refresh providers after successful completion
+      ref.invalidate(hasAllAlarmPermissionsProvider);
+      ref.invalidate(alarmPermissionOnboardingCompletedProvider);
+      ref.invalidate(alarmPermissionsSnapshotProvider);
+    }
+  }
+
+  /// Build alarms list
+  Widget _buildAlarmsList(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue alarmsAsync,
+  ) {
+    return alarmsAsync.when(
           data: (alarms) {
             if (alarms.isEmpty) {
               return const Center(
@@ -173,12 +350,6 @@ class AlarmsPage extends ConsumerWidget {
               ],
             ),
           ),
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/alarms/create'),
-        child: const Icon(Icons.add),
-      ),
-    );
+        );
   }
 }

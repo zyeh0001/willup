@@ -1,16 +1,17 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/dark_theme.dart';
-import 'package:willup/features/modes/data/app_blocker_store.dart';
+import 'package:willup/core/permissions/permission_keys.dart';
+import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
-import 'package:willup/features/modes/presentation/app_blocker/app_blocker_setup_wizard.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
+import 'package:willup/features/modes/providers/modes_permissions_provider.dart';
+import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 
 class ModesPage extends ConsumerStatefulWidget {
   const ModesPage({super.key});
@@ -43,9 +44,6 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       _loading = false;
     });
     await ref.read(modeSessionControllerProvider.notifier).initialize();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _maybeShowAppBlockerOnboarding();
-    });
   }
 
   IconData _iconForMode(Mode mode) {
@@ -231,31 +229,6 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       );
   }
 
-  Future<void> _maybeShowAppBlockerOnboarding() async {
-    if (!mounted) {
-      return;
-    }
-    final bool supported =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    if (!supported) {
-      return;
-    }
-    final store = AppBlockerStore.instance;
-    final bool onboarded = await store.isPermissionsOnboarded();
-    if (!mounted) {
-      return;
-    }
-    if (onboarded) {
-      return;
-    }
-    final bool? completed = await showAppBlockerSetupWizard(context);
-    if (!mounted) {
-      return;
-    }
-    if (completed == true) {
-      await store.setPermissionsOnboarded(true);
-    }
-  }
 
   // UPDATED: don't repeat days; use Today/Tomorrow for single occurrence,
   // Daily • time for daily; otherwise just show the time (days are in MTWTFSS).
@@ -464,70 +437,184 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     final ModeSessionState sessionState = ref.watch(
       modeSessionControllerProvider,
     );
+    final permissionsAsync = ref.watch(hasAllModesPermissionsProvider);
+    final onboardingCompletedAsync =
+        ref.watch(modesPermissionOnboardingCompletedProvider);
+
+    // Determine if we should show FAB (only when showing modes list)
+    final shouldShowFab = permissionsAsync.maybeWhen(
+      data: (hasAllPermissions) => hasAllPermissions,
+      orElse: () => false,
+    );
+
     return Scaffold(
       appBar: AppBar(title: const Text('Modes')),
       body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ValueListenableBuilder<List<Mode>>(
-                valueListenable: _repository.modes,
-                builder: (context, modes, _) {
-                  final theme = Theme.of(context);
-                  final children = <Widget>[
-                    _buildQuickStartSection(modes, sessionState),
-                    const SizedBox(height: 24),
-                    Text('Schedules', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 12),
-                  ];
+        child: permissionsAsync.when(
+          data: (hasAllPermissions) {
+            return onboardingCompletedAsync.when(
+              data: (onboardingCompleted) {
+                // If permissions missing and onboarding not completed, show setup screen
+                if (!hasAllPermissions && !onboardingCompleted) {
+                  return _buildPermissionSetup(context, ref);
+                }
 
-                  if (modes.isEmpty) {
-                    children.add(
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 32),
-                          child: const Text('No modes yet'),
-                        ),
-                      ),
-                    );
-                  } else {
-                    for (var index = 0; index < modes.length; index++) {
-                      final mode = modes[index];
-                      children.add(
-                        _ModeListTile(
-                          mode: mode,
-                          icon: _iconForMode(mode),
-                          subtitle: _subtitleForMode(mode),
-                          scheduleLabel: _scheduleLabel(mode),
-                          scheduleEnabled: mode.schedule.enabled,
-                          isActive:
-                              sessionState.isActive &&
-                              sessionState.active?.modeId == mode.id,
-                          onTap: () => _openMode(mode),
-                          onScheduleToggle: (enabled) =>
-                              _onScheduleToggle(mode, enabled),
-                          onDelete: mode.isBuiltIn
-                              ? null
-                              : () => _deleteMode(mode),
-                        ),
-                      );
-                      if (index != modes.length - 1) {
-                        children.add(const SizedBox(height: 12));
-                      }
-                    }
-                  }
+                // If permissions revoked after onboarding, show setup screen again
+                if (!hasAllPermissions && onboardingCompleted) {
+                  return _buildPermissionSetup(context, ref);
+                }
 
-                  return ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: children,
-                  );
-                },
-              ),
+                // All permissions granted or user skipped - show modes list
+                return _buildModesList(context, sessionState);
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) =>
+                  const Center(child: CircularProgressIndicator()),
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) =>
+              const Center(child: CircularProgressIndicator()),
+        ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _createMode,
-        child: const Icon(Icons.add),
+      floatingActionButton: shouldShowFab
+          ? FloatingActionButton(
+              onPressed: _createMode,
+              child: const Icon(Icons.add),
+            )
+          : null,
+    );
+  }
+
+  /// Build permission setup screen (shows button to open modal)
+  Widget _buildPermissionSetup(BuildContext context, WidgetRef ref) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.block,
+              size: 80,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Permissions Required',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'WillUp needs special permissions to block apps and keep you focused.',
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 32),
+            FilledButton.icon(
+              onPressed: () => _showPermissionModal(context, ref),
+              icon: const Icon(Icons.security),
+              label: const Text('Setup Permissions'),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  /// Show permission wizard modal
+  Future<void> _showPermissionModal(BuildContext context, WidgetRef ref) async {
+    final service = ref.read(permissionServiceProvider);
+    final initialSnapshot = await service.checkPermissions(
+      PermissionKeys.appBlockerPermissions,
+    );
+
+    if (!context.mounted) return;
+
+    final granted = await showPermissionWizard(
+      context: context,
+      steps: service.appBlockerPermissionSteps,
+      initialSnapshot: initialSnapshot,
+      requestPermissions: (keys) async {
+        return await service.requestPermissions(keys);
+      },
+      loadPermissions: () async {
+        return await service.checkPermissions(
+          PermissionKeys.appBlockerPermissions,
+        );
+      },
+      onComplete: () async {
+        await service.setFeatureOnboarded('appBlocker');
+      },
+      dismissible: true,
+    );
+
+    if (granted == true) {
+      // Refresh providers after successful completion
+      ref.invalidate(hasAllModesPermissionsProvider);
+      ref.invalidate(modesPermissionOnboardingCompletedProvider);
+      ref.invalidate(modesPermissionsSnapshotProvider);
+    }
+  }
+
+  /// Build modes list
+  Widget _buildModesList(BuildContext context, ModeSessionState sessionState) {
+    return _loading
+        ? const Center(child: CircularProgressIndicator())
+        : ValueListenableBuilder<List<Mode>>(
+            valueListenable: _repository.modes,
+            builder: (context, modes, _) {
+              final theme = Theme.of(context);
+              final children = <Widget>[
+                _buildQuickStartSection(modes, sessionState),
+                const SizedBox(height: 24),
+                Text('Schedules', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 12),
+              ];
+
+              if (modes.isEmpty) {
+                children.add(
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: const Text('No modes yet'),
+                    ),
+                  ),
+                );
+              } else {
+                for (var index = 0; index < modes.length; index++) {
+                  final mode = modes[index];
+                  children.add(
+                    _ModeListTile(
+                      mode: mode,
+                      icon: _iconForMode(mode),
+                      subtitle: _subtitleForMode(mode),
+                      scheduleLabel: _scheduleLabel(mode),
+                      scheduleEnabled: mode.schedule.enabled,
+                      isActive:
+                          sessionState.isActive &&
+                          sessionState.active?.modeId == mode.id,
+                      onTap: () => _openMode(mode),
+                      onScheduleToggle: (enabled) =>
+                          _onScheduleToggle(mode, enabled),
+                      onDelete: mode.isBuiltIn
+                          ? null
+                          : () => _deleteMode(mode),
+                    ),
+                  );
+                  if (index != modes.length - 1) {
+                    children.add(const SizedBox(height: 12));
+                  }
+                }
+              }
+
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: children,
+              );
+            },
+          );
   }
 }
 
