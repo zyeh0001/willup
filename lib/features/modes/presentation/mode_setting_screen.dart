@@ -6,13 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/app_blocker_settings.dart';
-import 'package:willup/features/modes/data/app_blocker_store.dart';
-import 'package:willup/features/modes/domain/app_blocker_session_manager.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
-import 'package:willup/features/modes/presentation/app_blocker/permission_onboarding_flow.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/shared/widgets/option_card.dart';
@@ -21,6 +18,10 @@ import 'package:willup/shared/widgets/fixed_save_button.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
+import 'package:willup/core/permissions/permission_keys.dart';
+import 'package:willup/core/permissions/permission_provider.dart';
+import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ModeSettingScreenArgs {
   const ModeSettingScreenArgs({this.mode, this.draft});
@@ -29,16 +30,16 @@ class ModeSettingScreenArgs {
   final Mode? draft;
 }
 
-class ModeSettingScreen extends StatefulWidget {
+class ModeSettingScreen extends ConsumerStatefulWidget {
   const ModeSettingScreen({super.key, required this.args});
 
   final ModeSettingScreenArgs args;
 
   @override
-  State<ModeSettingScreen> createState() => _ModeSettingScreenState();
+  ConsumerState<ModeSettingScreen> createState() => _ModeSettingScreenState();
 }
 
-class _ModeSettingScreenState extends State<ModeSettingScreen> {
+class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   late ModeDraft _draft;
   late TextEditingController _nameController;
   String? _errorMessage;
@@ -235,36 +236,54 @@ class _ModeSettingScreenState extends State<ModeSettingScreen> {
   }
 
   Future<bool> _ensureAppBlockerPermissions() async {
-    final sessionManager = AppBlockerSessionManager();
-    try {
-      final snapshot = await sessionManager.checkPermissions();
-      if (!mounted) {
-        return false;
-      }
-      if (snapshot.allGranted) {
-        await AppBlockerStore.instance.setPermissionsOnboarded(true);
-        return true;
-      }
-      final bool? granted = await showAppBlockerPermissionFlow(
-        context: context,
-        initialSnapshot: snapshot,
-        requestPermissions: sessionManager.requestPermissions,
-        loadPermissions: sessionManager.checkPermissions,
-      );
-      if (!mounted) {
-        return false;
-      }
-      if (granted == true) {
-        final refreshed = await sessionManager.checkPermissions();
-        if (refreshed.allGranted) {
-          await AppBlockerStore.instance.setPermissionsOnboarded(true);
-          return true;
-        }
-      }
+    final service = ref.read(permissionServiceProvider);
+
+    // Check if permissions already granted
+    final hasAll = await service.hasAppBlockerPermissions();
+    if (!mounted) {
       return false;
-    } finally {
-      unawaited(sessionManager.dispose());
     }
+    if (hasAll) {
+      await service.setFeatureOnboarded('appBlocker');
+      return true;
+    }
+
+    // Load initial permission snapshot
+    final initialSnapshot = await service.checkPermissions(
+      PermissionKeys.appBlockerPermissions,
+    );
+
+    if (!mounted) {
+      return false;
+    }
+
+    // Show permission wizard
+    final bool? granted = await showPermissionWizard(
+      context: context,
+      steps: service.appBlockerPermissionSteps,
+      initialSnapshot: initialSnapshot,
+      requestPermissions: (keys) async {
+        return await service.requestPermissions(keys);
+      },
+      loadPermissions: () async {
+        return await service.checkPermissions(
+          PermissionKeys.appBlockerPermissions,
+        );
+      },
+      onComplete: () async {
+        await service.setFeatureOnboarded('appBlocker');
+      },
+    );
+
+    if (!mounted) {
+      return false;
+    }
+
+    if (granted == true) {
+      final refreshed = await service.hasAppBlockerPermissions();
+      return refreshed;
+    }
+    return false;
   }
 
   bool _hasScheduleConflict(List<Mode> existing, Mode candidate) {

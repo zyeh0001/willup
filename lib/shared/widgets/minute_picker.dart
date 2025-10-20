@@ -33,7 +33,9 @@ class MinutePicker extends StatelessWidget {
         itemExtent: itemExtent,
         diameterRatio: diameterRatio,
         physics: const FixedExtentScrollPhysics(),
-        controller: FixedExtentScrollController(initialItem: initialMinute),
+        controller: FixedExtentScrollController(
+          initialItem: initialMinute + 300, // Add offset for bidirectional scrolling
+        ),
         onSelectedItemChanged: (index) {
           final minute = index % 60;
           onMinuteChanged(minute);
