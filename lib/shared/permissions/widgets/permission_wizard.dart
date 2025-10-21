@@ -30,7 +30,7 @@ Future<bool?> showPermissionWizard({
   required List<PermissionStep> steps,
   required PermissionSnapshot initialSnapshot,
   required Future<PermissionRequestResult> Function(List<String> keys)
-      requestPermissions,
+  requestPermissions,
   required Future<PermissionSnapshot> Function() loadPermissions,
   VoidCallback? onComplete,
   bool dismissible = true,
@@ -79,7 +79,7 @@ class _PermissionWizard extends StatefulWidget {
 
   /// Function to request specific permissions by key
   final Future<PermissionRequestResult> Function(List<String> keys)
-      requestPermissions;
+  requestPermissions;
 
   /// Function to reload permission snapshot (e.g., after returning from settings)
   final Future<PermissionSnapshot> Function() loadPermissions;
@@ -125,11 +125,11 @@ class _PermissionWizardState extends State<_PermissionWizard>
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: MediaQuery.of(context).viewInsets +
+      padding:
+          MediaQuery.of(context).viewInsets +
           const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -162,7 +162,9 @@ class _PermissionWizardState extends State<_PermissionWizard>
                   if (!aGranted && bGranted) return 1;
 
                   // Keep original order within same status
-                  return widget.steps.indexOf(a).compareTo(widget.steps.indexOf(b));
+                  return widget.steps
+                      .indexOf(a)
+                      .compareTo(widget.steps.indexOf(b));
                 });
 
                 return ListView.separated(
@@ -174,38 +176,89 @@ class _PermissionWizardState extends State<_PermissionWizard>
                     final originalIndex = widget.steps.indexOf(step);
                     final isCurrent = originalIndex == _currentIndex;
 
-                    return ListTile(
-                      leading: granted
-                          ? Icon(
-                              Icons.check_circle,
-                              color: Theme.of(context).colorScheme.primary,
-                            )
-                          : null,
-                      title: Text(
-                        step.title,
-                        style: isCurrent && !granted
-                            ? const TextStyle(fontWeight: FontWeight.bold)
-                            : null,
+                    final theme = Theme.of(context);
+                    final bullet = granted ? '◉' : '○';
+                    final bulletColor = granted
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant;
+                    final titleStyle = isCurrent && !granted
+                        ? theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          )
+                        : theme.textTheme.titleMedium;
+                    final descriptionStyle = theme.textTheme.bodySmall;
+                    final bool isCurrentProcessing = _processing && isCurrent;
+
+                    Widget trailing;
+                    if (granted) {
+                      trailing = Text(
+                        '√',
+                        style: TextStyle(
+                          fontSize: 24,
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      );
+                    } else {
+                      trailing = ElevatedButton(
+                        onPressed: (_processing || !isCurrent)
+                            ? null
+                            : () => _request(step.key),
+                        child: isCurrentProcessing
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Grant'),
+                      );
+                    }
+
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
                       ),
-                      subtitle: Text(step.description),
-                      trailing: granted
-                          ? const Icon(Icons.check, color: Colors.green)
-                          : isCurrent
-                              ? ElevatedButton(
-                                  onPressed: _processing
-                                      ? null
-                                      : () => _request(step.key),
-                                  child: _processing
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Text('Grant'),
-                                )
-                              : const SizedBox.shrink(),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        color: theme.colorScheme.surfaceVariant.withOpacity(
+                          0.2,
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            bullet,
+                            style: TextStyle(
+                              fontSize: 28,
+                              height: 1.1,
+                              color: bulletColor,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(step.title, style: titleStyle),
+                                const SizedBox(height: 6),
+                                Text(step.description, style: descriptionStyle),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: 96,
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              child: trailing,
+                            ),
+                          ),
+                        ],
+                      ),
                     );
                   },
                 );
@@ -218,8 +271,8 @@ class _PermissionWizardState extends State<_PermissionWizard>
               child: Text(
                 _error!,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                  color: Theme.of(context).colorScheme.error,
+                ),
               ),
             ),
           const SizedBox(height: 12),
@@ -231,9 +284,11 @@ class _PermissionWizardState extends State<_PermissionWizard>
   void _applySnapshot(PermissionSnapshot snapshot) {
     _granted
       ..clear()
-      ..addAll(snapshot.granted.entries
-          .where((entry) => entry.value)
-          .map((entry) => entry.key));
+      ..addAll(
+        snapshot.granted.entries
+            .where((entry) => entry.value)
+            .map((entry) => entry.key),
+      );
     _currentIndex = _nextIncompleteStepIndex();
   }
 
