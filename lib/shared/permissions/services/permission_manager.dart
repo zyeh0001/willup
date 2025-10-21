@@ -139,29 +139,30 @@ class PermissionManager implements IPermissionManager {
       return;
     }
 
-    // If permanently denied, must open app settings
     if (status.isPermanentlyDenied) {
       print('[PermissionManager] Permission permanently denied, opening settings: $key');
       await permission_handler.openAppSettings();
       return;
     }
 
-    // If already denied once (but not permanently), go straight to settings
-    // This provides better UX - user can grant permission in settings
-    if (status.isDenied) {
-      print('[PermissionManager] Permission denied, opening settings: $key');
-      await permission_handler.openAppSettings();
-      return;
-    }
-
-    // First time requesting - show system dialog
-    print('[PermissionManager] First time request, showing system dialog: $key');
+    // Request the permission via system dialog. Permission handler reports
+    // `denied` on first check, so we must always attempt the runtime request
+    // before redirecting the user to settings.
+    print('[PermissionManager] Requesting via system dialog: $key');
     final result = await permission.request();
     print('[PermissionManager] System dialog result for $key: $result');
 
-    // If user denied, open settings so they can grant it there
-    if (result.isDenied || result.isPermanentlyDenied) {
-      print('[PermissionManager] User denied, opening settings: $key');
+    if (result.isGranted) {
+      return;
+    }
+
+    // If request still denied (or now permanently denied), guide the user to
+    // settings so they can manually enable the permission.
+    if (result.isDenied ||
+        result.isPermanentlyDenied ||
+        result.isRestricted ||
+        result.isLimited) {
+      print('[PermissionManager] Permission still missing after dialog, opening settings: $key');
       await permission_handler.openAppSettings();
     }
   }
