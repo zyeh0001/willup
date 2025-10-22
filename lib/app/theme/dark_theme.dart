@@ -78,7 +78,7 @@ final ThemeData darkTheme = ThemeData(
   // Buttons
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
-      backgroundColor: AppColors.primaryA10,
+      backgroundColor: AppColors.primaryA20,
       foregroundColor: Colors.black, // onPrimary
       textStyle: const TextStyle(fontWeight: FontWeight.bold),
       shape: RoundedRectangleBorder(
@@ -88,20 +88,20 @@ final ThemeData darkTheme = ThemeData(
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
-      foregroundColor: AppColors.primaryA10,
-      side: const BorderSide(color: AppColors.primaryA20),
+      foregroundColor: AppColors.primaryA20,
+      side: const BorderSide(color: AppColors.primaryA30),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
     ),
   ),
   textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(foregroundColor: AppColors.primaryA10),
+    style: TextButton.styleFrom(foregroundColor: AppColors.primaryA20),
   ),
 
   // Floating Action Button
   floatingActionButtonTheme: const FloatingActionButtonThemeData(
-    backgroundColor: AppColors.primaryA10,
+    backgroundColor: AppColors.primaryA20,
     foregroundColor: Colors.black,
   ),
 
