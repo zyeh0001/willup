@@ -30,6 +30,12 @@ class AppColors {
 
   static const info = Color(0xFF21498A);
   static const onInfo = Colors.white;
+
+  // ===== Mission Colors =====
+  static const missionSelfie = Color(0xFF42A5F5); // Blue
+  static const missionPhoto = Color(0xFF26A69A); // Teal
+  static const missionRepeat = Color(0xFFAB47BC); // Purple
+  static const missionShake = Color(0xFFFF9800); // Orange
 }
 
 /// Dark Theme Setup

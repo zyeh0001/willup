@@ -12,9 +12,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Framework:** Flutter 3.35.5 (stable channel)
 - **Dart SDK:** ^3.9.2
 - **Primary Platforms:** iOS and Android
-- **State Management:** Riverpod (to be implemented)
-- **Navigation:** go_router (to be implemented)
-- **Current Status:** Initial development stage (default Flutter template)
+- **State Management:** Riverpod 3.0 (implemented)
+- **Navigation:** go_router (implemented)
+- **Current Status:** Active development - Phase 1 mission system COMPLETE (mirror photo mission fully integrated)
 
 ## Recent Changes
 
@@ -213,6 +213,21 @@ WillUp has **two main features** with distinct user flows:
 - AIValidationService: Stubbed image validation with `Future.delayed` and random success
 - VoiceValidator: Speech-to-text + string similarity matching
 - SentenceGenerator: Hardcoded pool of 10-20 motivational sentences
+
+**Phase 1 Implementation (COMPLETE)**:
+- **Implemented**: Mirror Photo Mission with camera capture, idle timer, mission execution flow
+- **Location**: `lib/features/missions/` (models, services, screens, widgets, providers)
+- **Key Files**:
+  - Models: `mission.dart`, `photo_mission.dart`, `mission_configuration.dart`, `mission_progress.dart`, `mission_enums.dart`
+  - Services: `camera_service.dart`, `idle_timer_service.dart`, `mission_validator.dart`
+  - Screens: `mission_selection_page.dart`, `mission_execution_page.dart`, `photo_mission_execution_screen.dart`, `mission_success_page.dart`
+  - Widgets: `mission_card.dart`, `mission_details_sheet.dart`
+  - Providers: `mission_definitions_provider.dart`, `mission_state_provider.dart`, `mission_execution_provider.dart`
+- **Alarm Integration**: Alarm model extended with `missionConfig` field, ringing screen shows "Start Mission" button
+- **Navigation**: 3 new routes (`/missions`, `/missions/execute`, `/missions/success`) integrated with go_router
+- **Validation**: Photo validation always succeeds (stubbed for Phase 1 per FR-039)
+- **Persistence**: 30-second idle timer state persists across app force-close using shared_preferences
+- **Next Phase**: Voice and Shake missions (Phase 2)
 
 #### Modes Feature
 **Pages**:

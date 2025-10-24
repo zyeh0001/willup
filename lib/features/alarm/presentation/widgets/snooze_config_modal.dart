@@ -25,7 +25,6 @@ class SnoozeConfigModal extends StatefulWidget {
 }
 
 class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
-  late bool _enabled;
   late int _maxCount;
   late int _intervalMinutes;
 
@@ -34,14 +33,13 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
   @override
   void initState() {
     super.initState();
-    _enabled = widget.initialConfig.enabled;
     _maxCount = widget.initialConfig.maxCount;
     _intervalMinutes = widget.initialConfig.intervalMinutes;
   }
 
   void _onSave() {
     final config = SnoozeConfig(
-      enabled: _enabled,
+      enabled: true, // Always enabled since modal only shows when snooze is on
       intervalMinutes: _intervalMinutes,
       maxCount: _maxCount,
     );
@@ -65,90 +63,77 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
               style: theme.textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            // Enable toggle
-            SwitchListTile(
-              title: const Text('Enable Snooze'),
-              value: _enabled,
-              onChanged: (value) {
-                setState(() {
-                  _enabled = value;
-                });
-              },
-            ),
-            const SizedBox(height: 16),
-            if (_enabled) ...[
-              // Max count selector
-              Text('Snooze Count', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(5, (index) {
-                  final count = index + 1;
-                  final isSelected = _maxCount == count;
+            const SizedBox(height: 24),
+            // Max count selector
+            Text('Snooze Count', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: List.generate(5, (index) {
+                final count = index + 1;
+                final isSelected = _maxCount == count;
 
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _maxCount = count;
-                      });
-                    },
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _maxCount = count;
+                    });
+                  },
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
                         color: isSelected
                             ? theme.colorScheme.primary
-                            : theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected
-                              ? theme.colorScheme.primary
-                              : theme.dividerColor,
-                        ),
+                            : theme.dividerColor,
                       ),
-                      child: Center(
-                        child: Text(
-                          count.toString(),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: isSelected
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.bold,
-                          ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        count.toString(),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: isSelected
+                              ? theme.colorScheme.onPrimary
+                              : theme.colorScheme.onSurface,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 16),
-              // Interval selector
-              Text('Snooze Duration', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int>(
-                value: _intervalMinutes,
-                items: _availableIntervals
-                    .map(
-                      (interval) => DropdownMenuItem<int>(
-                        value: interval,
-                        child: Text(
-                          interval == 1 ? '1 minute' : '$interval minutes',
-                        ),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 16),
+            // Interval selector
+            Text('Snooze Duration', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              value: _intervalMinutes,
+              items: _availableIntervals
+                  .map(
+                    (interval) => DropdownMenuItem<int>(
+                      value: interval,
+                      child: Text(
+                        interval == 1 ? '1 minute' : '$interval minutes',
                       ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _intervalMinutes = value;
-                    });
-                  }
-                },
-                decoration: const InputDecoration(border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 16),
-            ],
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _intervalMinutes = value;
+                  });
+                }
+              },
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
             // Save button
             FilledButton(onPressed: _onSave, child: const Text('Save')),
           ],

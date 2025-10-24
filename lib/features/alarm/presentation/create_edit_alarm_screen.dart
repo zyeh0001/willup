@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import 'package:willup/app/theme/dark_theme.dart';
@@ -7,12 +8,12 @@ import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
-import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/models/recurrence_rule.dart';
 import 'package:willup/features/alarm/models/snooze_config.dart';
 import 'package:willup/features/alarm/models/time_local.dart';
 import 'package:willup/features/alarm/models/vibration_config.dart';
 import 'package:willup/features/alarm/models/volume_ramp.dart';
+import 'package:willup/features/alarm/widgets/mission_chip.dart';
 import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
 import 'package:willup/features/alarm/presentation/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
@@ -44,6 +45,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   late SnoozeConfig _snoozeConfig;
   late bool _vibrationEnabled;
   late bool _volumeRampEnabled;
+  final List<Map<String, dynamic>> _selectedMissions = [];
 
   final _labelController = TextEditingController();
   List<SystemAlarmTone>? _systemAlarmTones;
@@ -135,6 +137,18 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     }
   }
 
+  Future<void> _addMission() async {
+    final result = await context.push<Map<String, dynamic>>(
+      '/missions?selection=true',
+    );
+
+    if (result != null) {
+      setState(() {
+        _selectedMissions.add(result);
+      });
+    }
+  }
+
   String _getSoundDisplayName() {
     return _sound.when(
       systemRingtone: (id, _) {
@@ -158,10 +172,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
         final sound = allAssetSounds.firstWhere(
           (sound) => sound.assetPath == path,
-          orElse: () => const AppAssetSound(
-            assetPath: '',
-            title: 'App Sound',
-          ),
+          orElse: () => const AppAssetSound(assetPath: '', title: 'App Sound'),
         );
         return sound.title;
       },
@@ -244,14 +255,16 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       if (minutes < 1) {
         message = 'Alarm set to ring in less than a minute';
       } else if (hours >= 1) {
-        message = 'Alarm set for $hours ${hours == 1 ? 'hour' : 'hours'} from now';
+        message =
+            'Alarm set for $hours ${hours == 1 ? 'hour' : 'hours'} from now';
       } else {
-        message = 'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
+        message =
+            'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
 
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -369,67 +382,69 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   }
 
   Widget _buildWakeupMissions() {
-    // Get missions from existing alarm
-    final missions = widget.alarm?.missions ?? [];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Wake-up mission',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Wake-up mission',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            Text(
+              '${_selectedMissions.length}/3',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: AppColors.surfaceA60),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        if (missions.isEmpty)
-          const Text(
-            'No missions added yet',
-            style: TextStyle(color: Colors.grey),
-          )
-        else
-          ...missions.map(
-            (mission) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const Icon(Icons.task),
-                title: Text(switch (mission) {
-                  ShakeMission(:final targetCount) =>
-                    'Shake phone $targetCount times',
-                  SelfieMission() => 'Take a selfie in front of mirror',
-                  VoiceMission() => 'Repeat sentence',
-                  _ => 'Mission',
-                }),
-                trailing: IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    // TODO: Remove mission
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Mission removal coming soon'),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        if (missions.length < 3)
-          OutlinedButton.icon(
-            onPressed: () {
-              // TODO: Open mission selection
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Mission selection coming soon')),
-              );
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('Add Mission'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 48),
-            ),
-          ),
+        const SizedBox(height: 16),
+        // Mission chips and add button
+        Wrap(
+          spacing: 10,
+          runSpacing: 12,
+          children: [
+            // Selected mission chips
+            ..._selectedMissions.asMap().entries.map((entry) {
+              final index = entry.key;
+              final mission = entry.value;
+              return _buildMissionChip(mission, index);
+            }),
+            // Add mission button (only show if less than 3 missions)
+            if (_selectedMissions.length < 3) _buildAddMissionButton(),
+          ],
+        ),
       ],
     );
+  }
+
+  Widget _buildMissionChip(Map<String, dynamic> mission, int index) {
+    final color = mission['color'] as Color;
+    final icon = mission['icon'] as IconData;
+    final name = mission['name'] as String? ?? mission['type'] as String;
+    final configSummary = mission['configSummary'] as String?;
+
+    return MissionChip(
+      color: color,
+      icon: icon,
+      name: name,
+      configSummary: configSummary,
+      onRemove: () => _removeMission(index),
+    );
+  }
+
+  Widget _buildAddMissionButton() {
+    return AddMissionButton(onTap: _addMission);
+  }
+
+  void _removeMission(int index) {
+    setState(() {
+      _selectedMissions.removeAt(index);
+    });
   }
 
   Widget _buildAlarmOptions() {
@@ -482,7 +497,21 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
               });
             },
           ),
-          onTap: _configureSnooze,
+          onTap: () {
+            // Only show config modal if snooze is enabled
+            // If disabled, just toggle it on
+            if (_snoozeConfig.enabled) {
+              _configureSnooze();
+            } else {
+              setState(() {
+                _snoozeConfig = SnoozeConfig(
+                  enabled: true,
+                  intervalMinutes: _snoozeConfig.intervalMinutes,
+                  maxCount: _snoozeConfig.maxCount,
+                );
+              });
+            }
+          },
         ),
         const SizedBox(height: 12),
         OptionCard(

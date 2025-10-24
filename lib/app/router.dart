@@ -6,6 +6,7 @@ import 'package:willup/features/alarm/presentation/alarms_page.dart';
 import 'package:willup/features/alarm/presentation/create_edit_alarm_screen.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/missions_screen.dart';
+import 'package:willup/features/missions/presentation/missions_page.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
@@ -54,6 +55,13 @@ GoRouter createRouter(WidgetRef ref) {
       ),
       GoRoute(
         path: '/missions',
+        builder: (context, state) {
+          final selectionMode = state.uri.queryParameters['selection'] == 'true';
+          return MissionsPage(selectionMode: selectionMode);
+        },
+      ),
+      GoRoute(
+        path: '/missions/execute',
         builder: (context, state) => const MissionsScreen(),
       ),
       GoRoute(
