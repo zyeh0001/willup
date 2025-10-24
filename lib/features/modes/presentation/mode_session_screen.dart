@@ -1,22 +1,21 @@
 import 'dart:async';
-import 'dart:ui';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/core/services/app_asset_sound_service.dart';
+import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/block_attempt_log.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
+import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
+import 'package:willup/features/modes/presentation/widgets/white_noise_control_card.dart';
 import 'package:willup/shared/widgets/option_card.dart';
+import 'package:willup/shared/widgets/sound_picker_modal.dart';
 
-enum ModeSessionEntry {
-  quickStart,
-  intercept,
-  resume,
-}
+enum ModeSessionEntry { quickStart, intercept, resume }
 
 class ModeSessionRouteArgs {
   const ModeSessionRouteArgs({
@@ -48,6 +47,7 @@ class ModeSessionScreen extends ConsumerStatefulWidget {
 
 class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
   Timer? _ticker;
+  AppLifecycleListener? _lifecycleListener;
 
   @override
   void initState() {
@@ -57,11 +57,15 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         setState(() {});
       }
     });
+    _lifecycleListener = AppLifecycleListener(
+      onStateChange: _handleLifecycleChange,
+    );
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _lifecycleListener?.dispose();
     super.dispose();
   }
 
@@ -145,13 +149,16 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         return true;
     }
   }
+
+  void _handleLifecycleChange(AppLifecycleState state) {
+    ref
+        .read(whiteNoisePlaybackControllerProvider.notifier)
+        .handleLifecycleChange(state);
+  }
 }
 
 class _InactiveSessionView extends StatelessWidget {
-  const _InactiveSessionView({
-    required this.onRefresh,
-    this.errorMessage,
-  });
+  const _InactiveSessionView({required this.onRefresh, this.errorMessage});
 
   final Future<void> Function() onRefresh;
   final String? errorMessage;
@@ -185,7 +192,7 @@ class _InactiveSessionView extends StatelessWidget {
   }
 }
 
-class _ActiveSessionView extends StatelessWidget {
+class _ActiveSessionView extends ConsumerWidget {
   const _ActiveSessionView({
     required this.mode,
     required this.state,
@@ -199,10 +206,9 @@ class _ActiveSessionView extends StatelessWidget {
   final Future<void> Function() onStop;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final appBlockerSettings = mode.appBlocker;
-    final bool whiteNoiseEnabled = mode.whiteNoise;
     final bool doNotDisturbEnabled = mode.doNotDisturb;
     final bool strictModeEnabled = state.active?.strictMode ?? mode.strictMode;
     final int appCount = appBlockerSettings.blockedTargets
@@ -215,7 +221,8 @@ class _ActiveSessionView extends StatelessWidget {
         .length;
     final String subtitle = <String>[
       if (appCount > 0) '$appCount app${appCount == 1 ? '' : 's'}',
-      if (websiteCount > 0) '$websiteCount website${websiteCount == 1 ? '' : 's'}',
+      if (websiteCount > 0)
+        '$websiteCount website${websiteCount == 1 ? '' : 's'}',
     ].join(', ');
 
     final Color enabledColor = theme.colorScheme.primary;
@@ -223,6 +230,10 @@ class _ActiveSessionView extends StatelessWidget {
 
     final bool canStopSessionEarly =
         !strictModeEnabled || remaining <= Duration.zero;
+    final playbackState = ref.watch(whiteNoisePlaybackControllerProvider);
+    final playbackController = ref.read(
+      whiteNoisePlaybackControllerProvider.notifier,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -258,9 +269,7 @@ class _ActiveSessionView extends StatelessWidget {
                   title: const Text('App Blocker'),
                   subtitle: Text(
                     appBlockerSettings.enabled
-                        ? (subtitle.isEmpty
-                            ? 'Enabled'
-                            : 'Enabled · $subtitle')
+                        ? (subtitle.isEmpty ? 'Enabled' : 'Enabled · $subtitle')
                         : 'Disabled',
                   ),
                   trailing: Icon(
@@ -274,21 +283,28 @@ class _ActiveSessionView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              OptionCard(
-                icon: Icons.music_note,
-                title: 'White noise',
-                subtitle: whiteNoiseEnabled ? 'Enabled' : 'Disabled',
-                trailing: Icon(
-                  whiteNoiseEnabled ? Icons.check_circle : Icons.cancel,
-                  color: whiteNoiseEnabled ? enabledColor : disabledColor,
+              WhiteNoiseControlCard(
+                state: playbackState,
+                onPlayPause: () async {
+                  if (!playbackState.canControl) {
+                    return;
+                  }
+                  await playbackController.togglePlayback();
+                },
+                onOpenPicker: () => _openWhiteNoisePicker(
+                  context: context,
+                  mode: mode,
+                  playbackState: playbackState,
+                  controller: playbackController,
                 ),
               ),
               const SizedBox(height: 12),
               OptionCard(
                 icon: Icons.notifications_off,
                 title: 'Do Not Disturb',
-                subtitle:
-                    doNotDisturbEnabled ? 'Enabled' : 'Notifications allowed',
+                subtitle: doNotDisturbEnabled
+                    ? 'Enabled'
+                    : 'Notifications allowed',
                 trailing: Icon(
                   doNotDisturbEnabled ? Icons.check_circle : Icons.cancel,
                   color: doNotDisturbEnabled ? enabledColor : disabledColor,
@@ -360,6 +376,41 @@ class _ActiveSessionView extends StatelessWidget {
     }
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
+
+  Future<void> _openWhiteNoisePicker({
+    required BuildContext context,
+    required Mode mode,
+    required WhiteNoisePlaybackState playbackState,
+    required WhiteNoisePlaybackController controller,
+  }) async {
+    if (!playbackState.canControl) {
+      return;
+    }
+    final AlarmSound? initialSound =
+        playbackState.sound ??
+        mode.whiteNoiseSound ??
+        _defaultWhiteNoiseSound();
+    if (initialSound == null) {
+      return;
+    }
+    final result = await SoundPickerModal.show(
+      context,
+      initialSound: initialSound,
+      initialVolume: mode.whiteNoiseVolume,
+      type: SoundPickerType.whiteNoise,
+    );
+    if (result != null) {
+      await controller.selectSound(result.sound, sessionOnly: true);
+    }
+  }
+
+  AlarmSound? _defaultWhiteNoiseSound() {
+    final sounds = AppAssetSoundService.getWhiteNoiseSounds();
+    if (sounds.isEmpty) {
+      return null;
+    }
+    return AlarmSound.appAsset(assetPath: sounds.first.assetPath);
+  }
 }
 
 class _RecentBlocksList extends StatelessWidget {
@@ -387,10 +438,7 @@ class _RecentBlocksList extends StatelessWidget {
       child: ExpansionTile(
         initiallyExpanded: logs.isNotEmpty,
         leading: const Icon(Icons.shield),
-        title: Text(
-          'Recent blocks',
-          style: textTheme.titleMedium,
-        ),
+        title: Text('Recent blocks', style: textTheme.titleMedium),
         subtitle: Text(
           logs.isEmpty
               ? 'No block attempts yet'
@@ -423,15 +471,12 @@ class _RecentBlocksList extends StatelessWidget {
                         subtitle: Text(
                           '${_surfaceLabel(log.surface)} · $timeLabel',
                         ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 16),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                        ),
                       ),
                       if (index != logs.length - 1)
-                        const Divider(
-                          height: 1,
-                          indent: 16,
-                          endIndent: 16,
-                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
                     ],
                   );
                 }),

@@ -10,6 +10,7 @@ import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/block_attempt_log.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/permission_snapshot.dart';
+import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
 
 class ModeSessionState {
   const ModeSessionState({
@@ -73,6 +74,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
   StreamSubscription<BlockAttemptLog>? _blockSubscription;
   StreamSubscription<String?>? _nativeStopSubscription;
   bool _initialized = false;
+  WhiteNoisePlaybackController get _whiteNoise =>
+      ref.read(whiteNoisePlaybackControllerProvider.notifier);
 
   @override
   ModeSessionState build() {
@@ -137,6 +140,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         recentBlocks: const <BlockAttemptLog>[],
         restoring: false,
       );
+      unawaited(_primeWhiteNoise(mode));
     } catch (error, stackTrace) {
       debugPrint('ModeSessionController.start failed: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -161,6 +165,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     await _blockSubscription?.cancel();
     _blockSubscription = null;
     state = const ModeSessionState(restoring: false);
+    await _stopWhiteNoise();
   }
 
   Future<void> refreshMode() async {
@@ -174,6 +179,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       return;
     }
     state = state.copyWith(mode: mode);
+    await _syncWhiteNoise(mode);
   }
 
   Future<void> ensureSessionActive() async {
@@ -187,6 +193,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       return;
     }
     state = state.copyWith(mode: mode);
+    await _syncWhiteNoise(mode);
     if (session.isExpired) {
       await stop();
       return;
@@ -262,6 +269,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           restoring: false,
         );
         _listenToBlockEvents();
+        unawaited(_primeWhiteNoise(mode));
       }
     } catch (error, stackTrace) {
       debugPrint('ModeSessionController.restore failed: $error');
@@ -306,6 +314,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     await _blockSubscription?.cancel();
     _blockSubscription = null;
     state = const ModeSessionState(restoring: false);
+    await _stopWhiteNoise();
   }
 
   AppBlockerSettings _sanitizeSettings(AppBlockerSettings settings) {
@@ -313,5 +322,38 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       return settings.copyWith(enabled: false);
     }
     return settings;
+  }
+
+  Future<void> _primeWhiteNoise(Mode? mode) async {
+    if (mode == null || !mode.whiteNoise) {
+      return;
+    }
+    try {
+      await _whiteNoise.prepareFromMode(mode);
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: white noise prep failed $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _syncWhiteNoise(Mode? mode) async {
+    if (mode == null) {
+      return;
+    }
+    try {
+      await _whiteNoise.handleModeUpdate(mode);
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: white noise sync failed $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _stopWhiteNoise() async {
+    try {
+      await _whiteNoise.stopAndReset();
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: white noise stop failed $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 }

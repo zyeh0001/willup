@@ -16,6 +16,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Navigation:** go_router (to be implemented)
 - **Current Status:** Initial development stage (default Flutter template)
 
+## Recent Changes
+
+- Added a dedicated `WhiteNoisePlaybackController` (Riverpod + `just_audio`) to manage Mode session white noise with auto-start, manual Play/Pause, session-only overrides, and background-safe playback via `AudioSession`.
+- Mode Session UI now includes an inline White Noise control card with Play/Pause controls and a tap-through bottom sheet for swapping sounds without leaving the session.
+
 ## Essential Commands
 
 ### Development
@@ -350,8 +355,9 @@ WillUp has **two main features** with distinct user flows:
 17. **Mode card previews** - Show next start time, duration, and toggle for scheduled modes
 18. **Pause/Stop button visibility** - Hidden when strict mode enabled, visible otherwise
 19. **Mute button always visible** - White noise can always be muted, even in strict mode
-20. **Name prefilling** - Pre-sleep mode prefills "Pre-sleep", Focus mode prefills "Focus", Custom requires user input
-21. **Schedule OR timer, not both** - Mutually exclusive: either scheduled (time + days) OR timer-only (duration without schedule)
+20. **White noise control card** - Mode Session screen shows Play/Pause buttons and a tap-to-open picker that reuses `SoundPickerModal`; changes made mid-session apply only to that session.
+21. **Name prefilling** - Pre-sleep mode prefills "Pre-sleep", Focus mode prefills "Focus", Custom requires user input
+22. **Schedule OR timer, not both** - Mutually exclusive: either scheduled (time + days) OR timer-only (duration without schedule)
 
 ### Architecture & Development
 22. **Modular architecture** - Each feature (alarm, missions, modes) independently testable with own providers/services

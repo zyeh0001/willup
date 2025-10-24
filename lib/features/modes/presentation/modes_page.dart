@@ -329,10 +329,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
     final controller = ref.read(modeSessionControllerProvider.notifier);
     await controller.start(mode);
-    final state = ref.read(modeSessionControllerProvider);
     if (!mounted) {
       return;
     }
+    final state = ref.read(modeSessionControllerProvider);
     if (state.isActive && state.active?.modeId == mode.id) {
       context.push(
         '/modes/session',

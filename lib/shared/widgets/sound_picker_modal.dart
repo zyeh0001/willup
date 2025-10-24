@@ -23,9 +23,9 @@ class SoundPickerResult {
   }
 }
 
-/// SoundPickerModal bottom sheet for selecting sounds
-/// Configurable for different sound types (alarm or white noise)
-class SoundPickerModal extends StatefulWidget {
+  /// SoundPickerModal bottom sheet for selecting sounds
+  /// Configurable for different sound types (alarm or white noise)
+  class SoundPickerModal extends StatefulWidget {
   const SoundPickerModal({
     super.key,
     required this.initialSound,
@@ -41,6 +41,9 @@ class SoundPickerModal extends StatefulWidget {
   State<SoundPickerModal> createState() => _SoundPickerModalState();
 
   /// Show the sound picker modal and return selected sound and volume
+  ///
+  /// When invoked during an active Mode session, callers may treat the result
+  /// as a session-only override and choose whether to persist it afterward.
   static Future<SoundPickerResult?> show(
     BuildContext context, {
     required AlarmSound initialSound,
