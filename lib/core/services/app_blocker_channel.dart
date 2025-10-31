@@ -23,10 +23,10 @@ class AppBlockerChannel {
     Uuid? uuid,
   }) : _methodChannel =
            methodChannel ?? const MethodChannel(_methodChannelName),
-      _eventChannel = eventChannel ?? const EventChannel(_eventChannelName),
-      _appsEventChannel =
-          appsEventChannel ?? const EventChannel(_appsEventChannelName),
-      _uuid = uuid ?? const Uuid() {
+       _eventChannel = eventChannel ?? const EventChannel(_eventChannelName),
+       _appsEventChannel =
+           appsEventChannel ?? const EventChannel(_appsEventChannelName),
+       _uuid = uuid ?? const Uuid() {
     _ensureMethodHandler();
   }
 
@@ -139,6 +139,24 @@ class AppBlockerChannel {
   Future<void> stopSession(String modeId) async {
     _ensureMethodHandler();
     await _invokeMapMethod('stopService', <String, dynamic>{'modeId': modeId});
+  }
+
+  Future<void> startForegroundNotification({
+    required String modeId,
+    String? modeName,
+  }) async {
+    _ensureMethodHandler();
+    await _invokeMapMethod('startForegroundNotification', <String, dynamic>{
+      'modeId': modeId,
+      if (modeName != null) 'modeName': modeName,
+    });
+  }
+
+  Future<void> stopForegroundNotification({String? modeId}) async {
+    _ensureMethodHandler();
+    await _invokeMapMethod('stopForegroundNotification', <String, dynamic>{
+      if (modeId != null) 'modeId': modeId,
+    });
   }
 
   Future<PermissionSnapshot> checkPermissions() async {

@@ -65,8 +65,8 @@ class ModeSessionState {
 
 final modeSessionControllerProvider =
     NotifierProvider<ModeSessionController, ModeSessionState>(
-  ModeSessionController.new,
-);
+      ModeSessionController.new,
+    );
 
 class ModeSessionController extends Notifier<ModeSessionState> {
   final ModeSessionStore _store = ModeSessionStore.instance;
@@ -77,6 +77,11 @@ class ModeSessionController extends Notifier<ModeSessionState> {
   WhiteNoisePlaybackController get _whiteNoise =>
       ref.read(whiteNoisePlaybackControllerProvider.notifier);
 
+  Future<void> _cancelBlockEvents() async {
+    await _blockSubscription?.cancel();
+    _blockSubscription = null;
+  }
+
   @override
   ModeSessionState build() {
     _sessionManager = AppBlockerSessionManager();
@@ -85,7 +90,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     );
     ref.onDispose(() async {
       await _nativeStopSubscription?.cancel();
-      await _blockSubscription?.cancel();
+      await _cancelBlockEvents();
       await _sessionManager.dispose();
     });
     return const ModeSessionState(restoring: true);
@@ -104,27 +109,50 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
     }
     state = state.copyWith(restoring: true, errorMessage: null);
-    try {
-      final PermissionSnapshot snapshot = await _sessionManager.startSession(
-        modeId: mode.id,
-        settings: _sanitizeSettings(mode.appBlocker),
-        strictMode: mode.strictMode,
-        modeName: mode.name,
-      );
-      if (!snapshot.allGranted) {
-        state = ModeSessionState(
-          permissionSnapshot: snapshot,
-          active: null,
-          mode: mode,
-          recentBlocks: const <BlockAttemptLog>[],
-          errorMessage:
-              'Grant usage, notification, and accessibility permissions to start the session.',
-          restoring: false,
+    final AppBlockerSettings sanitized = _sanitizeSettings(mode.appBlocker);
+    PermissionSnapshot snapshot = sanitized.permissionState;
+
+    if (sanitized.enabled) {
+      try {
+        await _sessionManager.hideForegroundNotification(modeId: mode.id);
+        snapshot = await _sessionManager.startSession(
+          modeId: mode.id,
+          settings: sanitized,
+          strictMode: mode.strictMode,
+          modeName: mode.name,
         );
-        await _sessionManager.stopSession(mode.id);
+        if (!snapshot.allGranted) {
+          state = ModeSessionState(
+            permissionSnapshot: snapshot,
+            active: null,
+            mode: mode,
+            recentBlocks: const <BlockAttemptLog>[],
+            errorMessage:
+                'Grant usage, notification, and accessibility permissions to start the session.',
+            restoring: false,
+          );
+          await _sessionManager.stopSession(mode.id);
+          return;
+        }
+        _listenToBlockEvents();
+      } catch (error, stackTrace) {
+        debugPrint('ModeSessionController.start failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+        state = state.copyWith(
+          restoring: false,
+          errorMessage: 'Unable to start the session. Try again.',
+        );
         return;
       }
+    } else {
+      await _sessionManager.showForegroundNotification(
+        modeId: mode.id,
+        modeName: mode.name,
+      );
+      await _cancelBlockEvents();
+    }
 
+    try {
       final ActiveModeSession session = ActiveModeSession(
         modeId: mode.id,
         startedAt: DateTime.now(),
@@ -132,7 +160,6 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         strictMode: mode.strictMode,
       );
       await _store.save(session);
-      _listenToBlockEvents();
       state = ModeSessionState(
         active: session,
         mode: mode,
@@ -162,8 +189,10 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       }
     }
     await _store.clear();
-    await _blockSubscription?.cancel();
-    _blockSubscription = null;
+    await _cancelBlockEvents();
+    if (session != null) {
+      await _sessionManager.hideForegroundNotification(modeId: session.modeId);
+    }
     state = const ModeSessionState(restoring: false);
     await _stopWhiteNoise();
   }
@@ -198,17 +227,31 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
       return;
     }
+    final AppBlockerSettings sanitized = _sanitizeSettings(mode.appBlocker);
+    if (!sanitized.enabled) {
+      await _sessionManager.showForegroundNotification(
+        modeId: session.modeId,
+        modeName: mode.name,
+      );
+      await _cancelBlockEvents();
+      state = state.copyWith(
+        permissionSnapshot: sanitized.permissionState,
+        errorMessage: null,
+      );
+      return;
+    }
     try {
       final PermissionSnapshot snapshot = await _sessionManager.startSession(
         modeId: session.modeId,
-        settings: _sanitizeSettings(mode.appBlocker),
+        settings: sanitized,
         strictMode: session.strictMode,
         modeName: mode.name,
       );
       if (!snapshot.allGranted) {
         state = state.copyWith(
           permissionSnapshot: snapshot,
-          errorMessage: 'Permissions were revoked. Open the session to resolve.',
+          errorMessage:
+              'Permissions were revoked. Open the session to resolve.',
         );
       } else {
         state = state.copyWith(
@@ -221,7 +264,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       debugPrint('ModeSessionController.ensureSessionActive failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       state = state.copyWith(
-        errorMessage: 'Unable to resume the blocker. Open the session to retry.',
+        errorMessage:
+            'Unable to resume the blocker. Open the session to retry.',
       );
     }
   }
@@ -244,9 +288,27 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         return;
       }
 
+      final AppBlockerSettings sanitized = _sanitizeSettings(mode.appBlocker);
+      if (!sanitized.enabled) {
+        await _sessionManager.showForegroundNotification(
+          modeId: saved.modeId,
+          modeName: mode.name,
+        );
+        await _cancelBlockEvents();
+        state = ModeSessionState(
+          active: saved,
+          mode: mode,
+          permissionSnapshot: sanitized.permissionState,
+          recentBlocks: const <BlockAttemptLog>[],
+          restoring: false,
+        );
+        unawaited(_primeWhiteNoise(mode));
+        return;
+      }
+
       final PermissionSnapshot snapshot = await _sessionManager.startSession(
         modeId: saved.modeId,
-        settings: _sanitizeSettings(mode.appBlocker),
+        settings: sanitized,
         strictMode: saved.strictMode,
         modeName: mode.name,
       );
@@ -279,40 +341,36 @@ class ModeSessionController extends Notifier<ModeSessionState> {
   }
 
   void _listenToBlockEvents() {
-    _blockSubscription ??= _sessionManager.events.listen(
-      (BlockAttemptLog log) {
-        final List<BlockAttemptLog> updated = <BlockAttemptLog>[
-          log,
-          ...state.recentBlocks,
-        ];
-        const int maxEntries = 20;
-        final List<BlockAttemptLog> limited = updated.length > maxEntries
-            ? updated.sublist(0, maxEntries)
-            : updated;
-        state = state.copyWith(recentBlocks: limited);
-      },
-    );
+    _blockSubscription ??= _sessionManager.events.listen((BlockAttemptLog log) {
+      final List<BlockAttemptLog> updated = <BlockAttemptLog>[
+        log,
+        ...state.recentBlocks,
+      ];
+      const int maxEntries = 20;
+      final List<BlockAttemptLog> limited = updated.length > maxEntries
+          ? updated.sublist(0, maxEntries)
+          : updated;
+      state = state.copyWith(recentBlocks: limited);
+    });
   }
 
   Future<void> _handleNativeStop(String? modeId) async {
     final ActiveModeSession? session = state.active;
-    if (session != null && modeId != null && session.modeId != modeId) {
+    if (session == null) {
       return;
     }
-    if (session != null) {
-      try {
-        await _sessionManager.stopSession(
-          session.modeId,
-          notifyNative: false,
-        );
-      } catch (error, stackTrace) {
-        debugPrint('ModeSessionController: native stop sync failed $error');
-        debugPrintStack(stackTrace: stackTrace);
-      }
+    if (modeId != null && session.modeId != modeId) {
+      return;
+    }
+
+    try {
+      await _sessionManager.stopSession(session.modeId, notifyNative: false);
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: native stop sync failed $error');
+      debugPrintStack(stackTrace: stackTrace);
     }
     await _store.clear();
-    await _blockSubscription?.cancel();
-    _blockSubscription = null;
+    await _cancelBlockEvents();
     state = const ModeSessionState(restoring: false);
     await _stopWhiteNoise();
   }

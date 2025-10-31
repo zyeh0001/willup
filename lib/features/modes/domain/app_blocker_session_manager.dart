@@ -23,6 +23,7 @@ class AppBlockerSessionManager {
 
   StreamSubscription<BlockAttemptLog>? _blockSubscription;
   String? _activeModeId;
+  String? _foregroundNotificationModeId;
   AppBlockerSettings? _activeSettings;
 
   Stream<BlockAttemptLog> get events => _eventsController.stream;
@@ -34,6 +35,7 @@ class AppBlockerSessionManager {
     String? modeName,
   }) async {
     _ensureListening();
+    await hideForegroundNotification(modeId: modeId);
 
     final PermissionSnapshot snapshot = await _channel.initializeSession(
       modeId: modeId,
@@ -49,6 +51,7 @@ class AppBlockerSessionManager {
 
     _activeModeId = modeId;
     _activeSettings = updatedSettings;
+    _foregroundNotificationModeId = null;
     return snapshot;
   }
 
@@ -63,10 +66,7 @@ class AppBlockerSessionManager {
     }
   }
 
-  Future<void> stopSession(
-    String modeId, {
-    bool notifyNative = true,
-  }) async {
+  Future<void> stopSession(String modeId, {bool notifyNative = true}) async {
     if (_activeModeId == modeId) {
       if (notifyNative) {
         await _channel.stopSession(modeId);
@@ -77,8 +77,16 @@ class AppBlockerSessionManager {
       }
       _activeModeId = null;
       _activeSettings = null;
+      _foregroundNotificationModeId = null;
     } else if (notifyNative) {
       await _channel.stopSession(modeId);
+    }
+    if (notifyNative) {
+      if (_foregroundNotificationModeId == modeId) {
+        _foregroundNotificationModeId = null;
+      }
+    } else {
+      await hideForegroundNotification(modeId: modeId);
     }
   }
 
@@ -121,6 +129,54 @@ class AppBlockerSessionManager {
   Future<void> dispose() async {
     await _blockSubscription?.cancel();
     await _eventsController.close();
+    await hideForegroundNotification();
+  }
+
+  Future<void> showForegroundNotification({
+    required String modeId,
+    String? modeName,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    if (_foregroundNotificationModeId == modeId) {
+      return;
+    }
+    try {
+      await _channel.startForegroundNotification(
+        modeId: modeId,
+        modeName: modeName,
+      );
+      _foregroundNotificationModeId = modeId;
+    } catch (error, stackTrace) {
+      debugPrint(
+        'AppBlockerSessionManager: failed to show foreground notification $error',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> hideForegroundNotification({String? modeId}) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      _foregroundNotificationModeId = null;
+      return;
+    }
+    final String? target = modeId ?? _foregroundNotificationModeId;
+    if (target == null) {
+      return;
+    }
+    try {
+      await _channel.stopForegroundNotification(modeId: target);
+    } catch (error, stackTrace) {
+      debugPrint(
+        'AppBlockerSessionManager: failed to hide foreground notification $error',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (_foregroundNotificationModeId == target) {
+        _foregroundNotificationModeId = null;
+      }
+    }
   }
 
   void _ensureListening() {

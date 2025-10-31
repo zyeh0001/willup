@@ -98,6 +98,8 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
             "initializeService" -> handleInitialize(call, result)
             "updateTargets" -> handleUpdateTargets(call, result)
             "stopService" -> handleStop(call, result)
+            "startForegroundNotification" -> handleStartForegroundNotification(call, result)
+            "stopForegroundNotification" -> handleStopForegroundNotification(call, result)
             "checkPermissions" -> handleCheckPermissions(result)
             "requestPermissions" -> handleRequestPermissions(call, result)
             "listInstalledApps" -> handleListInstalledApps(call, result)
@@ -145,6 +147,37 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         val modeId = call.argument<String>("modeId")
         performStop(modeId, true)
         clearStoredSession()
+        result.success(mapOf("status" to "ok"))
+    }
+
+    private fun handleStartForegroundNotification(call: MethodCall, result: MethodChannel.Result) {
+        activeModeId = call.argument<String>("modeId")
+        activeModeName = call.argument<String>("modeName")
+        strictMode = false
+        blockedApps.clear()
+        blockedWebsiteHosts.clear()
+        lastModeSessionLaunch = 0L
+        recentBlocks.clear()
+        AppBlockerForegroundService.start(
+            context,
+            activeModeId,
+            activeModeName ?: "Focus mode",
+        )
+        result.success(mapOf("status" to "ok"))
+    }
+
+    private fun handleStopForegroundNotification(call: MethodCall, result: MethodChannel.Result) {
+        val modeId = call.argument<String>("modeId")
+        if (modeId == null || modeId == activeModeId) {
+            activeModeId = null
+            activeModeName = null
+            strictMode = false
+            blockedApps.clear()
+            blockedWebsiteHosts.clear()
+            lastModeSessionLaunch = 0L
+            recentBlocks.clear()
+        }
+        AppBlockerForegroundService.stop(context)
         result.success(mapOf("status" to "ok"))
     }
 
