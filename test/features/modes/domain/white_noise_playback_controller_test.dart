@@ -139,5 +139,24 @@ void main() {
         expect(fakeAudio.isPlaying, isFalse);
       },
     );
+
+    test(
+      'enabling white noise mid-session prepares audio without auto-play',
+      () async {
+        final disabledMode = _mode(whiteNoise: false);
+        final enabledMode = _mode(whiteNoise: true);
+
+        await controller.handleModeUpdate(disabledMode);
+
+        await controller.handleModeUpdate(enabledMode);
+
+        final state = container.read(whiteNoisePlaybackControllerProvider);
+        expect(state.canControl, isTrue);
+        expect(state.status, WhiteNoiseStatus.paused);
+        expect(state.wasManuallyPaused, isTrue);
+        expect(fakeAudio.isPlaying, isFalse);
+        expect(fakeAudio.loadedSound, enabledMode.whiteNoiseSound);
+      },
+    );
   });
 }

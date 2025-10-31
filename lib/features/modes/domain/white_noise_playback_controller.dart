@@ -160,40 +160,52 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
     return const WhiteNoisePlaybackState();
   }
 
-  Future<void> prepareFromMode(Mode mode) async {
+  Future<void> prepareFromMode(
+    Mode mode, {
+    bool startImmediately = true,
+  }) async {
     _mode = mode;
     _volume = mode.whiteNoiseVolume;
     _currentSound = mode.whiteNoiseSound ?? _defaultSound();
+
+    final bool hasSound = _currentSound != null;
+    final bool shouldStart = mode.whiteNoise && startImmediately && hasSound;
+    final bool isAvailable = mode.whiteNoise && hasSound;
 
     state = state.copyWith(
       modeId: mode.id,
       sound: _currentSound,
       sessionOverride: false,
-      available: true,
-      status: mode.whiteNoise
+      available: isAvailable,
+      status: shouldStart
           ? WhiteNoiseStatus.preparing
           : WhiteNoiseStatus.paused,
-      wasManuallyPaused: !mode.whiteNoise,
+      wasManuallyPaused: !shouldStart,
       errorMessage: null,
     );
+
+    if (!isAvailable) {
+      return;
+    }
 
     try {
       await _ensureConfigured();
       await _ensureSoundLoaded();
-      if (mode.whiteNoise) {
+      if (shouldStart) {
         await _audio?.play();
         state = state.copyWith(
           status: WhiteNoiseStatus.playing,
           wasManuallyPaused: false,
           errorMessage: null,
         );
+      } else {
+        state = state.copyWith(
+          status: WhiteNoiseStatus.paused,
+          errorMessage: null,
+        );
       }
     } catch (error, stackTrace) {
-      _handleAudioError(
-        error,
-        stackTrace,
-        context: 'prepare',
-      );
+      _handleAudioError(error, stackTrace, context: 'prepare');
     }
   }
 
@@ -250,12 +262,26 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
     _volume = mode.whiteNoiseVolume;
     if (!(mode.whiteNoise) && (previousMode?.whiteNoise ?? false)) {
       await _audio?.pause();
+      _currentSound = mode.whiteNoiseSound ?? _currentSound;
       state = state.copyWith(
         status: WhiteNoiseStatus.paused,
         wasManuallyPaused: true,
-        sound: mode.whiteNoiseSound ?? _currentSound,
+        sound: _currentSound,
+        sessionOverride: false,
+        available: false,
         errorMessage: null,
       );
+      return;
+    }
+    if (mode.whiteNoise && (!state.canControl || state.modeId != mode.id)) {
+      final bool previouslyEnabled = previousMode?.whiteNoise ?? false;
+      await prepareFromMode(mode, startImmediately: previouslyEnabled);
+      if (!previouslyEnabled) {
+        state = state.copyWith(
+          status: WhiteNoiseStatus.paused,
+          wasManuallyPaused: true,
+        );
+      }
       return;
     }
     if (!state.sessionOverride && mode.whiteNoiseSound != null) {
