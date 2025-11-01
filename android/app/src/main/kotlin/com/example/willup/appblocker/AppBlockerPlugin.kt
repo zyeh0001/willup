@@ -37,6 +37,7 @@ private const val METHOD_CHANNEL = "com.willup.app_blocker/service"
 private const val EVENT_CHANNEL = "com.willup.app_blocker/service/events"
 private const val APPS_EVENT_CHANNEL = "com.willup.app_blocker/apps/events"
 private const val TAG = "AppBlockerPlugin"
+private const val SESSION_NOTIFICATION_TITLE = "Session active"
 
 object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private lateinit var context: Context
@@ -125,6 +126,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
                 context,
                 activeModeId,
                 activeModeName ?: "Focus mode",
+                notificationTitle = SESSION_NOTIFICATION_TITLE,
             )
         }
 
@@ -162,6 +164,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
             context,
             activeModeId,
             activeModeName ?: "Focus mode",
+            notificationTitle = SESSION_NOTIFICATION_TITLE,
         )
         result.success(mapOf("status" to "ok"))
     }

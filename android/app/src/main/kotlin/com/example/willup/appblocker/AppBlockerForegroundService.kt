@@ -18,6 +18,8 @@ import android.content.pm.ServiceInfo
 class AppBlockerForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var notificationTitle: String = DEFAULT_NOTIFICATION_TITLE
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
@@ -33,7 +35,9 @@ class AppBlockerForegroundService : Service() {
             ACTION_START -> {
                 val modeId = intent?.getStringExtra(EXTRA_MODE_ID)
                 val modeName = intent?.getStringExtra(EXTRA_MODE_NAME) ?: "Focus mode"
-                val notification = buildNotification(modeId, modeName)
+                notificationTitle =
+                    intent?.getStringExtra(EXTRA_NOTIFICATION_TITLE) ?: DEFAULT_NOTIFICATION_TITLE
+                val notification = buildNotification(modeId, modeName, notificationTitle)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     startForeground(
                         NOTIFICATION_ID,
@@ -48,7 +52,11 @@ class AppBlockerForegroundService : Service() {
         return START_STICKY
     }
 
-    private fun buildNotification(modeId: String?, modeName: String): Notification {
+    private fun buildNotification(
+        modeId: String?,
+        modeName: String,
+        title: String,
+    ): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -81,7 +89,7 @@ class AppBlockerForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("App Blocker active")
+            .setContentTitle(title)
             .setContentText(modeName)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
@@ -119,12 +127,20 @@ class AppBlockerForegroundService : Service() {
         const val ACTION_STOP = "com.willup.appblocker.ACTION_STOP"
         const val EXTRA_MODE_ID = "extra_mode_id"
         const val EXTRA_MODE_NAME = "extra_mode_name"
+        private const val EXTRA_NOTIFICATION_TITLE = "extra_notification_title"
+        private const val DEFAULT_NOTIFICATION_TITLE = "Session active"
 
-        fun start(context: Context, modeId: String?, modeName: String?) {
+        fun start(
+            context: Context,
+            modeId: String?,
+            modeName: String?,
+            notificationTitle: String? = null,
+        ) {
             val intent = Intent(context, AppBlockerForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_MODE_ID, modeId)
                 putExtra(EXTRA_MODE_NAME, modeName)
+                putExtra(EXTRA_NOTIFICATION_TITLE, notificationTitle ?: DEFAULT_NOTIFICATION_TITLE)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
