@@ -74,6 +74,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
   StreamSubscription<BlockAttemptLog>? _blockSubscription;
   StreamSubscription<String?>? _nativeStopSubscription;
   bool _initialized = false;
+  Timer? _expirationTimer;
   WhiteNoisePlaybackController get _whiteNoise =>
       ref.read(whiteNoisePlaybackControllerProvider.notifier);
 
@@ -92,6 +93,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await _nativeStopSubscription?.cancel();
       await _cancelBlockEvents();
       await _sessionManager.dispose();
+      _cancelExpirationTimer();
     });
     return const ModeSessionState(restoring: true);
   }
@@ -168,6 +170,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         recentBlocks: const <BlockAttemptLog>[],
         restoring: false,
       );
+      _scheduleExpiration(session);
       unawaited(_primeWhiteNoise(mode));
     } catch (error, stackTrace) {
       debugPrint('ModeSessionController.start failed: $error');
@@ -191,6 +194,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     await _store.clear();
     await _cancelBlockEvents();
+    _cancelExpirationTimer();
     if (session != null) {
       await _sessionManager.hideForegroundNotification(modeId: session.modeId);
     }
@@ -210,6 +214,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     state = state.copyWith(mode: mode);
     await _syncWhiteNoise(mode);
+    _scheduleExpiration(session);
   }
 
   Future<void> ensureSessionActive() async {
@@ -228,6 +233,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
       return;
     }
+    _scheduleExpiration(session);
     final AppBlockerSettings sanitized = _sanitizeSettings(mode.appBlocker);
     if (!sanitized.enabled) {
       await _sessionManager.showForegroundNotification(
@@ -305,6 +311,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           recentBlocks: const <BlockAttemptLog>[],
           restoring: false,
         );
+        _scheduleExpiration(saved);
         unawaited(_primeWhiteNoise(mode));
         return;
       }
@@ -325,6 +332,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           errorMessage:
               'Permissions were revoked. Open the session to finish setup.',
         );
+        _scheduleExpiration(saved);
       } else {
         state = ModeSessionState(
           active: saved,
@@ -333,6 +341,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           recentBlocks: await _sessionManager.loadLogs(saved.modeId),
           restoring: false,
         );
+        _scheduleExpiration(saved);
         _listenToBlockEvents();
         unawaited(_primeWhiteNoise(mode));
       }
@@ -374,8 +383,29 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     await _store.clear();
     await _cancelBlockEvents();
+    _cancelExpirationTimer();
     state = const ModeSessionState(restoring: false);
     await _stopWhiteNoise();
+  }
+
+  void _scheduleExpiration(ActiveModeSession session) {
+    _cancelExpirationTimer();
+    final Duration remaining = session.remaining;
+    if (remaining <= Duration.zero) {
+      unawaited(stop());
+      return;
+    }
+    _expirationTimer = Timer(remaining, () async {
+      if (state.active?.modeId != session.modeId) {
+        return;
+      }
+      await stop();
+    });
+  }
+
+  void _cancelExpirationTimer() {
+    _expirationTimer?.cancel();
+    _expirationTimer = null;
   }
 
   AppBlockerSettings _sanitizeSettings(AppBlockerSettings settings) {
