@@ -144,11 +144,13 @@ class AppBlockerChannel {
   Future<void> startForegroundNotification({
     required String modeId,
     String? modeName,
+    bool strictMode = false,
   }) async {
     _ensureMethodHandler();
     await _invokeMapMethod('startForegroundNotification', <String, dynamic>{
       'modeId': modeId,
       if (modeName != null) 'modeName': modeName,
+      'strictMode': strictMode,
     });
   }
 

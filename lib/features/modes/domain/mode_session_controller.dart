@@ -148,6 +148,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await _sessionManager.showForegroundNotification(
         modeId: mode.id,
         modeName: mode.name,
+        strictMode: mode.strictMode,
       );
       await _cancelBlockEvents();
     }
@@ -232,6 +233,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await _sessionManager.showForegroundNotification(
         modeId: session.modeId,
         modeName: mode.name,
+        strictMode: session.strictMode,
       );
       await _cancelBlockEvents();
       state = state.copyWith(
@@ -293,6 +295,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         await _sessionManager.showForegroundNotification(
           modeId: saved.modeId,
           modeName: mode.name,
+          strictMode: saved.strictMode,
         );
         await _cancelBlockEvents();
         state = ModeSessionState(

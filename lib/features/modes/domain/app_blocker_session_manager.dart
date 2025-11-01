@@ -135,6 +135,7 @@ class AppBlockerSessionManager {
   Future<void> showForegroundNotification({
     required String modeId,
     String? modeName,
+    bool strictMode = false,
   }) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return;
@@ -146,6 +147,7 @@ class AppBlockerSessionManager {
       await _channel.startForegroundNotification(
         modeId: modeId,
         modeName: modeName,
+        strictMode: strictMode,
       );
       _foregroundNotificationModeId = modeId;
     } catch (error, stackTrace) {

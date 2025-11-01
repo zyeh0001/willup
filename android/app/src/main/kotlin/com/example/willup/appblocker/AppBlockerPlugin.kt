@@ -127,6 +127,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
                 activeModeId,
                 activeModeName ?: "Focus mode",
                 notificationTitle = SESSION_NOTIFICATION_TITLE,
+                strictMode = strictMode,
             )
         }
 
@@ -155,7 +156,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
     private fun handleStartForegroundNotification(call: MethodCall, result: MethodChannel.Result) {
         activeModeId = call.argument<String>("modeId")
         activeModeName = call.argument<String>("modeName")
-        strictMode = false
+        strictMode = call.argument<Boolean>("strictMode") ?: false
         blockedApps.clear()
         blockedWebsiteHosts.clear()
         lastModeSessionLaunch = 0L
@@ -165,6 +166,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
             activeModeId,
             activeModeName ?: "Focus mode",
             notificationTitle = SESSION_NOTIFICATION_TITLE,
+            strictMode = strictMode,
         )
         result.success(mapOf("status" to "ok"))
     }

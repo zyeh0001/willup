@@ -19,6 +19,7 @@ class AppBlockerForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private var notificationTitle: String = DEFAULT_NOTIFICATION_TITLE
+    private var strictModeEnabled: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
@@ -37,7 +38,13 @@ class AppBlockerForegroundService : Service() {
                 val modeName = intent?.getStringExtra(EXTRA_MODE_NAME) ?: "Focus mode"
                 notificationTitle =
                     intent?.getStringExtra(EXTRA_NOTIFICATION_TITLE) ?: DEFAULT_NOTIFICATION_TITLE
-                val notification = buildNotification(modeId, modeName, notificationTitle)
+                strictModeEnabled = intent?.getBooleanExtra(EXTRA_STRICT_MODE, false) ?: false
+                val notification = buildNotification(
+                    modeId,
+                    modeName,
+                    notificationTitle,
+                    strictModeEnabled,
+                )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     startForeground(
                         NOTIFICATION_ID,
@@ -56,6 +63,7 @@ class AppBlockerForegroundService : Service() {
         modeId: String?,
         modeName: String,
         title: String,
+        strictMode: Boolean,
     ): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -88,15 +96,21 @@ class AppBlockerForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or pendingIntentFlags()
         )
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(modeName)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setContentIntent(openPending)
             .addAction(android.R.drawable.ic_menu_view, "Open Session", openPending)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPending)
-            .build()
+        if (!strictMode) {
+            builder.addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                "Stop",
+                stopPending,
+            )
+        }
+        return builder.build()
     }
 
     private fun createNotificationChannel() {
@@ -128,6 +142,7 @@ class AppBlockerForegroundService : Service() {
         const val EXTRA_MODE_ID = "extra_mode_id"
         const val EXTRA_MODE_NAME = "extra_mode_name"
         private const val EXTRA_NOTIFICATION_TITLE = "extra_notification_title"
+        private const val EXTRA_STRICT_MODE = "extra_strict_mode"
         private const val DEFAULT_NOTIFICATION_TITLE = "Session active"
 
         fun start(
@@ -135,12 +150,14 @@ class AppBlockerForegroundService : Service() {
             modeId: String?,
             modeName: String?,
             notificationTitle: String? = null,
+            strictMode: Boolean = false,
         ) {
             val intent = Intent(context, AppBlockerForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_MODE_ID, modeId)
                 putExtra(EXTRA_MODE_NAME, modeName)
                 putExtra(EXTRA_NOTIFICATION_TITLE, notificationTitle ?: DEFAULT_NOTIFICATION_TITLE)
+                putExtra(EXTRA_STRICT_MODE, strictMode)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
