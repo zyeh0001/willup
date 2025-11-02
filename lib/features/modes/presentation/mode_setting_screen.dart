@@ -706,8 +706,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                   OptionCard(
                     icon: Icons.notifications_off,
                     title: 'Do Not Disturb',
-                    subtitle:
-                        'Silence notifications (Android DND; stub for now)',
+                    subtitle: 'Silence notifications during sessions',
                     trailing: Switch.adaptive(
                       value: _draft.doNotDisturb,
                       onChanged: (value) {
@@ -728,7 +727,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                   OptionCard(
                     icon: Icons.lock,
                     title: 'Strict Mode',
-                    subtitle: 'Prevent stopping early (UI-only in MVP)',
+                    subtitle: 'Prevent stopping the session early',
                     trailing: Switch.adaptive(
                       value: _draft.strictMode,
                       onChanged: (value) {
