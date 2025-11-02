@@ -599,16 +599,20 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
     fun isDebugLoggingEnabled(): Boolean = debugLogging
 
     private fun performStop(modeId: String?, stopService: Boolean) {
-        if (modeId != null && modeId == activeModeId) {
-            log("stopService for $modeId")
-            activeModeId = null
-            activeModeName = null
-            strictMode = false
-            blockedApps.clear()
-            blockedWebsiteHosts.clear()
-            lastModeSessionLaunch = 0L
-            recentBlocks.clear()
+        val activeBefore = activeModeId
+        val resolvedModeId = activeModeId ?: modeId
+        if (activeBefore != null) {
+            log("stopService for $resolvedModeId (requested=$modeId)")
+        } else {
+            log("stopService requested without active mode (requested=$modeId)")
         }
+        activeModeId = null
+        activeModeName = null
+        strictMode = false
+        blockedApps.clear()
+        blockedWebsiteHosts.clear()
+        lastModeSessionLaunch = 0L
+        recentBlocks.clear()
         if (stopService) {
             AppBlockerForegroundService.stop(context)
         }
