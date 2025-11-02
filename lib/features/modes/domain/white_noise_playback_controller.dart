@@ -192,12 +192,15 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
       await _ensureConfigured();
       await _ensureSoundLoaded();
       if (shouldStart) {
-        await _audio?.play();
+        final Future<void>? playFuture = _audio?.play();
         state = state.copyWith(
           status: WhiteNoiseStatus.playing,
           wasManuallyPaused: false,
           errorMessage: null,
         );
+        playFuture?.catchError((Object error, StackTrace stackTrace) {
+          _handleAudioError(error, stackTrace, context: 'prepare');
+        });
       } else {
         state = state.copyWith(
           status: WhiteNoiseStatus.paused,
@@ -224,12 +227,15 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
     try {
       await _ensureConfigured();
       await _ensureSoundLoaded();
-      await _audio?.play();
+      final Future<void>? playFuture = _audio?.play();
       state = state.copyWith(
         status: WhiteNoiseStatus.playing,
         wasManuallyPaused: false,
         errorMessage: null,
       );
+      playFuture?.catchError((Object error, StackTrace stackTrace) {
+        _handleAudioError(error, stackTrace, context: 'toggle');
+      });
     } catch (error, stackTrace) {
       _handleAudioError(error, stackTrace, context: 'toggle');
     }
@@ -244,7 +250,10 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
       await _ensureConfigured();
       await _audio?.load(sound, _volume);
       if (state.status == WhiteNoiseStatus.playing) {
-        await _audio?.play();
+        final Future<void>? playFuture = _audio?.play();
+        playFuture?.catchError((Object error, StackTrace stackTrace) {
+          _handleAudioError(error, stackTrace, context: 'select_sound');
+        });
       }
       state = state.copyWith(
         sound: sound,
@@ -289,7 +298,10 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
       if (state.status == WhiteNoiseStatus.playing) {
         try {
           await _audio?.load(_currentSound!, _volume);
-          await _audio?.play();
+          final Future<void>? playFuture = _audio?.play();
+          playFuture?.catchError((Object error, StackTrace stackTrace) {
+            _handleAudioError(error, stackTrace, context: 'mode_update');
+          });
         } catch (error, stackTrace) {
           _handleAudioError(error, stackTrace, context: 'mode_update');
           return;
