@@ -375,11 +375,11 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         val resolveInfos: List<ResolveInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.queryIntentActivities(
                 intent,
-                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
             )
         } else {
             @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         }
 
         val apps = mutableMapOf<String, LaunchableApp>()
@@ -484,10 +484,13 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
             setPackage(packageName)
         }
         val resolveInfos: List<ResolveInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+            packageManager.queryIntentActivities(
+                intent,
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+            )
         } else {
             @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(intent, 0)
+            packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         }
         if (resolveInfos.isEmpty()) {
             handlePackageRemoved(packageName)
