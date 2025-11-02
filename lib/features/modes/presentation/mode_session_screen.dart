@@ -209,7 +209,11 @@ class _ActiveSessionView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final appBlockerSettings = mode.appBlocker;
-    final bool doNotDisturbEnabled = mode.doNotDisturb;
+    final bool doNotDisturbEnabled =
+        state.doNotDisturbActive ?? mode.doNotDisturb;
+    final bool? doNotDisturbAccessGranted = state.doNotDisturbAccessGranted;
+    final bool doNotDisturbPermissionRequired =
+        doNotDisturbAccessGranted == false;
     final bool strictModeEnabled = state.active?.strictMode ?? mode.strictMode;
     final int appCount = appBlockerSettings.blockedTargets
         .where((BlockedTarget target) => target.type == BlockedTargetType.app)
@@ -302,13 +306,58 @@ class _ActiveSessionView extends ConsumerWidget {
               OptionCard(
                 icon: Icons.notifications_off,
                 title: 'Do Not Disturb',
-                subtitle: doNotDisturbEnabled
-                    ? 'Enabled'
-                    : 'Notifications allowed',
+                subtitle: doNotDisturbPermissionRequired
+                    ? 'Permission required'
+                    : (doNotDisturbEnabled ? 'Enabled' : 'Disabled'),
                 trailing: Icon(
                   doNotDisturbEnabled ? Icons.check_circle : Icons.cancel,
-                  color: doNotDisturbEnabled ? enabledColor : disabledColor,
+                  color: doNotDisturbPermissionRequired
+                      ? theme.colorScheme.error
+                      : (doNotDisturbEnabled ? enabledColor : disabledColor),
                 ),
+                onTap: () async {
+                  final notifier = ref.read(
+                    modeSessionControllerProvider.notifier,
+                  );
+                  final messenger = ScaffoldMessenger.of(context);
+                  final result = await notifier.toggleDoNotDisturb();
+                  messenger.hideCurrentSnackBar();
+                  if (result == null) {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Do Not Disturb not supported on this device.',
+                        ),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                    return;
+                  }
+                  if (!result.accessGranted) {
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: const Text(
+                          'Grant Do Not Disturb access to manage this mode.',
+                        ),
+                        action: SnackBarAction(
+                          label: 'Settings',
+                          onPressed: () => notifier.openDoNotDisturbSettings(),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        result.enabled
+                            ? 'Do Not Disturb enabled'
+                            : 'Do Not Disturb disabled',
+                      ),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 12),
               OptionCard(

@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
 import com.example.willup.appblocker.AppBlockerPlugin
+import com.example.willup.dnd.DoNotDisturbPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -165,6 +166,7 @@ class MainActivity : FlutterActivity() {
         alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
         AppBlockerPlugin.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        DoNotDisturbPlugin.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
         // Alarm scheduling method channel
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)

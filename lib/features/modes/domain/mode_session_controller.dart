@@ -11,6 +11,7 @@ import 'package:willup/features/modes/domain/block_attempt_log.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/permission_snapshot.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
+import 'package:willup/core/services/do_not_disturb_service.dart';
 
 class ModeSessionState {
   const ModeSessionState({
@@ -20,6 +21,8 @@ class ModeSessionState {
     this.recentBlocks = const <BlockAttemptLog>[],
     this.errorMessage,
     this.restoring = false,
+    this.doNotDisturbActive,
+    this.doNotDisturbAccessGranted,
   });
 
   static const Object _unset = Object();
@@ -30,6 +33,8 @@ class ModeSessionState {
   final List<BlockAttemptLog> recentBlocks;
   final String? errorMessage;
   final bool restoring;
+  final bool? doNotDisturbActive;
+  final bool? doNotDisturbAccessGranted;
 
   bool get isActive => active != null && mode != null;
 
@@ -47,6 +52,8 @@ class ModeSessionState {
     List<BlockAttemptLog>? recentBlocks,
     Object? errorMessage = _unset,
     bool? restoring,
+    bool? doNotDisturbActive,
+    bool? doNotDisturbAccessGranted,
   }) {
     return ModeSessionState(
       active: active ?? this.active,
@@ -57,6 +64,9 @@ class ModeSessionState {
           ? this.errorMessage
           : errorMessage as String?,
       restoring: restoring ?? this.restoring,
+      doNotDisturbActive: doNotDisturbActive ?? this.doNotDisturbActive,
+      doNotDisturbAccessGranted:
+          doNotDisturbAccessGranted ?? this.doNotDisturbAccessGranted,
     );
   }
 
@@ -75,8 +85,13 @@ class ModeSessionController extends Notifier<ModeSessionState> {
   StreamSubscription<String?>? _nativeStopSubscription;
   bool _initialized = false;
   Timer? _expirationTimer;
+  final DoNotDisturbService _doNotDisturb = DoNotDisturbService.instance;
+  int? _previousDoNotDisturbFilter;
   WhiteNoisePlaybackController get _whiteNoise =>
       ref.read(whiteNoisePlaybackControllerProvider.notifier);
+
+  bool get _supportsDoNotDisturb =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   Future<void> _cancelBlockEvents() async {
     await _blockSubscription?.cancel();
@@ -111,6 +126,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
     }
     state = state.copyWith(restoring: true, errorMessage: null);
+    await _prepareDoNotDisturbForStart(mode);
     final AppBlockerSettings sanitized = _sanitizeSettings(mode.appBlocker);
     PermissionSnapshot snapshot = sanitized.permissionState;
 
@@ -161,6 +177,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         startedAt: DateTime.now(),
         duration: mode.duration,
         strictMode: mode.strictMode,
+        doNotDisturbFilter: _previousDoNotDisturbFilter,
       );
       await _store.save(session);
       state = ModeSessionState(
@@ -169,6 +186,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         permissionSnapshot: snapshot,
         recentBlocks: const <BlockAttemptLog>[],
         restoring: false,
+        doNotDisturbActive: state.doNotDisturbActive,
+        doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
       );
       _scheduleExpiration(session);
       unawaited(_primeWhiteNoise(mode));
@@ -194,6 +213,14 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     await _store.clear();
     await _cancelBlockEvents();
+    final int? filterToRestore =
+        _previousDoNotDisturbFilter ?? session?.doNotDisturbFilter;
+    if (filterToRestore != null) {
+      await _restoreDoNotDisturb(filterToRestore);
+    } else {
+      await _refreshDoNotDisturbState();
+    }
+    _previousDoNotDisturbFilter = null;
     _cancelExpirationTimer();
     if (session != null) {
       await _sessionManager.hideForegroundNotification(modeId: session.modeId);
@@ -214,6 +241,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     state = state.copyWith(mode: mode);
     await _syncWhiteNoise(mode);
+    await _refreshDoNotDisturbState();
     _scheduleExpiration(session);
   }
 
@@ -229,6 +257,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     state = state.copyWith(mode: mode);
     await _syncWhiteNoise(mode);
+    await _refreshDoNotDisturbState();
     if (session.isExpired) {
       await stop();
       return;
@@ -296,6 +325,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         return;
       }
 
+      await _restoreDoNotDisturbForSession(mode, saved);
+
       final AppBlockerSettings sanitized = _sanitizeSettings(mode.appBlocker);
       if (!sanitized.enabled) {
         await _sessionManager.showForegroundNotification(
@@ -310,6 +341,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           permissionSnapshot: sanitized.permissionState,
           recentBlocks: const <BlockAttemptLog>[],
           restoring: false,
+          doNotDisturbActive: state.doNotDisturbActive,
+          doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
         );
         _scheduleExpiration(saved);
         unawaited(_primeWhiteNoise(mode));
@@ -331,6 +364,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           restoring: false,
           errorMessage:
               'Permissions were revoked. Open the session to finish setup.',
+          doNotDisturbActive: state.doNotDisturbActive,
+          doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
         );
         _scheduleExpiration(saved);
       } else {
@@ -340,6 +375,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           permissionSnapshot: snapshot,
           recentBlocks: await _sessionManager.loadLogs(saved.modeId),
           restoring: false,
+          doNotDisturbActive: state.doNotDisturbActive,
+          doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
         );
         _scheduleExpiration(saved);
         _listenToBlockEvents();
@@ -383,6 +420,14 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     await _store.clear();
     await _cancelBlockEvents();
+    final int? filterToRestore =
+        _previousDoNotDisturbFilter ?? session.doNotDisturbFilter;
+    if (filterToRestore != null) {
+      await _restoreDoNotDisturb(filterToRestore);
+    } else {
+      await _refreshDoNotDisturbState();
+    }
+    _previousDoNotDisturbFilter = null;
     _cancelExpirationTimer();
     state = const ModeSessionState(restoring: false);
     await _stopWhiteNoise();
@@ -406,6 +451,100 @@ class ModeSessionController extends Notifier<ModeSessionState> {
   void _cancelExpirationTimer() {
     _expirationTimer?.cancel();
     _expirationTimer = null;
+  }
+
+  Future<void> _prepareDoNotDisturbForStart(Mode mode) async {
+    if (!_supportsDoNotDisturb) {
+      _previousDoNotDisturbFilter = null;
+      state = state.copyWith(
+        doNotDisturbActive: false,
+        doNotDisturbAccessGranted: false,
+      );
+      return;
+    }
+    try {
+      final DoNotDisturbState current = await _doNotDisturb.getState();
+      _previousDoNotDisturbFilter = current.interruptionFilter;
+      DoNotDisturbState effective = current;
+      if (mode.doNotDisturb && current.accessGranted && !current.enabled) {
+        effective = await _doNotDisturb.setEnabled(true);
+      }
+      state = state.copyWith(
+        doNotDisturbActive: effective.enabled,
+        doNotDisturbAccessGranted: effective.accessGranted,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: DND start failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _restoreDoNotDisturbForSession(
+    Mode mode,
+    ActiveModeSession saved,
+  ) async {
+    if (!_supportsDoNotDisturb) {
+      _previousDoNotDisturbFilter = null;
+      state = state.copyWith(
+        doNotDisturbActive: false,
+        doNotDisturbAccessGranted: false,
+      );
+      return;
+    }
+    try {
+      final DoNotDisturbState current = await _doNotDisturb.getState();
+      _previousDoNotDisturbFilter =
+          saved.doNotDisturbFilter ?? current.interruptionFilter;
+      DoNotDisturbState effective = current;
+      if (mode.doNotDisturb && current.accessGranted && !current.enabled) {
+        effective = await _doNotDisturb.setEnabled(true);
+      }
+      state = state.copyWith(
+        doNotDisturbActive: effective.enabled,
+        doNotDisturbAccessGranted: effective.accessGranted,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: DND restore failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _refreshDoNotDisturbState() async {
+    if (!_supportsDoNotDisturb) {
+      state = state.copyWith(
+        doNotDisturbActive: false,
+        doNotDisturbAccessGranted: false,
+      );
+      return;
+    }
+    try {
+      final DoNotDisturbState current = await _doNotDisturb.getState();
+      state = state.copyWith(
+        doNotDisturbActive: current.enabled,
+        doNotDisturbAccessGranted: current.accessGranted,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: DND refresh failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _restoreDoNotDisturb(int? filter) async {
+    if (!_supportsDoNotDisturb) {
+      return;
+    }
+    if (filter == null) {
+      await _refreshDoNotDisturbState();
+      return;
+    }
+    try {
+      await _doNotDisturb.setInterruptionFilter(filter);
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: DND restore failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      await _refreshDoNotDisturbState();
+    }
   }
 
   AppBlockerSettings _sanitizeSettings(AppBlockerSettings settings) {
@@ -446,5 +585,42 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       debugPrint('ModeSessionController: white noise stop failed $error');
       debugPrintStack(stackTrace: stackTrace);
     }
+  }
+
+  Future<DoNotDisturbState?> toggleDoNotDisturb() async {
+    if (!_supportsDoNotDisturb) {
+      return null;
+    }
+    try {
+      final DoNotDisturbState current = await _doNotDisturb.getState();
+      if (!current.accessGranted) {
+        state = state.copyWith(
+          doNotDisturbActive: current.enabled,
+          doNotDisturbAccessGranted: false,
+        );
+        return current;
+      }
+      _previousDoNotDisturbFilter ??=
+          state.active?.doNotDisturbFilter ?? current.interruptionFilter;
+      final DoNotDisturbState updated = await _doNotDisturb.setEnabled(
+        !current.enabled,
+      );
+      state = state.copyWith(
+        doNotDisturbActive: updated.enabled,
+        doNotDisturbAccessGranted: updated.accessGranted,
+      );
+      return updated;
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: DND toggle failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return null;
+    }
+  }
+
+  Future<void> openDoNotDisturbSettings() async {
+    if (!_supportsDoNotDisturb) {
+      return;
+    }
+    await _doNotDisturb.openSettings();
   }
 }
