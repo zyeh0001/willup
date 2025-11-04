@@ -19,6 +19,7 @@ class NativeAlarmService {
     String? soundUri,
     bool? soundLoop,
     bool? extraLoud,
+    bool? vibrationEnabled,
   }) async {
     if (!Platform.isAndroid) {
       // iOS implementation would go here in the future
@@ -34,6 +35,7 @@ class NativeAlarmService {
       'soundUri': soundUri ?? 'default',
       'soundLoop': soundLoop ?? true,
       'extraLoud': extraLoud ?? false,
+      'vibrationEnabled': vibrationEnabled ?? true,
     });
   }
 
@@ -65,5 +67,28 @@ class NativeAlarmService {
 
     final result = await _channel.invokeMethod('getActiveAlarmId');
     return result ?? -1;
+  }
+
+  /// Schedule a mission timeout using native AlarmManager
+  /// This ensures the timeout fires even if app is backgrounded or phone sleeps
+  static Future<void> scheduleMissionTimeout({
+    required String alarmId,
+    required int timeoutSeconds,
+  }) async {
+    if (!Platform.isAndroid) return;
+
+    await _channel.invokeMethod('scheduleMissionTimeout', {
+      'alarmId': alarmId,
+      'timeoutSeconds': timeoutSeconds,
+    });
+  }
+
+  /// Cancel a scheduled mission timeout
+  static Future<void> cancelMissionTimeout(String alarmId) async {
+    if (!Platform.isAndroid) return;
+
+    await _channel.invokeMethod('cancelMissionTimeout', {
+      'alarmId': alarmId,
+    });
   }
 }

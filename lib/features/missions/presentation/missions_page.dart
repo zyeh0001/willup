@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/dark_theme.dart';
-import 'package:willup/features/missions/widgets/mission_card.dart';
-import 'package:willup/features/missions/widgets/mission_detail_modal.dart';
+import 'package:willup/features/missions/presentation/widgets/mission_card.dart';
+import 'package:willup/features/missions/presentation/widgets/mission_detail_modal.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
 
 /// MissionsPage displays the list of available missions
 /// Shows mission types and allows users to explore mission details
@@ -117,24 +118,36 @@ class MissionsPage extends ConsumerWidget {
       onSave: () {
         Navigator.pop(context); // Close modal
         if (selectionMode) {
-          // Get config summary based on mission type
-          String? configSummary;
+          // Create MissionRequirement based on mission type
+          MissionRequirement? missionRequirement;
+
           if (mission.title == 'Selfie' && selfieKey.currentState != null) {
             final option = selfieKey.currentState!._selectedOption;
-            configSummary = option == 'smile' ? 'With smile' : 'With mirror';
+            final requireMirror = option == 'mirror';
+            missionRequirement = MissionRequirement.selfie(
+              requireMirror: requireMirror,
+            );
           } else if (mission.title == 'Shake Phone' && shakeKey.currentState != null) {
             final count = shakeKey.currentState!._shakeCount.round();
-            configSummary = '$count time${count == 1 ? '' : 's'}';
+            missionRequirement = MissionRequirement.shake(
+              targetCount: count,
+            );
           }
+          // Note: Photo and Voice missions will be added in future proposals
 
-          // Return selected mission data to previous screen
-          Navigator.pop(context, {
-            'type': mission.title,
-            'color': mission.color,
-            'icon': mission.icon,
-            'name': mission.title,
-            'configSummary': configSummary,
-          });
+          // Return mission requirement with display metadata
+          if (missionRequirement != null) {
+            Navigator.pop(context, {
+              'missionRequirement': missionRequirement,
+              'displayData': {
+                'type': mission.title,
+                'color': mission.color,
+                'icon': mission.icon,
+                'name': mission.title,
+                'configSummary': _getConfigSummary(mission, selfieKey, shakeKey),
+              },
+            });
+          }
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -144,6 +157,22 @@ class MissionsPage extends ConsumerWidget {
         }
       },
     );
+  }
+
+  /// Get configuration summary string for mission
+  String? _getConfigSummary(
+    _MissionInfo mission,
+    GlobalKey<_SelfieConfigurationWidgetState> selfieKey,
+    GlobalKey<_ShakeConfigurationWidgetState> shakeKey,
+  ) {
+    if (mission.title == 'Selfie' && selfieKey.currentState != null) {
+      final option = selfieKey.currentState!._selectedOption;
+      return option == 'smile' ? 'With smile' : 'With mirror';
+    } else if (mission.title == 'Shake Phone' && shakeKey.currentState != null) {
+      final count = shakeKey.currentState!._shakeCount.round();
+      return '$count time${count == 1 ? '' : 's'}';
+    }
+    return null;
   }
 
   /// Get configuration widget for mission

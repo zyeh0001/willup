@@ -39,6 +39,10 @@ class MainActivity : FlutterActivity() {
         // Check and request full-screen intent permission (Android 12+)
         checkFullScreenIntentPermission()
 
+        // Restore alarm ringing state (check if alarm is active)
+        isAlarmRinging = AlarmForegroundService.isAlarmActive(this)
+        android.util.Log.d("MainActivity", "Restored isAlarmRinging: $isAlarmRinging")
+
         // Check if launched from alarm - show over lockscreen
         val route = intent?.getStringExtra("route")
         if (route == "/alarm-ringing") {
@@ -181,8 +185,9 @@ class MainActivity : FlutterActivity() {
                         val soundUri = call.argument<String>("soundUri") ?: "default"
                         val soundLoop = call.argument<Boolean>("soundLoop") ?: true
                         val extraLoud = call.argument<Boolean>("extraLoud") ?: false
+                        val vibrationEnabled = call.argument<Boolean>("vibrationEnabled") ?: true
 
-                        scheduleAlarm(id, timestamp, title, body, soundType, soundUri, soundLoop, extraLoud)
+                        scheduleAlarm(id, timestamp, title, body, soundType, soundUri, soundLoop, extraLoud, vibrationEnabled)
                         result.success(true)
                     }
                     "cancelAlarm" -> {
@@ -237,6 +242,19 @@ class MainActivity : FlutterActivity() {
                     "requestFullScreenPermission" -> {
                         // Request full-screen intent permission
                         checkFullScreenIntentPermission()
+                        result.success(true)
+                    }
+                    "scheduleMissionTimeout" -> {
+                        // Schedule mission timeout using native AlarmManager
+                        val alarmId = call.argument<String>("alarmId") ?: ""
+                        val timeoutSeconds = call.argument<Int>("timeoutSeconds") ?: 30
+                        scheduleMissionTimeout(alarmId, timeoutSeconds)
+                        result.success(true)
+                    }
+                    "cancelMissionTimeout" -> {
+                        // Cancel mission timeout
+                        val alarmId = call.argument<String>("alarmId") ?: ""
+                        cancelMissionTimeout(alarmId)
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -350,7 +368,7 @@ class MainActivity : FlutterActivity() {
         stopRingtonePreview()
     }
 
-    private fun scheduleAlarm(id: Int, timestamp: Long, title: String, body: String, soundType: String, soundUri: String, soundLoop: Boolean, extraLoud: Boolean) {
+    private fun scheduleAlarm(id: Int, timestamp: Long, title: String, body: String, soundType: String, soundUri: String, soundLoop: Boolean, extraLoud: Boolean, vibrationEnabled: Boolean) {
         val intent = Intent(this, AlarmReceiver::class.java).apply {
             putExtra("alarm_id", id)
             putExtra("title", title)
@@ -359,6 +377,7 @@ class MainActivity : FlutterActivity() {
             putExtra("sound_uri", soundUri)
             putExtra("sound_loop", soundLoop)
             putExtra("extra_loud", extraLoud)
+            putExtra("vibration_enabled", vibrationEnabled)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -395,5 +414,57 @@ class MainActivity : FlutterActivity() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.cancel(pendingIntent)
+    }
+
+    private fun scheduleMissionTimeout(alarmId: String, timeoutSeconds: Int) {
+        val intent = Intent(this, MissionTimeoutReceiver::class.java).apply {
+            putExtra("alarm_id", alarmId)
+        }
+
+        // Use alarm ID hash as unique identifier for the timeout
+        val timeoutId = alarmId.hashCode() + 1000000 // Offset to avoid collision with alarm IDs
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            this,
+            timeoutId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val triggerTime = System.currentTimeMillis() + (timeoutSeconds * 1000L)
+
+        // Schedule exact alarm using AlarmManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerTime,
+                    pendingIntent
+                )
+            }
+        } else {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerTime,
+                pendingIntent
+            )
+        }
+
+        android.util.Log.d("MainActivity", "Mission timeout scheduled for $alarmId in $timeoutSeconds seconds")
+    }
+
+    private fun cancelMissionTimeout(alarmId: String) {
+        val intent = Intent(this, MissionTimeoutReceiver::class.java)
+        val timeoutId = alarmId.hashCode() + 1000000
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            this,
+            timeoutId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        alarmManager.cancel(pendingIntent)
+        android.util.Log.d("MainActivity", "Mission timeout cancelled for $alarmId")
     }
 }

@@ -57,6 +57,7 @@ class AlarmSchedulerService {
     }
 
     print('🔊 AlarmScheduler: Scheduling with soundType=$soundType, soundUri=$soundUri');
+    print('📳 AlarmScheduler: Vibration enabled: ${alarm.vibration.enabled}');
 
     // Schedule the alarm using the alarm ID's hash code as integer ID
     await NativeAlarmService.scheduleAlarm(
@@ -67,6 +68,7 @@ class AlarmSchedulerService {
       soundUri: soundUri,
       soundLoop: soundLoop,
       extraLoud: alarm.volumeRamp.enabled,
+      vibrationEnabled: alarm.vibration.enabled,
     );
 
     return nextTrigger;

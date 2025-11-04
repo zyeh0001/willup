@@ -5,8 +5,10 @@ import 'package:willup/features/alarm/presentation/alarm_ringing_screen.dart';
 import 'package:willup/features/alarm/presentation/alarms_page.dart';
 import 'package:willup/features/alarm/presentation/create_edit_alarm_screen.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
-import 'package:willup/features/missions/missions_screen.dart';
 import 'package:willup/features/missions/presentation/missions_page.dart';
+import 'package:willup/features/missions/presentation/selfie_execution_screen.dart';
+import 'package:willup/features/missions/presentation/mission_success_screen.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
@@ -59,10 +61,42 @@ GoRouter createRouter(WidgetRef ref) {
           final selectionMode = state.uri.queryParameters['selection'] == 'true';
           return MissionsPage(selectionMode: selectionMode);
         },
-      ),
-      GoRoute(
-        path: '/missions/execute',
-        builder: (context, state) => const MissionsScreen(),
+        routes: [
+          GoRoute(
+            path: 'execute',
+            builder: (context, state) {
+              final extra = state.extra;
+              if (extra is! Map<String, dynamic>) {
+                return const Scaffold(
+                  body: Center(child: Text('Invalid mission configuration')),
+                );
+              }
+
+              final alarmId = extra['alarmId'] as String;
+              final missionRequirement = extra['missionRequirement'] as MissionRequirement;
+
+              // For now, only selfie missions are supported
+              if (missionRequirement is SelfieMission) {
+                return SelfieExecutionScreen(
+                  alarmId: alarmId,
+                  requireMirror: missionRequirement.requireMirror,
+                );
+              }
+
+              // Fallback for unsupported mission types
+              return const Scaffold(
+                body: Center(child: Text('Mission type not yet implemented')),
+              );
+            },
+          ),
+          GoRoute(
+            path: 'success',
+            builder: (context, state) {
+              final alarmId = state.uri.queryParameters['alarmId'] ?? '';
+              return MissionSuccessScreen(alarmId: alarmId);
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/modes',

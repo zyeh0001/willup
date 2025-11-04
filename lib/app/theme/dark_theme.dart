@@ -36,6 +36,21 @@ class AppColors {
   static const missionPhoto = Color(0xFF26A69A); // Teal
   static const missionRepeat = Color(0xFFAB47BC); // Purple
   static const missionShake = Color(0xFFFF9800); // Orange
+
+  // ===== Text Colors =====
+  static const textPrimary = Colors.white; // Primary text
+  static const textSecondary = Color(0xFFB3B3B3); // Secondary text (white70)
+  static const textOnPrimary = Colors.black; // Text on primary color
+
+  // ===== Mission Execution Colors =====
+  static const cameraOverlay = Color(0x99000000); // Black with 60% opacity
+  static const cameraOverlayDim = Color(0x4D000000); // Black with 30% opacity
+  static const validationOverlay = Color(0xB3000000); // Black with 70% opacity
+
+  // ===== Progress/Status Colors =====
+  static const progressSafe = Color(0xFF4CAF50); // Green - plenty of time
+  static const progressWarning = Color(0xFFFFC107); // Yellow - running low
+  static const progressCritical = Color(0xFFEF5350); // Red - almost timeout
 }
 
 /// Dark Theme Setup

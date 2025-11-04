@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/core/services/native_alarm_service.dart';
+
+/// Mission Success Screen
+/// Displays success message and dismisses alarm
+class MissionSuccessScreen extends ConsumerStatefulWidget {
+  const MissionSuccessScreen({super.key, required this.alarmId});
+
+  final String alarmId;
+
+  @override
+  ConsumerState<MissionSuccessScreen> createState() =>
+      _MissionSuccessScreenState();
+}
+
+class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Setup animation
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 500),
+      vsync: this,
+    );
+
+    _scaleAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
+    );
+
+    _animationController.forward();
+
+    // Dismiss alarm
+    _dismissAlarm();
+
+    // Navigate back to home after 2 seconds
+    debugPrint('✅ Mission success screen displayed at: ${DateTime.now()}');
+    Future.delayed(const Duration(seconds: 2), () {
+      debugPrint(
+        '✅ Navigating to home after 2 seconds delay at: ${DateTime.now()}',
+      );
+      if (mounted) {
+        context.go('/');
+      }
+    });
+  }
+
+  Future<void> _dismissAlarm() async {
+    try {
+      // Cancel native mission timeout (mission was completed successfully)
+      await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+      debugPrint('✅ Mission timeout cancelled on success');
+
+      // Stop alarm sound and vibration
+      await NativeAlarmService.stopAlarmService();
+      debugPrint('✅ Alarm service stopped');
+    } catch (e) {
+      // Log error but don't block UI
+      debugPrint('Failed to stop alarm: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.success,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Success icon with animation
+              ScaleTransition(
+                scale: _scaleAnimation,
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 80,
+                    color: AppColors.success,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 32),
+
+              // Success message
+              Text(
+                'Mission Complete!',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
