@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import 'package:willup/app/theme/dark_theme.dart';
@@ -7,12 +8,13 @@ import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
-import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/models/recurrence_rule.dart';
 import 'package:willup/features/alarm/models/snooze_config.dart';
 import 'package:willup/features/alarm/models/time_local.dart';
 import 'package:willup/features/alarm/models/vibration_config.dart';
 import 'package:willup/features/alarm/models/volume_ramp.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
+import 'package:willup/features/alarm/widgets/mission_chip.dart';
 import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
 import 'package:willup/features/alarm/presentation/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
@@ -44,9 +46,14 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   late SnoozeConfig _snoozeConfig;
   late bool _vibrationEnabled;
   late bool _volumeRampEnabled;
+  final List<MissionRequirement> _selectedMissions = [];
+  final List<Map<String, dynamic>> _missionDisplayData = [];
 
   final _labelController = TextEditingController();
   List<SystemAlarmTone>? _systemAlarmTones;
+
+  // Track if user has made any edits (to prevent auto-save of empty alarms)
+  bool _hasEdited = false;
 
   @override
   void initState() {
@@ -71,6 +78,13 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       _snoozeConfig = alarm.snooze;
       _vibrationEnabled = alarm.vibration.enabled;
       _volumeRampEnabled = alarm.volumeRamp.enabled;
+
+      // Load existing missions
+      _selectedMissions.addAll(alarm.missions);
+      // Generate display data for existing missions
+      for (final mission in alarm.missions) {
+        _missionDisplayData.add(_generateDisplayDataForMission(mission));
+      }
     } else {
       // Defaults for new alarm - default to 8:00 AM
       _selectedHour = 8;
@@ -112,11 +126,40 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     }
   }
 
+  /// Generate display data for a mission requirement
+  Map<String, dynamic> _generateDisplayDataForMission(
+      MissionRequirement mission) {
+    return mission.when(
+      selfie: (requireMirror, _, __) => {
+        'type': 'Selfie',
+        'color': AppColors.missionSelfie,
+        'icon': Icons.sentiment_satisfied_alt,
+        'name': 'Selfie',
+        'configSummary': requireMirror ? 'With mirror' : 'With smile',
+      },
+      voice: (_, __, ___, ____) => {
+        'type': 'Repeat Sentence',
+        'color': AppColors.missionRepeat,
+        'icon': Icons.mic,
+        'name': 'Repeat Sentence',
+        'configSummary': null,
+      },
+      shake: (targetCount, _, __) => {
+        'type': 'Shake Phone',
+        'color': AppColors.missionShake,
+        'icon': Icons.phone_android,
+        'name': 'Shake Phone',
+        'configSummary': '$targetCount time${targetCount == 1 ? '' : 's'}',
+      },
+    );
+  }
+
   Future<void> _selectSound() async {
     final result = await SoundPickerModal.show(context, initialSound: _sound);
 
     if (result != null) {
       setState(() {
+        _hasEdited = true;
         _sound = result.sound;
       });
     }
@@ -130,7 +173,22 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
     if (result != null) {
       setState(() {
+        _hasEdited = true;
         _snoozeConfig = result;
+      });
+    }
+  }
+
+  Future<void> _addMission() async {
+    final result = await context.push<Map<String, dynamic>>(
+      '/missions?selection=true',
+    );
+
+    if (result != null && result['missionRequirement'] != null) {
+      setState(() {
+        _hasEdited = true;
+        _selectedMissions.add(result['missionRequirement'] as MissionRequirement);
+        _missionDisplayData.add(result['displayData'] as Map<String, dynamic>);
       });
     }
   }
@@ -158,10 +216,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
         final sound = allAssetSounds.firstWhere(
           (sound) => sound.assetPath == path,
-          orElse: () => const AppAssetSound(
-            assetPath: '',
-            title: 'App Sound',
-          ),
+          orElse: () => const AppAssetSound(assetPath: '', title: 'App Sound'),
         );
         return sound.title;
       },
@@ -210,7 +265,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         intensity: 0.8,
       ),
       sound: _sound,
-      missions: widget.alarm?.missions ?? [],
+      missions: _selectedMissions,
       createdAt: widget.alarm?.createdAt,
       updatedAt: DateTime.now(),
     );
@@ -244,14 +299,16 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       if (minutes < 1) {
         message = 'Alarm set to ring in less than a minute';
       } else if (hours >= 1) {
-        message = 'Alarm set for $hours ${hours == 1 ? 'hour' : 'hours'} from now';
+        message =
+            'Alarm set for $hours ${hours == 1 ? 'hour' : 'hours'} from now';
       } else {
-        message = 'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
+        message =
+            'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
 
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -265,15 +322,30 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.alarm == null ? 'Set Alarm' : 'Edit Alarm'),
-      ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+
+        // Only auto-save if user made changes OR editing existing alarm
+        if (_hasEdited || widget.alarm != null) {
+          await _save();
+        } else {
+          // No changes in create mode - just go back
+          if (mounted) {
+            context.pop();
+          }
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.alarm == null ? 'Set Alarm' : 'Edit Alarm'),
+        ),
       body: Column(
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -305,6 +377,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           FixedSaveButton(onPressed: _save),
         ],
       ),
+      ),
     );
   }
 
@@ -315,6 +388,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       initialIsAM: _isAM,
       onTimeChanged: (timeValue) {
         setState(() {
+          _hasEdited = true;
           _selectedHour = timeValue.hour;
           _selectedMinute = timeValue.minute;
           _isAM = timeValue.isAM;
@@ -328,6 +402,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       initialSelectedDays: _selectedDays,
       onDaysChanged: (days) {
         setState(() {
+          _hasEdited = true;
           _selectedDays = days;
         });
       },
@@ -353,6 +428,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           ),
           onChanged: (value) {
             setState(() {
+              _hasEdited = true;
               _label = value;
             });
           },
@@ -369,67 +445,71 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   }
 
   Widget _buildWakeupMissions() {
-    // Get missions from existing alarm
-    final missions = widget.alarm?.missions ?? [];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Wake-up mission',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Wake-up mission',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            Text(
+              '${_selectedMissions.length}/3',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: AppColors.surfaceA60),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        if (missions.isEmpty)
-          const Text(
-            'No missions added yet',
-            style: TextStyle(color: Colors.grey),
-          )
-        else
-          ...missions.map(
-            (mission) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const Icon(Icons.task),
-                title: Text(switch (mission) {
-                  ShakeMission(:final targetCount) =>
-                    'Shake phone $targetCount times',
-                  SelfieMission() => 'Take a selfie in front of mirror',
-                  VoiceMission() => 'Repeat sentence',
-                  _ => 'Mission',
-                }),
-                trailing: IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    // TODO: Remove mission
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Mission removal coming soon'),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        if (missions.length < 3)
-          OutlinedButton.icon(
-            onPressed: () {
-              // TODO: Open mission selection
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Mission selection coming soon')),
-              );
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('Add Mission'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 48),
-            ),
-          ),
+        const SizedBox(height: 16),
+        // Mission chips and add button
+        Wrap(
+          spacing: 10,
+          runSpacing: 12,
+          children: [
+            // Selected mission chips
+            ..._missionDisplayData.asMap().entries.map((entry) {
+              final index = entry.key;
+              final displayData = entry.value;
+              return _buildMissionChip(displayData, index);
+            }),
+            // Add mission button (only show if less than 3 missions)
+            if (_selectedMissions.length < 3) _buildAddMissionButton(),
+          ],
+        ),
       ],
     );
+  }
+
+  Widget _buildMissionChip(Map<String, dynamic> mission, int index) {
+    final color = mission['color'] as Color;
+    final icon = mission['icon'] as IconData;
+    final name = mission['name'] as String? ?? mission['type'] as String;
+    final configSummary = mission['configSummary'] as String?;
+
+    return MissionChip(
+      color: color,
+      icon: icon,
+      name: name,
+      configSummary: configSummary,
+      onRemove: () => _removeMission(index),
+    );
+  }
+
+  Widget _buildAddMissionButton() {
+    return AddMissionButton(onTap: _addMission);
+  }
+
+  void _removeMission(int index) {
+    setState(() {
+      _hasEdited = true;
+      _selectedMissions.removeAt(index);
+      _missionDisplayData.removeAt(index);
+    });
   }
 
   Widget _buildAlarmOptions() {
@@ -452,12 +532,14 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             value: _vibrationEnabled,
             onChanged: (value) {
               setState(() {
+                _hasEdited = true;
                 _vibrationEnabled = value;
               });
             },
           ),
           onTap: () {
             setState(() {
+              _hasEdited = true;
               _vibrationEnabled = !_vibrationEnabled;
             });
           },
@@ -474,6 +556,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             value: _snoozeConfig.enabled,
             onChanged: (value) {
               setState(() {
+                _hasEdited = true;
                 _snoozeConfig = SnoozeConfig(
                   enabled: value,
                   intervalMinutes: _snoozeConfig.intervalMinutes,
@@ -482,7 +565,22 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
               });
             },
           ),
-          onTap: _configureSnooze,
+          onTap: () {
+            // Only show config modal if snooze is enabled
+            // If disabled, just toggle it on
+            if (_snoozeConfig.enabled) {
+              _configureSnooze();
+            } else {
+              setState(() {
+                _hasEdited = true;
+                _snoozeConfig = SnoozeConfig(
+                  enabled: true,
+                  intervalMinutes: _snoozeConfig.intervalMinutes,
+                  maxCount: _snoozeConfig.maxCount,
+                );
+              });
+            }
+          },
         ),
         const SizedBox(height: 12),
         OptionCard(
@@ -494,12 +592,14 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             value: _volumeRampEnabled,
             onChanged: (value) {
               setState(() {
+                _hasEdited = true;
                 _volumeRampEnabled = value;
               });
             },
           ),
           onTap: () {
             setState(() {
+              _hasEdited = true;
               _volumeRampEnabled = !_volumeRampEnabled;
             });
           },

@@ -61,6 +61,12 @@ class AlarmForegroundService : Service() {
 
         when (intent?.action) {
             ACTION_STOP_ALARM -> {
+                // IMPORTANT: Must call startForeground() before stopping when using startForegroundService()
+                // Create a minimal notification first to satisfy Android's requirement
+                val notification = createSimpleNotification("Stopping alarm...", "")
+                startForeground(NOTIFICATION_ID, notification)
+
+                // Now we can safely stop
                 stopAlarmAndService()
             }
             ACTION_APP_IN_BACKGROUND -> {
@@ -80,8 +86,9 @@ class AlarmForegroundService : Service() {
                 val soundUri = intent?.getStringExtra("sound_uri") ?: "default"
                 val soundLoop = intent?.getBooleanExtra("sound_loop", true) ?: true
                 val extraLoud = intent?.getBooleanExtra("extra_loud", false) ?: false
+                val vibrationEnabled = intent?.getBooleanExtra("vibration_enabled", true) ?: true
 
-                startAlarm(alarmId, title, body, soundType, soundUri, soundLoop, extraLoud)
+                startAlarm(alarmId, title, body, soundType, soundUri, soundLoop, extraLoud, vibrationEnabled)
             }
         }
 
@@ -89,8 +96,8 @@ class AlarmForegroundService : Service() {
         return START_STICKY
     }
 
-    private fun startAlarm(id: Int, title: String, body: String, soundType: String, soundUri: String, soundLoop: Boolean, extraLoud: Boolean) {
-        Log.d("AlarmForegroundService", "Starting alarm: $id with sound type: $soundType, uri: $soundUri, extraLoud: $extraLoud")
+    private fun startAlarm(id: Int, title: String, body: String, soundType: String, soundUri: String, soundLoop: Boolean, extraLoud: Boolean, vibrationEnabled: Boolean) {
+        Log.d("AlarmForegroundService", "Starting alarm: $id with sound type: $soundType, uri: $soundUri, extraLoud: $extraLoud, vibration: $vibrationEnabled")
 
         // Save alarm state to SharedPreferences
         saveAlarmState(id)
@@ -108,8 +115,13 @@ class AlarmForegroundService : Service() {
         // Start audio playback with selected sound
         startAudioPlayback(soundType, soundUri, soundLoop, extraLoud)
 
-        // Start vibration
-        startVibration()
+        // Start vibration if enabled
+        if (vibrationEnabled) {
+            startVibration()
+            Log.d("AlarmForegroundService", "Vibration enabled and started")
+        } else {
+            Log.d("AlarmForegroundService", "Vibration disabled, skipping")
+        }
     }
 
     private fun launchAlarmActivity(alarmId: Int) {
@@ -397,6 +409,11 @@ class AlarmForegroundService : Service() {
             Log.d("AlarmForegroundService", "Restored system alarm volume to $originalAlarmVolume")
             originalAlarmVolume = -1 // Reset
         }
+
+        // Dismiss the full-screen notification posted by AlarmReceiver (ID: 9999)
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.cancel(9999) // AlarmReceiver.NOTIFICATION_ID
+        Log.d("AlarmForegroundService", "Dismissed full-screen notification (ID: 9999)")
 
         // Clear alarm state
         clearAlarmState()

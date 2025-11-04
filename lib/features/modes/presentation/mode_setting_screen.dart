@@ -45,6 +45,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   String? _errorMessage;
   bool _saving = false;
 
+  // Track if user has made any edits (to prevent auto-save of empty modes)
+  bool _hasEdited = false;
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +95,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     }
 
     setState(() {
+      _hasEdited = true;
       if (applyDefaults == true) {
         final applied = applyTemplate(
           type,
@@ -115,6 +119,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     );
     if (updated != null && mounted) {
       setState(() {
+        _hasEdited = true;
         _draft = _draft.copyWith(schedule: updated);
       });
     }
@@ -170,6 +175,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     }
 
     setState(() {
+      _hasEdited = true;
       _draft = _draft.copyWith(duration: selected);
     });
   }
@@ -185,6 +191,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     );
     if (updated != null && mounted) {
       setState(() {
+        _hasEdited = true;
         _draft = _draft.copyWith(appBlocker: updated);
       });
     }
@@ -196,6 +203,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     }
     if (!value) {
       setState(() {
+        _hasEdited = true;
         _draft = _draft.copyWith(
           appBlocker: _draft.appBlocker.copyWith(enabled: false),
         );
@@ -206,6 +214,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     if (!supported) {
       setState(() {
+        _hasEdited = true;
         _draft = _draft.copyWith(
           appBlocker: _draft.appBlocker.copyWith(enabled: true),
         );
@@ -226,6 +235,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       return;
     }
     setState(() {
+      _hasEdited = true;
       _draft = _draft.copyWith(
         appBlocker: _draft.appBlocker.copyWith(enabled: true),
       );
@@ -546,8 +556,23 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     final bool appBlockerSupported =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(isEditing ? 'Edit Mode' : 'Create Mode')),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+
+        // Only auto-save if user made changes OR editing existing mode
+        if (_hasEdited || widget.args.mode != null) {
+          await _save();
+        } else {
+          // No changes in create mode - just go back
+          if (mounted) {
+            context.pop();
+          }
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(isEditing ? 'Edit Mode' : 'Create Mode')),
       body: Column(
         children: [
           Expanded(
@@ -602,11 +627,12 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     suffixIcon: const Icon(Icons.clear),
                     selectAllOnTap: false,
                     onChanged: (value) {
-                      if (_errorMessage != null) {
-                        setState(() {
+                      setState(() {
+                        _hasEdited = true;
+                        if (_errorMessage != null) {
                           _errorMessage = null;
-                        });
-                      }
+                        }
+                      });
                     },
                   ),
                   const SizedBox(height: 24),
@@ -621,6 +647,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           return;
                         }
                         setState(() {
+                          _hasEdited = true;
                           _draft = _draft.copyWith(
                             schedule: _draft.schedule.copyWith(enabled: value),
                           );
@@ -657,6 +684,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
 
                       if (result != null && mounted) {
                         setState(() {
+                          _hasEdited = true;
                           _draft = _draft.copyWith(
                             whiteNoiseSound: result.sound,
                             whiteNoiseVolume: result.volume,
@@ -669,6 +697,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       value: _draft.whiteNoise,
                       onChanged: (value) {
                         setState(() {
+                          _hasEdited = true;
                           _draft = _draft.copyWith(whiteNoise: value);
                         });
                       },
@@ -711,12 +740,14 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       value: _draft.doNotDisturb,
                       onChanged: (value) {
                         setState(() {
+                          _hasEdited = true;
                           _draft = _draft.copyWith(doNotDisturb: value);
                         });
                       },
                     ),
                     onTap: () {
                       setState(() {
+                        _hasEdited = true;
                         _draft = _draft.copyWith(
                           doNotDisturb: !_draft.doNotDisturb,
                         );
@@ -732,12 +763,14 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       value: _draft.strictMode,
                       onChanged: (value) {
                         setState(() {
+                          _hasEdited = true;
                           _draft = _draft.copyWith(strictMode: value);
                         });
                       },
                     ),
                     onTap: () {
                       setState(() {
+                        _hasEdited = true;
                         _draft = _draft.copyWith(
                           strictMode: !_draft.strictMode,
                         );
@@ -764,6 +797,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
           // Save Button (Fixed at bottom)
           FixedSaveButton(onPressed: _save, isLoading: _saving),
         ],
+      ),
       ),
     );
   }

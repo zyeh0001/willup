@@ -24,6 +24,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val soundUri = intent.getStringExtra("sound_uri") ?: "default"
         val soundLoop = intent.getBooleanExtra("sound_loop", true)
         val extraLoud = intent.getBooleanExtra("extra_loud", false)
+        val vibrationEnabled = intent.getBooleanExtra("vibration_enabled", true)
 
         // Start foreground service FIRST (required for background restrictions)
         val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
@@ -34,6 +35,7 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra("sound_uri", soundUri)
             putExtra("sound_loop", soundLoop)
             putExtra("extra_loud", extraLoud)
+            putExtra("vibration_enabled", vibrationEnabled)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

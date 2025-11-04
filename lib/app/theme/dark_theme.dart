@@ -30,6 +30,27 @@ class AppColors {
 
   static const info = Color(0xFF21498A);
   static const onInfo = Colors.white;
+
+  // ===== Mission Colors =====
+  static const missionSelfie = Color(0xFF42A5F5); // Blue
+  static const missionPhoto = Color(0xFF26A69A); // Teal
+  static const missionRepeat = Color(0xFFAB47BC); // Purple
+  static const missionShake = Color(0xFFFF9800); // Orange
+
+  // ===== Text Colors =====
+  static const textPrimary = Colors.white; // Primary text
+  static const textSecondary = Color(0xFFB3B3B3); // Secondary text (white70)
+  static const textOnPrimary = Colors.black; // Text on primary color
+
+  // ===== Mission Execution Colors =====
+  static const cameraOverlay = Color(0x99000000); // Black with 60% opacity
+  static const cameraOverlayDim = Color(0x4D000000); // Black with 30% opacity
+  static const validationOverlay = Color(0xB3000000); // Black with 70% opacity
+
+  // ===== Progress/Status Colors =====
+  static const progressSafe = Color(0xFF4CAF50); // Green - plenty of time
+  static const progressWarning = Color(0xFFFFC107); // Yellow - running low
+  static const progressCritical = Color(0xFFEF5350); // Red - almost timeout
 }
 
 /// Dark Theme Setup
@@ -78,7 +99,7 @@ final ThemeData darkTheme = ThemeData(
   // Buttons
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
-      backgroundColor: AppColors.primaryA10,
+      backgroundColor: AppColors.primaryA20,
       foregroundColor: Colors.black, // onPrimary
       textStyle: const TextStyle(fontWeight: FontWeight.bold),
       shape: RoundedRectangleBorder(
@@ -88,20 +109,20 @@ final ThemeData darkTheme = ThemeData(
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
-      foregroundColor: AppColors.primaryA10,
-      side: const BorderSide(color: AppColors.primaryA20),
+      foregroundColor: AppColors.primaryA20,
+      side: const BorderSide(color: AppColors.primaryA30),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
     ),
   ),
   textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(foregroundColor: AppColors.primaryA10),
+    style: TextButton.styleFrom(foregroundColor: AppColors.primaryA20),
   ),
 
   // Floating Action Button
   floatingActionButtonTheme: const FloatingActionButtonThemeData(
-    backgroundColor: AppColors.primaryA10,
+    backgroundColor: AppColors.primaryA20,
     foregroundColor: Colors.black,
   ),
 

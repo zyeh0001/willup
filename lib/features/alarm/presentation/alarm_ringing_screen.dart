@@ -73,8 +73,31 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   // This enforces the mission-based alarm flow
 
   void _goToMissions() {
-    // Navigate to missions - alarm keeps playing until missions are complete
-    context.go('/missions');
+    // Get the currently ringing alarm and navigate to its first mission
+    final alarmsAsync = ref.read(alarmsProvider);
+    alarmsAsync.whenData((alarms) {
+      final now = DateTime.now();
+      final ringingAlarm = alarms.where((alarm) {
+        if (!alarm.enabled) return false;
+        if (alarm.nextTriggerAtLocal == null) return false;
+        return alarm.nextTriggerAtLocal!.isBefore(now);
+      }).firstOrNull;
+
+      if (ringingAlarm != null && ringingAlarm.missions.isNotEmpty) {
+        // Navigate to first mission execution screen
+        final firstMission = ringingAlarm.missions.first;
+        context.go(
+          '/missions/execute',
+          extra: {
+            'alarmId': ringingAlarm.id,
+            'missionRequirement': firstMission,
+          },
+        );
+      } else {
+        // No missions configured - fallback to missions list
+        context.go('/missions');
+      }
+    });
   }
 
   Future<void> _snooze() async {
@@ -96,6 +119,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
           final alarmLabel = ringingAlarm.label;
           final alarmSound = ringingAlarm.sound;
           final extraLoud = ringingAlarm.volumeRamp.enabled;
+          final vibrationEnabled = ringingAlarm.vibration.enabled;
 
           // Stop the alarm service immediately (stops sound and vibration)
           await NativeAlarmService.stopAlarmService();
@@ -161,6 +185,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
             soundUri: soundUri,
             soundLoop: soundLoop,
             extraLoud: extraLoud,
+            vibrationEnabled: vibrationEnabled,
           );
         }
       },
