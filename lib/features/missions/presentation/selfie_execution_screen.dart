@@ -31,6 +31,9 @@ class _AppLifecycleObserver extends WidgetsBindingObserver {
 
 /// Selfie Execution Screen for mission completion
 /// Handles camera preview, photo capture, and validation
+///
+/// When [previewMode] is true, the mission runs without alarm context
+/// and navigates back to missions page instead of dismissing alarm
 class SelfieExecutionScreen extends ConsumerStatefulWidget {
   const SelfieExecutionScreen({
     super.key,
@@ -39,6 +42,7 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
     this.missions,
     this.missionIndex,
     this.totalMissions,
+    this.previewMode = false,
   });
 
   final bool requireMirror;
@@ -46,6 +50,7 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
   final List<dynamic>? missions; // List of MissionRequirement
   final int? missionIndex; // Current mission index (0-based)
   final int? totalMissions; // Total number of missions for progress indicator
+  final bool previewMode; // When true, runs in preview mode without alarm dismissal
 
   @override
   ConsumerState<SelfieExecutionScreen> createState() =>
@@ -85,6 +90,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     debugPrint('   - requireMirror: ${widget.requireMirror}');
     debugPrint('   - missionIndex: ${widget.missionIndex}');
     debugPrint('   - totalMissions: ${widget.totalMissions}');
+    debugPrint('   - previewMode: ${widget.previewMode}');
 
     // Enable wakelock to prevent screen from sleeping during mission
     WakelockPlus.enable();
@@ -92,24 +98,29 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
 
     _initializeCamera();
 
-    // Pause alarm sound when mission starts
-    _pauseAlarm();
+    // Only pause alarm and set timeout in non-preview mode
+    if (!widget.previewMode) {
+      // Pause alarm sound when mission starts
+      _pauseAlarm();
 
-    // Start mission execution with NATIVE idle timer (survives app lifecycle)
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Save alarm configuration for timeout resume
-      await _saveAlarmConfigForTimeout();
+      // Start mission execution with NATIVE idle timer (survives app lifecycle)
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        // Save alarm configuration for timeout resume
+        await _saveAlarmConfigForTimeout();
 
-      // Schedule native timeout using AlarmManager
-      await NativeAlarmService.scheduleMissionTimeout(
-        alarmId: widget.alarmId,
-        timeoutSeconds: 30,
-      );
-      debugPrint('⏰ Native mission timeout scheduled - 30 seconds');
+        // Schedule native timeout using AlarmManager
+        await NativeAlarmService.scheduleMissionTimeout(
+          alarmId: widget.alarmId,
+          timeoutSeconds: 30,
+        );
+        debugPrint('⏰ Native mission timeout scheduled - 30 seconds');
 
-      // Start progress bar timer
-      _startProgressTimer();
-    });
+        // Start progress bar timer
+        _startProgressTimer();
+      });
+    } else {
+      debugPrint('🎯 Preview mode: skipping alarm pause and timeout setup');
+    }
 
     // Add lifecycle observer to check timeout on app resume
     _lifecycleObserver = _AppLifecycleObserver(onResume: _checkTimeoutOnResume);
@@ -267,17 +278,19 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
   Future<void> _resetIdleTimer() async {
     debugPrint('🔄 Resetting idle timer due to user activity');
 
-    // Cancel and reschedule native timeout
-    await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-    await NativeAlarmService.scheduleMissionTimeout(
-      alarmId: widget.alarmId,
-      timeoutSeconds: 30,
-    );
+    // Cancel and reschedule native timeout (only in non-preview mode)
+    if (!widget.previewMode) {
+      await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+      await NativeAlarmService.scheduleMissionTimeout(
+        alarmId: widget.alarmId,
+        timeoutSeconds: 30,
+      );
 
-    // Restart progress timer
-    _startProgressTimer();
+      // Restart progress timer
+      _startProgressTimer();
 
-    debugPrint('✅ Idle timer reset - 30 seconds from now');
+      debugPrint('✅ Idle timer reset - 30 seconds from now');
+    }
   }
 
   Future<void> _initializeCamera() async {
@@ -382,10 +395,12 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       }
 
       if (result.success) {
-        // Success! Cancel native timeout
-        debugPrint('✅ Validation SUCCESS! Cancelling native timeout...');
-        await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-        debugPrint('✅ Native timeout cancelled');
+        // Success! Cancel native timeout (only in non-preview mode)
+        if (!widget.previewMode) {
+          debugPrint('✅ Validation SUCCESS! Cancelling native timeout...');
+          await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+          debugPrint('✅ Native timeout cancelled');
+        }
 
         debugPrint(
           '✅ Validation successful at: ${DateTime.now()}',
@@ -482,7 +497,8 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
 
           // No more missions or no mission context - navigate to success screen
           debugPrint('✅ All missions complete! Navigating to success screen');
-          final route = '/missions/success?alarmId=${widget.alarmId}';
+          final previewParam = widget.previewMode ? '&previewMode=true' : '';
+          final route = '/missions/success?alarmId=${widget.alarmId}$previewParam';
           debugPrint('✅ Navigating to: $route');
           context.go(route);
           debugPrint('✅ context.go() called successfully');
@@ -541,8 +557,11 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     // (This happens when mission succeeds or user navigates away)
     if (!_isDisposing) {
       _isDisposing = true;
-      debugPrint('⏰ Cancelling native mission timeout from dispose');
-      NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+      // Only cancel timeout in non-preview mode
+      if (!widget.previewMode) {
+        debugPrint('⏰ Cancelling native mission timeout from dispose');
+        NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+      }
     }
 
     super.dispose();
@@ -550,9 +569,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Disable back button - user must complete mission or wait for timeout
+    // Allow back button in preview mode, disable during actual alarm mission
     return PopScope(
-      canPop: false,
+      canPop: widget.previewMode,
       child: Scaffold(
         backgroundColor: AppColors.surfaceA10,
         body: SafeArea(child: _buildBody()),
@@ -968,14 +987,17 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     );
 
     if (confirmed == true) {
-      // Cancel native timeout
-      await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+      // Cancel native timeout (only in non-preview mode)
+      if (!widget.previewMode) {
+        await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+      }
 
       // Navigate to success screen (mission bypassed)
       debugPrint('⏭️ Mission skipped after $_failedAttempts attempts');
 
       if (mounted) {
-        context.go('/missions/success?alarmId=${widget.alarmId}');
+        final previewParam = widget.previewMode ? '&previewMode=true' : '';
+        context.go('/missions/success?alarmId=${widget.alarmId}$previewParam');
       }
     }
   }

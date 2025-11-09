@@ -152,6 +152,9 @@ class MissionDetailModal extends StatelessWidget {
                     ),
                   ],
                 ),
+
+                // Bottom padding for better spacing in modal
+                const SizedBox(height: 24),
               ],
             ),
           ),

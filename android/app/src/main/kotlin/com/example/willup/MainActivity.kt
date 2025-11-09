@@ -11,6 +11,9 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -257,6 +260,11 @@ class MainActivity : FlutterActivity() {
                         cancelMissionTimeout(alarmId)
                         result.success(true)
                     }
+                    "triggerMissionVibration" -> {
+                        val durationMs = call.argument<Int>("durationMs") ?: 80
+                        triggerMissionVibration(durationMs.toLong())
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -466,5 +474,27 @@ class MainActivity : FlutterActivity() {
 
         alarmManager.cancel(pendingIntent)
         android.util.Log.d("MainActivity", "Mission timeout cancelled for $alarmId")
+    }
+
+    private fun triggerMissionVibration(durationMs: Long) {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vibratorManager.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator.vibrate(
+                VibrationEffect.createOneShot(
+                    durationMs,
+                    VibrationEffect.DEFAULT_AMPLITUDE
+                )
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(durationMs)
+        }
     }
 }

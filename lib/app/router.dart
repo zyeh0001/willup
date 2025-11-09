@@ -7,6 +7,7 @@ import 'package:willup/features/alarm/presentation/create_edit_alarm_screen.dart
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/presentation/missions_page.dart';
 import 'package:willup/features/missions/presentation/selfie_execution_screen.dart';
+import 'package:willup/features/missions/presentation/shake_execution_screen.dart';
 import 'package:willup/features/missions/presentation/mission_success_screen.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
@@ -94,9 +95,50 @@ GoRouter createRouter(WidgetRef ref) {
                   body: Center(child: Text('Voice mission not yet implemented')),
                 );
               } else if (missionRequirement is ShakeMission) {
-                // TODO: Phase 2 - Implement ShakeExecutionScreen with same multi-mission params
+                return ShakeExecutionScreen(
+                  alarmId: alarmId,
+                  targetCount: missionRequirement.targetCount,
+                  sensitivity: missionRequirement.sensitivity,
+                );
+              }
+
+              // Fallback for unknown mission types
+              return const Scaffold(
+                body: Center(child: Text('Unknown mission type')),
+              );
+            },
+          ),
+          // Preview route for testing missions without alarm context
+          GoRoute(
+            path: 'preview',
+            builder: (context, state) {
+              final extra = state.extra;
+              if (extra is! Map<String, dynamic>) {
                 return const Scaffold(
-                  body: Center(child: Text('Shake mission not yet implemented')),
+                  body: Center(child: Text('Invalid mission configuration')),
+                );
+              }
+
+              final missionRequirement = extra['missionRequirement'] as MissionRequirement;
+
+              // Route to appropriate mission execution screen in preview mode
+              if (missionRequirement is SelfieMission) {
+                return SelfieExecutionScreen(
+                  alarmId: 'preview', // Special ID for preview mode
+                  requireMirror: missionRequirement.requireMirror,
+                  previewMode: true,
+                );
+              } else if (missionRequirement is VoiceMission) {
+                // TODO: Phase 2 - Implement VoiceExecutionScreen with preview mode support
+                return const Scaffold(
+                  body: Center(child: Text('Voice mission preview not yet implemented')),
+                );
+              } else if (missionRequirement is ShakeMission) {
+                return ShakeExecutionScreen(
+                  alarmId: 'preview', // Special ID for preview mode
+                  targetCount: missionRequirement.targetCount,
+                  sensitivity: missionRequirement.sensitivity,
+                  previewMode: true,
                 );
               }
 
@@ -110,7 +152,11 @@ GoRouter createRouter(WidgetRef ref) {
             path: 'success',
             builder: (context, state) {
               final alarmId = state.uri.queryParameters['alarmId'] ?? '';
-              return MissionSuccessScreen(alarmId: alarmId);
+              final previewMode = state.uri.queryParameters['previewMode'] == 'true';
+              return MissionSuccessScreen(
+                alarmId: alarmId,
+                previewMode: previewMode,
+              );
             },
           ),
         ],
