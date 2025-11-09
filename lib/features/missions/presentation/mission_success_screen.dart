@@ -111,7 +111,7 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
 
               // Success message
               Text(
-                'Mission Complete!',
+                'All Missions Complete!',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,

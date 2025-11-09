@@ -84,13 +84,16 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       }).firstOrNull;
 
       if (ringingAlarm != null && ringingAlarm.missions.isNotEmpty) {
-        // Navigate to first mission execution screen
+        // Navigate to first mission execution screen with full mission context
         final firstMission = ringingAlarm.missions.first;
         context.go(
           '/missions/execute',
           extra: {
             'alarmId': ringingAlarm.id,
             'missionRequirement': firstMission,
+            'missions': ringingAlarm.missions, // Full mission list for progression
+            'missionIndex': 0, // Starting with first mission
+            'totalMissions': ringingAlarm.missions.length, // For progress indicator
           },
         );
       } else {

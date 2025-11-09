@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:willup/features/missions/services/brightness_analyzer.dart';
+import 'package:image/image.dart' as img;
 
 /// Validation result for selfie mission
 class ValidationResult {
@@ -75,8 +78,8 @@ class SelfieValidator {
         await faceDetector.close();
         return result;
       } else {
-        // Mirror mode: sideways angle + centered
-        final result = _validateMirrorMode(face, inputImage);
+        // Mirror mode: face size validation
+        final result = await _validateMirrorMode(face, photo, inputImage);
         await faceDetector.close();
         return result;
       }
@@ -111,36 +114,85 @@ class SelfieValidator {
     return ValidationResult(success: true);
   }
 
-  /// Validate mirror mode (front-facing with phone visible + centered)
+  /// Validate mirror mode (lenient validation with face size check)
   ///
-  /// Mirror selfies are taken by facing the mirror directly (not sideways),
-  /// so we expect a front-facing angle (Euler Y close to 0°, max 20° deviation).
-  ValidationResult _validateMirrorMode(Face face, InputImage inputImage) {
-    // Check face is front-facing (Euler Y should be close to 0° for mirror selfies)
-    // Allow up to 20° deviation for natural head positioning
-    final eulerY = face.headEulerAngleY?.abs() ?? 0.0;
-    if (eulerY > 20) {
+  /// Mirror selfies are taken in front of a mirror showing the user's reflection.
+  /// The phone often covers part of the face, and users look at the screen (not camera).
+  /// Position and expression vary widely based on mirror location and phone angle.
+  ///
+  /// Validation:
+  /// 1. Face is detected (proves person is present)
+  /// 2. Face size is reasonable (not too small, not too large)
+  Future<ValidationResult> _validateMirrorMode(
+    Face face,
+    XFile photo,
+    InputImage inputImage,
+  ) async {
+    // Get image dimensions from the photo file
+    // inputImage.metadata.size may be null or 0 on some devices
+    int imageWidth = inputImage.metadata?.size.width.toInt() ?? 0;
+    int imageHeight = inputImage.metadata?.size.height.toInt() ?? 0;
+
+    // Fallback: If metadata dimensions are invalid, decode the image to get actual size
+    if (imageWidth == 0 || imageHeight == 0) {
+      debugPrint('⚠️ InputImage metadata has invalid dimensions, decoding image file...');
+      try {
+        final bytes = await File(photo.path).readAsBytes();
+        final image = img.decodeImage(bytes);
+        if (image != null) {
+          imageWidth = image.width;
+          imageHeight = image.height;
+          debugPrint('✅ Decoded image dimensions: ${imageWidth}x$imageHeight');
+        }
+      } catch (e) {
+        debugPrint('❌ Failed to decode image: $e');
+      }
+    }
+
+    final imageArea = imageWidth * imageHeight;
+
+    // If we still couldn't get valid dimensions, skip size check
+    if (imageArea == 0) {
+      debugPrint('⚠️ Unable to determine image dimensions, skipping face size check');
+      return ValidationResult(success: true);
+    }
+
+    // Calculate face area
+    final faceWidth = face.boundingBox.width;
+    final faceHeight = face.boundingBox.height;
+    final faceArea = faceWidth * faceHeight;
+
+    // Calculate face size as percentage of image area
+    final facePercentage = (faceArea / imageArea) * 100;
+
+    debugPrint('🎯 Mirror validation - Face size check:');
+    debugPrint('   - Image size: ${imageWidth}x$imageHeight (area: $imageArea)');
+    debugPrint('   - Face bounding box: ${face.boundingBox}');
+    debugPrint('   - Face area: $faceArea');
+    debugPrint('   - Face percentage: ${facePercentage.toStringAsFixed(1)}%');
+
+    // Check if face is too small (< 1.5% of image area)
+    // Extremely lenient - only prevents completely empty frames or camera pointing at wrong place
+    if (facePercentage < 1.5) {
+      debugPrint('   ❌ Face too small (${facePercentage.toStringAsFixed(1)}% < 1.5%)');
       return ValidationResult(
         success: false,
-        errorMessage: 'Please face the mirror directly',
+        errorMessage: 'Stand closer to the mirror - your face is too small',
       );
     }
 
-    // Check horizontal centering (within 30% of image width)
-    // More lenient than selfie mode since phone is held at arm's length
-    final imageWidth = inputImage.metadata?.size.width ?? 0;
-    final faceX = face.boundingBox.center.dx;
-    final imageCenterX = imageWidth / 2;
-    final distanceFromCenter = (faceX - imageCenterX).abs();
-    final maxDistance = imageWidth * 0.30;
-
-    if (distanceFromCenter > maxDistance) {
+    // Check if face is too large (> 80% of image area)
+    // This prevents extreme close-ups where face fills entire frame
+    // Very lenient threshold - allows most natural mirror selfie compositions
+    if (facePercentage > 80.0) {
+      debugPrint('   ❌ Face too large (${facePercentage.toStringAsFixed(1)}% > 80%)');
       return ValidationResult(
         success: false,
-        errorMessage: 'Please center yourself in the frame',
+        errorMessage: 'Step back a bit - you are too close to the mirror',
       );
     }
 
+    debugPrint('   ✅ Face size validated (${facePercentage.toStringAsFixed(1)}% is within 1.5-80% range)');
     return ValidationResult(success: true);
   }
 }
