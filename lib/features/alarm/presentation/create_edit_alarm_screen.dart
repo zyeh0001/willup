@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reorderables/reorderables.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import 'package:willup/app/theme/dark_theme.dart';
@@ -18,6 +19,7 @@ import 'package:willup/features/alarm/widgets/mission_chip.dart';
 import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
 import 'package:willup/features/alarm/presentation/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
+import 'package:willup/features/missions/presentation/widgets/mission_configuration_sheet.dart';
 import 'package:willup/shared/widgets/time_picker.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
 import 'package:willup/shared/widgets/option_card.dart';
@@ -128,23 +130,32 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
   /// Generate display data for a mission requirement
   Map<String, dynamic> _generateDisplayDataForMission(
-      MissionRequirement mission) {
+    MissionRequirement mission,
+  ) {
     return mission.when(
-      selfie: (requireMirror, _, __) => {
-        'type': 'Selfie',
-        'color': AppColors.missionSelfie,
-        'icon': Icons.sentiment_satisfied_alt,
-        'name': 'Selfie',
-        'configSummary': requireMirror ? 'With mirror' : 'With smile',
-      },
-      voice: (_, __, ___, ____) => {
-        'type': 'Repeat Sentence',
-        'color': AppColors.missionRepeat,
-        'icon': Icons.mic,
-        'name': 'Repeat Sentence',
-        'configSummary': null,
-      },
-      shake: (targetCount, _, __) => {
+      selfie:
+          (requireMirror, unusedSuccessThreshold, unusedSelfieTimeoutSeconds) =>
+              {
+                'type': 'Selfie',
+                'color': AppColors.missionSelfie,
+                'icon': Icons.sentiment_satisfied_alt,
+                'name': 'Selfie',
+                'configSummary': requireMirror ? 'With mirror' : 'With smile',
+              },
+      voice:
+          (
+            unusedSimilarityThreshold,
+            unusedVoiceTimeoutSeconds,
+            unusedLocale,
+            unusedCandidateSentences,
+          ) => {
+            'type': 'Repeat Sentence',
+            'color': AppColors.missionRepeat,
+            'icon': Icons.mic,
+            'name': 'Repeat Sentence',
+            'configSummary': null,
+          },
+      shake: (targetCount, unusedShakeTimeoutSeconds, unusedSensitivity) => {
         'type': 'Shake Phone',
         'color': AppColors.missionShake,
         'icon': Icons.phone_android,
@@ -180,14 +191,35 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   }
 
   Future<void> _addMission() async {
-    final result = await context.push<Map<String, dynamic>>(
-      '/missions?selection=true',
+    if (_selectedMissions.length >= 3) {
+      return;
+    }
+
+    final missionDefinition = await _showMissionPicker();
+    if (!mounted || missionDefinition == null) {
+      return;
+    }
+
+    final result = await showMissionConfigurationSheet(
+      context: context,
+      mission: missionDefinition,
+      onTryOut: (requirement) async {
+        await context.push(
+          '/missions/preview',
+          extra: {
+            'alarmId': widget.alarm?.id ?? 'preview',
+            'missionRequirement': requirement,
+          },
+        );
+      },
     );
 
-    if (result != null && result['missionRequirement'] != null) {
+    if (result != null && mounted) {
       setState(() {
         _hasEdited = true;
-        _selectedMissions.add(result['missionRequirement'] as MissionRequirement);
+        _selectedMissions.add(
+          result['missionRequirement'] as MissionRequirement,
+        );
         _missionDisplayData.add(result['displayData'] as Map<String, dynamic>);
       });
     }
@@ -240,8 +272,8 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         : (_selectedHour == 12 ? 12 : _selectedHour + 12);
 
     // Debug: Print sound before saving
-    print('🎵 CreateEditAlarm: Saving alarm with sound: $_sound');
-    print('🎵 CreateEditAlarm: Sound type: ${_sound.runtimeType}');
+    debugPrint('🎵 CreateEditAlarm: Saving alarm with sound: $_sound');
+    debugPrint('🎵 CreateEditAlarm: Sound type: ${_sound.runtimeType}');
 
     final alarm = Alarm(
       id: widget.alarm?.id ?? const Uuid().v4(),
@@ -341,42 +373,42 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         appBar: AppBar(
           title: Text(widget.alarm == null ? 'Set Alarm' : 'Edit Alarm'),
         ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Time Selector
-                  _buildTimeSelector(),
-                  const SizedBox(height: 24),
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Time Selector
+                    _buildTimeSelector(),
+                    const SizedBox(height: 24),
 
-                  // Day Selector
-                  _buildDaySelector(),
-                  const SizedBox(height: 24),
+                    // Day Selector
+                    _buildDaySelector(),
+                    const SizedBox(height: 24),
 
-                  // Alarm Name Input
-                  _buildAlarmNameInput(),
-                  const SizedBox(height: 24),
+                    // Alarm Name Input
+                    _buildAlarmNameInput(),
+                    const SizedBox(height: 24),
 
-                  // Wake-up Missions
-                  _buildWakeupMissions(),
-                  const SizedBox(height: 24),
+                    // Wake-up Missions
+                    _buildWakeupMissions(),
+                    const SizedBox(height: 24),
 
-                  // Alarm Options
-                  _buildAlarmOptions(),
-                  const SizedBox(height: 80), // Space for fixed button
-                ],
+                    // Alarm Options
+                    _buildAlarmOptions(),
+                    const SizedBox(height: 80), // Space for fixed button
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // Save Button (Fixed at bottom)
-          FixedSaveButton(onPressed: _save),
-        ],
-      ),
+            // Save Button (Fixed at bottom)
+            FixedSaveButton(onPressed: _save),
+          ],
+        ),
       ),
     );
   }
@@ -466,20 +498,22 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        // Mission chips and add button
-        Wrap(
+        ReorderableWrap(
           spacing: 10,
           runSpacing: 12,
-          children: [
-            // Selected mission chips
-            ..._missionDisplayData.asMap().entries.map((entry) {
-              final index = entry.key;
-              final displayData = entry.value;
-              return _buildMissionChip(displayData, index);
-            }),
-            // Add mission button (only show if less than 3 missions)
-            if (_selectedMissions.length < 3) _buildAddMissionButton(),
-          ],
+          needsLongPressDraggable: true,
+          onReorder: _onMissionReorder,
+          footer: _selectedMissions.length < 3
+              ? _buildAddMissionButton()
+              : null,
+          children: List.generate(_selectedMissions.length, (index) {
+            final mission = _selectedMissions[index];
+            final displayData = _missionDisplayData[index];
+            return KeyedSubtree(
+              key: ValueKey('mission-${identityHashCode(mission)}'),
+              child: _buildMissionChip(displayData, index),
+            );
+          }),
         ),
       ],
     );
@@ -496,6 +530,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       icon: icon,
       name: name,
       configSummary: configSummary,
+      onTap: () => _editMission(index),
       onRemove: () => _removeMission(index),
     );
   }
@@ -510,6 +545,119 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       _selectedMissions.removeAt(index);
       _missionDisplayData.removeAt(index);
     });
+  }
+
+  Future<void> _editMission(int index) async {
+    final missionRequirement = _selectedMissions[index];
+    final missionDefinition = missionDefinitionFromRequirement(
+      missionRequirement,
+    );
+
+    // Fallback to missions page if definition is missing (unexpected types)
+    if (missionDefinition == null) {
+      final result = await context.push<Map<String, dynamic>>(
+        '/missions?selection=true',
+        extra: {'initialMission': missionRequirement},
+      );
+
+      if (result != null && result['missionRequirement'] != null) {
+        setState(() {
+          _hasEdited = true;
+          _selectedMissions[index] =
+              result['missionRequirement'] as MissionRequirement;
+          _missionDisplayData[index] =
+              result['displayData'] as Map<String, dynamic>;
+        });
+      }
+      return;
+    }
+
+    final result = await showMissionConfigurationSheet(
+      context: context,
+      mission: missionDefinition,
+      initialMission: missionRequirement,
+      onTryOut: (requirement) async {
+        await context.push(
+          '/missions/preview',
+          extra: {
+            'alarmId': widget.alarm?.id ?? 'preview',
+            'missionRequirement': requirement,
+          },
+        );
+      },
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _hasEdited = true;
+        _selectedMissions[index] =
+            result['missionRequirement'] as MissionRequirement;
+        _missionDisplayData[index] =
+            result['displayData'] as Map<String, dynamic>;
+      });
+    }
+  }
+
+  void _onMissionReorder(int oldIndex, int newIndex) {
+    setState(() {
+      _hasEdited = true;
+      final mission = _selectedMissions.removeAt(oldIndex);
+      final display = _missionDisplayData.removeAt(oldIndex);
+      _selectedMissions.insert(newIndex, mission);
+      _missionDisplayData.insert(newIndex, display);
+    });
+  }
+
+  Future<MissionDefinition?> _showMissionPicker() {
+    return showModalBottomSheet<MissionDefinition>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Choose a mission',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                ...missionCatalog.map((mission) {
+                  final supported = _missionSupportsConfiguration(mission);
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: mission.color.withValues(alpha: 0.15),
+                      child: Icon(mission.icon, color: mission.color),
+                    ),
+                    title: Text(mission.title),
+                    subtitle: Text(mission.description),
+                    trailing: supported
+                        ? null
+                        : const Text(
+                            'Soon',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                    enabled: supported,
+                    onTap: supported
+                        ? () => Navigator.of(sheetContext).pop(mission)
+                        : null,
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  bool _missionSupportsConfiguration(MissionDefinition mission) {
+    return mission.kind == MissionKind.selfie ||
+        mission.kind == MissionKind.shake;
   }
 
   Widget _buildAlarmOptions() {

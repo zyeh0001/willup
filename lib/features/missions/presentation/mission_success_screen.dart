@@ -56,9 +56,12 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {
         if (widget.previewMode) {
-          // Preview mode: navigate back to missions page
-          debugPrint('✅ Preview mode: navigating back to missions page');
-          context.go('/missions');
+          // Preview mode: close success screen so caller can unwind stack
+          debugPrint('✅ Preview mode: popping success screen');
+          final navigator = Navigator.of(context);
+          if (navigator.canPop()) {
+            navigator.pop(true);
+          }
         } else {
           // Normal mode: navigate to home
           debugPrint(

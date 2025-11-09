@@ -77,25 +77,21 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
     final bool hasActiveSession = state.isActive && mode != null;
     final Duration remaining = state.remaining;
 
-    return WillPopScope(
-      onWillPop: () => _handleBackNavigation(context),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) {
+          return;
+        }
+        await _attemptPopOrRedirect();
+      },
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(mode?.name ?? 'Active Session'),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            onPressed: () async {
-              final bool shouldPop = await _handleBackNavigation(context);
-              if (!shouldPop) {
-                return;
-              }
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                context.go('/');
-              }
-            },
+            onPressed: _attemptPopOrRedirect,
           ),
         ),
         body: SafeArea(
@@ -108,14 +104,10 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
                     remaining: remaining,
                     onStop: () async {
                       await controller.stop();
-                      if (!mounted) {
+                      if (!mounted || !widget.popOnStop) {
                         return;
                       }
-                      if (widget.popOnStop && Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      } else if (widget.popOnStop) {
-                        context.go('/');
-                      }
+                      _popOrGoHome();
                     },
                   )
                 : _InactiveSessionView(
@@ -129,6 +121,26 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _attemptPopOrRedirect() async {
+    final bool shouldPop = await _handleBackNavigation(context);
+    if (!mounted || !shouldPop) {
+      return;
+    }
+    _popOrGoHome();
+  }
+
+  void _popOrGoHome() {
+    if (!mounted) {
+      return;
+    }
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      context.go('/');
+    }
   }
 
   Future<bool> _handleBackNavigation(BuildContext context) async {

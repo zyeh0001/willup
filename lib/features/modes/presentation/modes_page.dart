@@ -69,7 +69,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       }
       parts.add(buffer.toString());
     } else {
-      parts.add('${minutes} min');
+      parts.add('$minutes min');
     }
     if (mode.whiteNoise) {
       parts.add('White noise');
@@ -114,7 +114,8 @@ class _ModesPageState extends ConsumerState<ModesPage> {
               )
             else ...[
               DropdownButtonFormField<String>(
-                value: selectedMode?.id,
+                key: ValueKey(selectedMode?.id ?? 'none'),
+                initialValue: selectedMode?.id,
                 items: modes
                     .map(
                       (mode) => DropdownMenuItem<String>(
@@ -162,10 +163,11 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                     const SizedBox(width: 16),
                     Builder(
                       builder: (context) {
+                        final modeToStart = selectedMode;
                         Widget button = FilledButton(
-                          onPressed: selectedMode == null || hasSession
+                          onPressed: hasSession
                               ? null
-                              : () => _startQuickStartMode(selectedMode),
+                              : () => _startQuickStartMode(modeToStart),
                           child: const Text('Start'),
                         );
                         if (hasSession) {
@@ -228,7 +230,6 @@ class _ModesPageState extends ConsumerState<ModesPage> {
         ),
       );
   }
-
 
   // UPDATED: don't repeat days; use Today/Tomorrow for single occurrence,
   // Daily • time for daily; otherwise just show the time (days are in MTWTFSS).
@@ -438,8 +439,9 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       modeSessionControllerProvider,
     );
     final permissionsAsync = ref.watch(hasAllModesPermissionsProvider);
-    final onboardingCompletedAsync =
-        ref.watch(modesPermissionOnboardingCompletedProvider);
+    final onboardingCompletedAsync = ref.watch(
+      modesPermissionOnboardingCompletedProvider,
+    );
 
     // Determine if we should show FAB (only when showing modes list)
     final shouldShowFab = permissionsAsync.maybeWhen(
@@ -598,9 +600,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                       onTap: () => _openMode(mode),
                       onScheduleToggle: (enabled) =>
                           _onScheduleToggle(mode, enabled),
-                      onDelete: mode.isBuiltIn
-                          ? null
-                          : () => _deleteMode(mode),
+                      onDelete: mode.isBuiltIn ? null : () => _deleteMode(mode),
                     ),
                   );
                   if (index != modes.length - 1) {
@@ -773,9 +773,9 @@ class _ActiveBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.4)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(
         'Active',

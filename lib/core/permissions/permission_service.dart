@@ -4,6 +4,8 @@
 /// Replaces feature-specific permission services with a centralized approach.
 library;
 
+import 'dart:developer' as developer;
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/services/app_blocker_channel.dart' as app_blocker;
@@ -21,9 +23,8 @@ import 'package:willup/features/modes/domain/permission_snapshot.dart' as modes;
 /// - Tracking onboarding completion per feature
 /// - Managing permission state
 class PermissionService {
-  PermissionService({
-    PermissionManager? permissionManager,
-  }) : _permissionManager = permissionManager ?? _createDefaultManager();
+  PermissionService({PermissionManager? permissionManager})
+    : _permissionManager = permissionManager ?? _createDefaultManager();
 
   final PermissionManager _permissionManager;
 
@@ -32,9 +33,7 @@ class PermissionService {
 
   /// Create default permission manager with all app permission steps
   static PermissionManager _createDefaultManager() {
-    return PermissionManager(
-      permissionSteps: _allPermissionSteps,
-    );
+    return PermissionManager(permissionSteps: _allPermissionSteps);
   }
 
   /// All permission steps used across the app
@@ -43,7 +42,8 @@ class PermissionService {
     PermissionStep(
       key: PermissionKeys.alarmNotification,
       title: 'Notifications',
-      description: 'Allow WillUp to trigger alarms even when the app is closed.',
+      description:
+          'Allow WillUp to trigger alarms even when the app is closed.',
       type: PermissionType.runtime,
     ),
     PermissionStep(
@@ -56,7 +56,8 @@ class PermissionService {
     PermissionStep(
       key: PermissionKeys.camera,
       title: 'Camera access',
-      description: 'Required for mirror selfie mission to verify you\'re awake.',
+      description:
+          'Required for mirror selfie mission to verify you\'re awake.',
       type: PermissionType.runtime,
     ),
     PermissionStep(
@@ -90,6 +91,10 @@ class PermissionService {
     ),
   ];
 
+  static void _permissionLog(String message) {
+    developer.log(message, name: 'PermissionService');
+  }
+
   // ============================================================================
   // PERMISSION CHECKING
   // ============================================================================
@@ -99,8 +104,9 @@ class PermissionService {
   /// Returns a snapshot showing which permissions are granted/denied.
   Future<PermissionSnapshot> checkPermissions(List<String> keys) async {
     // Check if all keys are app blocker permissions
-    final bool allAppBlocker = keys.every((key) =>
-      PermissionKeys.appBlockerPermissions.contains(key));
+    final bool allAppBlocker = keys.every(
+      (key) => PermissionKeys.appBlockerPermissions.contains(key),
+    );
 
     if (allAppBlocker && keys.isNotEmpty) {
       // Use native Android channel for app blocker permissions
@@ -112,25 +118,31 @@ class PermissionService {
   }
 
   /// Check app blocker permissions via native Android channel
-  Future<PermissionSnapshot> _checkAppBlockerPermissions(List<String> keys) async {
-    print('[PermissionService] Checking app blocker permissions: $keys');
+  Future<PermissionSnapshot> _checkAppBlockerPermissions(
+    List<String> keys,
+  ) async {
+    _permissionLog('Checking app blocker permissions: $keys');
     final channel = app_blocker.AppBlockerChannel();
     try {
-      final modes.PermissionSnapshot modesSnapshot = await channel.checkPermissions();
-      print('[PermissionService] Native check result: usage=${modesSnapshot.usageAccessGranted}, notification=${modesSnapshot.notificationListenerGranted}, accessibility=${modesSnapshot.accessibilityGranted}');
+      final modes.PermissionSnapshot modesSnapshot = await channel
+          .checkPermissions();
+      _permissionLog(
+        'Native check result: usage=${modesSnapshot.usageAccessGranted}, notification=${modesSnapshot.notificationListenerGranted}, accessibility=${modesSnapshot.accessibilityGranted}',
+      );
 
       // Convert modes snapshot to shared format
-      return PermissionSnapshot(granted: {
-        PermissionKeys.usageAccess: modesSnapshot.usageAccessGranted,
-        PermissionKeys.notificationListener: modesSnapshot.notificationListenerGranted,
-        PermissionKeys.accessibility: modesSnapshot.accessibilityGranted,
-      });
+      return PermissionSnapshot(
+        granted: {
+          PermissionKeys.usageAccess: modesSnapshot.usageAccessGranted,
+          PermissionKeys.notificationListener:
+              modesSnapshot.notificationListenerGranted,
+          PermissionKeys.accessibility: modesSnapshot.accessibilityGranted,
+        },
+      );
     } catch (e) {
-      print('[PermissionService] Error checking app blocker permissions: $e');
+      _permissionLog('Error checking app blocker permissions: $e');
       // Return all denied on error
-      return PermissionSnapshot(granted: {
-        for (final key in keys) key: false,
-      });
+      return PermissionSnapshot(granted: {for (final key in keys) key: false});
     }
   }
 
@@ -160,12 +172,11 @@ class PermissionService {
   ///
   /// Opens system dialogs or settings as appropriate for each permission type.
   /// Returns updated snapshot and list of still-missing keys.
-  Future<PermissionRequestResult> requestPermissions(
-    List<String> keys,
-  ) async {
+  Future<PermissionRequestResult> requestPermissions(List<String> keys) async {
     // Check if all keys are app blocker permissions
-    final bool allAppBlocker = keys.every((key) =>
-      PermissionKeys.appBlockerPermissions.contains(key));
+    final bool allAppBlocker = keys.every(
+      (key) => PermissionKeys.appBlockerPermissions.contains(key),
+    );
 
     if (allAppBlocker && keys.isNotEmpty) {
       // Use native Android channel for app blocker permissions
@@ -181,15 +192,14 @@ class PermissionService {
       return granted == null || !granted;
     }).toList();
 
-    return PermissionRequestResult(
-      snapshot: snapshot,
-      missing: missing,
-    );
+    return PermissionRequestResult(snapshot: snapshot, missing: missing);
   }
 
   /// Request app blocker permissions via native Android channel
-  Future<PermissionRequestResult> _requestAppBlockerPermissions(List<String> keys) async {
-    print('[PermissionService] Requesting app blocker permissions: $keys');
+  Future<PermissionRequestResult> _requestAppBlockerPermissions(
+    List<String> keys,
+  ) async {
+    _permissionLog('Requesting app blocker permissions: $keys');
     final channel = app_blocker.AppBlockerChannel();
     try {
       // Map namespaced keys to legacy keys for native channel
@@ -206,29 +216,35 @@ class PermissionService {
         }
       }).toList();
 
-      print('[PermissionService] Mapped to legacy keys: $legacyKeys');
-      final app_blocker.PermissionRequestResult result = await channel.requestPermissions(legacyKeys);
-      print('[PermissionService] Native result - missing: ${result.missing}');
-      print('[PermissionService] Native result - granted: usage=${result.snapshot.usageAccessGranted}, notification=${result.snapshot.notificationListenerGranted}, accessibility=${result.snapshot.accessibilityGranted}');
+      _permissionLog('Mapped to legacy keys: $legacyKeys');
+      final app_blocker.PermissionRequestResult result = await channel
+          .requestPermissions(legacyKeys);
+      _permissionLog('Native result - missing: ${result.missing}');
+      _permissionLog(
+        'Native result - granted: usage=${result.snapshot.usageAccessGranted}, notification=${result.snapshot.notificationListenerGranted}, accessibility=${result.snapshot.accessibilityGranted}',
+      );
 
       // Convert modes snapshot to shared format
-      final sharedSnapshot = PermissionSnapshot(granted: {
-        PermissionKeys.usageAccess: result.snapshot.usageAccessGranted,
-        PermissionKeys.notificationListener: result.snapshot.notificationListenerGranted,
-        PermissionKeys.accessibility: result.snapshot.accessibilityGranted,
-      });
+      final sharedSnapshot = PermissionSnapshot(
+        granted: {
+          PermissionKeys.usageAccess: result.snapshot.usageAccessGranted,
+          PermissionKeys.notificationListener:
+              result.snapshot.notificationListenerGranted,
+          PermissionKeys.accessibility: result.snapshot.accessibilityGranted,
+        },
+      );
 
       return PermissionRequestResult(
         snapshot: sharedSnapshot,
         missing: result.missing,
       );
     } catch (e) {
-      print('[PermissionService] Error requesting app blocker permissions: $e');
+      _permissionLog('Error requesting app blocker permissions: $e');
       // Return all denied on error
       return PermissionRequestResult(
-        snapshot: PermissionSnapshot(granted: {
-          for (final key in keys) key: false,
-        }),
+        snapshot: PermissionSnapshot(
+          granted: {for (final key in keys) key: false},
+        ),
         missing: keys,
       );
     }
@@ -242,10 +258,7 @@ class PermissionService {
     final missingKeys = currentSnapshot.missingKeys;
 
     if (missingKeys.isEmpty) {
-      return PermissionRequestResult(
-        snapshot: currentSnapshot,
-        missing: [],
-      );
+      return PermissionRequestResult(snapshot: currentSnapshot, missing: []);
     }
 
     return await requestPermissions(missingKeys);
@@ -269,8 +282,10 @@ class PermissionService {
   }
 
   /// Mark feature permission onboarding as completed
-  Future<void> setFeatureOnboarded(String featureKey,
-      {bool completed = true}) async {
+  Future<void> setFeatureOnboarded(
+    String featureKey, {
+    bool completed = true,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('$_onboardingPrefix$featureKey', completed);
   }
@@ -316,7 +331,9 @@ class PermissionService {
 
   /// Get permission steps for specific permission keys
   List<PermissionStep> getPermissionSteps(List<String> keys) {
-    return _allPermissionSteps.where((step) => keys.contains(step.key)).toList();
+    return _allPermissionSteps
+        .where((step) => keys.contains(step.key))
+        .toList();
   }
 
   /// Get basic alarm permission steps

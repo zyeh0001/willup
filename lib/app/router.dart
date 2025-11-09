@@ -59,100 +59,81 @@ GoRouter createRouter(WidgetRef ref) {
       GoRoute(
         path: '/missions',
         builder: (context, state) {
-          final selectionMode = state.uri.queryParameters['selection'] == 'true';
-          return MissionsPage(selectionMode: selectionMode);
+          final selectionMode =
+              state.uri.queryParameters['selection'] == 'true';
+          MissionRequirement? initialMission;
+          final extra = state.extra;
+          if (extra is Map<String, dynamic>) {
+            final candidate = extra['initialMission'];
+            if (candidate is MissionRequirement) {
+              initialMission = candidate;
+            }
+          }
+          return MissionsPage(
+            selectionMode: selectionMode,
+            initialMission: initialMission,
+          );
         },
         routes: [
           GoRoute(
             path: 'execute',
-            builder: (context, state) {
-              final extra = state.extra;
-              if (extra is! Map<String, dynamic>) {
-                return const Scaffold(
-                  body: Center(child: Text('Invalid mission configuration')),
-                );
-              }
-
-              final alarmId = extra['alarmId'] as String;
-              final missionRequirement = extra['missionRequirement'] as MissionRequirement;
-              final missions = extra['missions'] as List<dynamic>?; // Optional mission list for multi-mission progression
-              final missionIndex = extra['missionIndex'] as int?; // Current mission index (0-based)
-              final totalMissions = extra['totalMissions'] as int?; // Total mission count for progress display
-
-              // Route to appropriate mission execution screen based on type
-              // All mission types support multi-mission progression via missions/missionIndex/totalMissions params
-              if (missionRequirement is SelfieMission) {
-                return SelfieExecutionScreen(
-                  alarmId: alarmId,
-                  requireMirror: missionRequirement.requireMirror,
-                  missions: missions,
-                  missionIndex: missionIndex,
-                  totalMissions: totalMissions,
-                );
-              } else if (missionRequirement is VoiceMission) {
-                // TODO: Phase 2 - Implement VoiceExecutionScreen with same multi-mission params
-                return const Scaffold(
-                  body: Center(child: Text('Voice mission not yet implemented')),
-                );
-              } else if (missionRequirement is ShakeMission) {
-                return ShakeExecutionScreen(
-                  alarmId: alarmId,
-                  targetCount: missionRequirement.targetCount,
-                  sensitivity: missionRequirement.sensitivity,
-                );
-              }
-
-              // Fallback for unknown mission types
-              return const Scaffold(
-                body: Center(child: Text('Unknown mission type')),
-              );
-            },
+            builder: (context, state) => _buildMissionExecutionScreen(
+              context,
+              state,
+              previewMode: false,
+            ),
           ),
-          // Preview route for testing missions without alarm context
+          GoRoute(
+            path: 'execute/selfie',
+            builder: (context, state) => _buildMissionExecutionScreen(
+              context,
+              state,
+              previewMode: false,
+            ),
+          ),
+          GoRoute(
+            path: 'execute/shake',
+            builder: (context, state) => _buildMissionExecutionScreen(
+              context,
+              state,
+              previewMode: false,
+            ),
+          ),
+          GoRoute(
+            path: 'execute/voice',
+            builder: (context, state) => _buildMissionExecutionScreen(
+              context,
+              state,
+              previewMode: false,
+            ),
+          ),
+          // Preview routes for testing missions without alarm context
           GoRoute(
             path: 'preview',
-            builder: (context, state) {
-              final extra = state.extra;
-              if (extra is! Map<String, dynamic>) {
-                return const Scaffold(
-                  body: Center(child: Text('Invalid mission configuration')),
-                );
-              }
-
-              final missionRequirement = extra['missionRequirement'] as MissionRequirement;
-
-              // Route to appropriate mission execution screen in preview mode
-              if (missionRequirement is SelfieMission) {
-                return SelfieExecutionScreen(
-                  alarmId: 'preview', // Special ID for preview mode
-                  requireMirror: missionRequirement.requireMirror,
-                  previewMode: true,
-                );
-              } else if (missionRequirement is VoiceMission) {
-                // TODO: Phase 2 - Implement VoiceExecutionScreen with preview mode support
-                return const Scaffold(
-                  body: Center(child: Text('Voice mission preview not yet implemented')),
-                );
-              } else if (missionRequirement is ShakeMission) {
-                return ShakeExecutionScreen(
-                  alarmId: 'preview', // Special ID for preview mode
-                  targetCount: missionRequirement.targetCount,
-                  sensitivity: missionRequirement.sensitivity,
-                  previewMode: true,
-                );
-              }
-
-              // Fallback for unknown mission types
-              return const Scaffold(
-                body: Center(child: Text('Unknown mission type')),
-              );
-            },
+            builder: (context, state) =>
+                _buildMissionExecutionScreen(context, state, previewMode: true),
+          ),
+          GoRoute(
+            path: 'preview/selfie',
+            builder: (context, state) =>
+                _buildMissionExecutionScreen(context, state, previewMode: true),
+          ),
+          GoRoute(
+            path: 'preview/shake',
+            builder: (context, state) =>
+                _buildMissionExecutionScreen(context, state, previewMode: true),
+          ),
+          GoRoute(
+            path: 'preview/voice',
+            builder: (context, state) =>
+                _buildMissionExecutionScreen(context, state, previewMode: true),
           ),
           GoRoute(
             path: 'success',
             builder: (context, state) {
               final alarmId = state.uri.queryParameters['alarmId'] ?? '';
-              final previewMode = state.uri.queryParameters['previewMode'] == 'true';
+              final previewMode =
+                  state.uri.queryParameters['previewMode'] == 'true';
               return MissionSuccessScreen(
                 alarmId: alarmId,
                 previewMode: previewMode,
@@ -242,6 +223,66 @@ ModeSessionEntry? _parseSessionEntry(String? source) {
     default:
       return null;
   }
+}
+
+Widget _buildMissionExecutionScreen(
+  BuildContext context,
+  GoRouterState state, {
+  required bool previewMode,
+}) {
+  final extra = state.extra;
+  if (extra is! Map<String, dynamic>) {
+    return const Scaffold(
+      body: Center(child: Text('Invalid mission configuration')),
+    );
+  }
+
+  final missionRequirement = extra['missionRequirement'] as MissionRequirement?;
+  if (missionRequirement == null) {
+    return const Scaffold(
+      body: Center(child: Text('Missing mission configuration')),
+    );
+  }
+
+  final missions = (extra['missions'] as List?)?.cast<MissionRequirement>();
+  final missionIndex = extra['missionIndex'] as int?;
+  final totalMissions = extra['totalMissions'] as int?;
+  final alarmId =
+      (extra['alarmId'] as String?) ?? (previewMode ? 'preview' : null);
+
+  if (alarmId == null) {
+    return const Scaffold(
+      body: Center(child: Text('Missing alarm identifier')),
+    );
+  }
+
+  if (missionRequirement is SelfieMission) {
+    return SelfieExecutionScreen(
+      alarmId: alarmId,
+      requireMirror: missionRequirement.requireMirror,
+      missions: missions,
+      missionIndex: missionIndex,
+      totalMissions: totalMissions,
+      previewMode: previewMode,
+    );
+  } else if (missionRequirement is ShakeMission) {
+    return ShakeExecutionScreen(
+      alarmId: alarmId,
+      targetCount: missionRequirement.targetCount,
+      sensitivity: missionRequirement.sensitivity,
+      missions: missions,
+      missionIndex: missionIndex,
+      totalMissions: totalMissions,
+      previewMode: previewMode,
+    );
+  } else if (missionRequirement is VoiceMission) {
+    // TODO: Phase 2 - Implement VoiceExecutionScreen with same multi-mission params
+    return const Scaffold(
+      body: Center(child: Text('Voice mission not yet implemented')),
+    );
+  }
+
+  return const Scaffold(body: Center(child: Text('Unknown mission type')));
 }
 
 class _MissingModeScreen extends StatelessWidget {

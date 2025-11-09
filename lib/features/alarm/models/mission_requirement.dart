@@ -21,7 +21,7 @@ abstract class MissionRequirement with _$MissionRequirement {
   const factory MissionRequirement.shake({
     @Default(50) int targetCount, // Number of shakes required
     @Default(30) int inactivityTimeoutSeconds,
-    @Default(2.5) double sensitivity, // Shake detection sensitivity
+    @Default(1.6) double sensitivity, // Shake detection sensitivity
   }) = ShakeMission;
 
   factory MissionRequirement.fromJson(Map<String, dynamic> json) =>

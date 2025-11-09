@@ -10,6 +10,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/core/services/vibration_service.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
+import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/features/missions/services/shake_detector_service.dart';
 
 /// Lifecycle observer to check timeout on app resume
@@ -36,14 +38,20 @@ class ShakeExecutionScreen extends ConsumerStatefulWidget {
     super.key,
     required this.alarmId,
     required this.targetCount,
-    this.sensitivity = 2.5,
+    this.sensitivity = 1.6,
     this.previewMode = false,
+    this.missions,
+    this.missionIndex,
+    this.totalMissions,
   });
 
   final String alarmId;
   final int targetCount;
   final double sensitivity;
   final bool previewMode;
+  final List<MissionRequirement>? missions;
+  final int? missionIndex;
+  final int? totalMissions;
 
   @override
   ConsumerState<ShakeExecutionScreen> createState() =>
@@ -53,12 +61,15 @@ class ShakeExecutionScreen extends ConsumerStatefulWidget {
 class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     with SingleTickerProviderStateMixin {
   final ShakeDetectorService _shakeDetector = ShakeDetectorService();
+  final MissionOrchestrator _orchestrator = MissionOrchestrator();
 
   int _currentShakeCount = 0;
   late AnimationController _shakeAnimationController;
   late Animation<double> _shakeAnimation;
   late _AppLifecycleObserver _lifecycleObserver;
   bool _isDisposing = false;
+  bool _navigatingToNextMission = false;
+  bool _showingIntermediateSuccess = false;
 
   // Idle timer progress tracking
   double _timeoutProgress = 0.0; // 0.0 to 1.0 (1.0 = timeout)
@@ -74,6 +85,8 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     debugPrint('   - targetCount: ${widget.targetCount}');
     debugPrint('   - sensitivity: ${widget.sensitivity}');
     debugPrint('   - previewMode: ${widget.previewMode}');
+    debugPrint('   - missionIndex: ${widget.missionIndex}');
+    debugPrint('   - totalMissions: ${widget.totalMissions}');
 
     // Enable wakelock to prevent screen from sleeping during mission
     WakelockPlus.enable();
@@ -286,13 +299,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
       }
     }
 
-    // Navigate to success screen
-    if (mounted) {
-      final previewParam = widget.previewMode ? '&previewMode=true' : '';
-      final route = '/missions/success?alarmId=${widget.alarmId}$previewParam';
-      debugPrint('✅ Navigating to: $route');
-      context.go(route);
-    }
+    await _handleMissionCompletion(showIntermediateSuccess: true);
   }
 
   @override
@@ -317,7 +324,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     debugPrint('⏰ Wakelock disabled');
 
     // Cancel timeout (only in non-preview mode)
-    if (!widget.previewMode) {
+    if (!widget.previewMode && !_navigatingToNextMission) {
       NativeAlarmService.cancelMissionTimeout(widget.alarmId);
     }
 
@@ -440,10 +447,115 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                 ),
               ),
             ),
+            if (_showingIntermediateSuccess)
+              Positioned.fill(
+                child: Container(
+                  color: AppColors.success,
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.check_circle,
+                          size: 80,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Mission Complete!',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _handleMissionCompletion({
+    required bool showIntermediateSuccess,
+  }) async {
+    if (!mounted || _isDisposing) return;
+
+    final missions = widget.missions;
+    final currentIndex = widget.missionIndex;
+
+    if (missions != null && currentIndex != null) {
+      final isLastMission = _orchestrator.isLastMission(missions, currentIndex);
+      if (!isLastMission) {
+        final nextMission = _orchestrator.getNextMission(missions, currentIndex);
+        if (nextMission != null) {
+          _navigatingToNextMission = true;
+          if (showIntermediateSuccess) {
+            setState(() {
+              _showingIntermediateSuccess = true;
+            });
+
+            await Future.delayed(const Duration(milliseconds: 1500));
+            if (!mounted || _isDisposing) return;
+          }
+
+          _navigateToNextMission(
+            mission: nextMission,
+            nextIndex: currentIndex + 1,
+            missions: missions,
+          );
+          return;
+        }
+      }
+    }
+
+    await _navigateToSuccessScreen();
+  }
+
+  void _navigateToNextMission({
+    required MissionRequirement mission,
+    required int nextIndex,
+    required List<MissionRequirement> missions,
+  }) {
+    if (!mounted || _isDisposing) return;
+
+    final route = _orchestrator.getMissionExecutionRoute(mission);
+    final total = widget.totalMissions ?? missions.length;
+
+    context.pushReplacement(
+      route,
+      extra: {
+        'alarmId': widget.alarmId,
+        'missionRequirement': mission,
+        'missions': missions,
+        'missionIndex': nextIndex,
+        'totalMissions': total,
+      },
+    );
+  }
+
+  Future<void> _navigateToSuccessScreen() async {
+    if (!mounted || _isDisposing) return;
+
+    final previewParam = widget.previewMode ? '&previewMode=true' : '';
+    final route = '/missions/success?alarmId=${widget.alarmId}$previewParam';
+    debugPrint('✅ Navigating to: $route');
+
+    if (widget.previewMode) {
+      await context.push(route);
+      if (!mounted || _isDisposing) return;
+
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop();
+      }
+      return;
+    }
+
+    context.go(route);
   }
 
   /// Build thin timeout progress bar at top edge

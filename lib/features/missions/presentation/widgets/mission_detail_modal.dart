@@ -165,25 +165,25 @@ class MissionDetailModal extends StatelessWidget {
 }
 
 /// Helper function to show the mission detail modal
-Future<void> showMissionDetailModal({
+Future<T?> showMissionDetailModal<T>({
   required BuildContext context,
   required IconData exampleIcon,
   required String title,
   Widget? configurationWidget,
-  required VoidCallback onTryOut,
-  required VoidCallback onSave,
+  required void Function(BuildContext bottomSheetContext) onTryOut,
+  required void Function(BuildContext bottomSheetContext) onSave,
   Color? iconColor,
 }) {
-  return showModalBottomSheet(
+  return showModalBottomSheet<T>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) => MissionDetailModal(
+    builder: (sheetContext) => MissionDetailModal(
       exampleIcon: exampleIcon,
       title: title,
       configurationWidget: configurationWidget,
-      onTryOut: onTryOut,
-      onSave: onSave,
+      onTryOut: () => onTryOut(sheetContext),
+      onSave: () => onSave(sheetContext),
       iconColor: iconColor,
     ),
   );

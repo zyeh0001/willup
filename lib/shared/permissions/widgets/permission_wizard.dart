@@ -62,7 +62,6 @@ Future<bool?> showPermissionWizard({
 /// Generic widget for setting up permissions across different features.
 class _PermissionWizard extends StatefulWidget {
   const _PermissionWizard({
-    super.key,
     required this.steps,
     required this.initialSnapshot,
     required this.requestPermissions,
@@ -223,9 +222,8 @@ class _PermissionWizardState extends State<_PermissionWizard>
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
-                        color: theme.colorScheme.surfaceVariant.withOpacity(
-                          0.2,
-                        ),
+                        color: theme.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.2),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -342,7 +340,7 @@ class _PermissionWizardState extends State<_PermissionWizard>
       }
       // Log error for debugging but don't show to user - it's normal for permissions
       // to still be missing if user didn't grant them in settings
-      print('[PermissionWizard] Error refreshing permissions: $e');
+      debugPrint('[PermissionWizard] Error refreshing permissions: $e');
       setState(() {
         _processing = false;
       });

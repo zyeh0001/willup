@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
+import 'package:willup/features/missions/services/mission_orchestrator.dart';
 
 class AlarmRingingScreen extends ConsumerStatefulWidget {
   const AlarmRingingScreen({super.key});
@@ -84,16 +85,23 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       }).firstOrNull;
 
       if (ringingAlarm != null && ringingAlarm.missions.isNotEmpty) {
-        // Navigate to first mission execution screen with full mission context
+        final orchestrator = MissionOrchestrator();
         final firstMission = ringingAlarm.missions.first;
+        final missionRoute = orchestrator.getMissionExecutionRoute(
+          firstMission,
+        );
+
+        // Navigate to first mission execution screen with full mission context
         context.go(
-          '/missions/execute',
+          missionRoute,
           extra: {
             'alarmId': ringingAlarm.id,
             'missionRequirement': firstMission,
-            'missions': ringingAlarm.missions, // Full mission list for progression
+            'missions':
+                ringingAlarm.missions, // Full mission list for progression
             'missionIndex': 0, // Starting with first mission
-            'totalMissions': ringingAlarm.missions.length, // For progress indicator
+            'totalMissions':
+                ringingAlarm.missions.length, // For progress indicator
           },
         );
       } else {
@@ -219,10 +227,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
         final remaining =
             ringingAlarm.snooze.maxCount - ringingAlarm.currentSnoozeCount;
-        return {
-          'enabled': true,
-          'canSnooze': remaining > 0,
-        };
+        return {'enabled': true, 'canSnooze': remaining > 0};
       },
       orElse: () => {'enabled': false, 'canSnooze': false},
     );
@@ -370,7 +375,6 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 24),
                           label: const Text('Start Mission'),
                         ),
                       ),
@@ -393,7 +397,6 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            icon: const Icon(Icons.snooze, size: 24),
                             label: const Text('Snooze'),
                           ),
                         ),

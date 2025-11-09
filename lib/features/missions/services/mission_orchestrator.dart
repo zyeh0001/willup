@@ -8,7 +8,7 @@ import 'package:willup/features/alarm/models/mission_requirement.dart';
 ///
 /// 1. Accept these constructor parameters:
 ///    - alarmId: String
-///    - missions: List<dynamic>? (for multi-mission support)
+///    - missions: `List<dynamic>?` (for multi-mission support)
 ///    - missionIndex: int? (current mission index, 0-based)
 ///    - totalMissions: int? (for progress display)
 ///    - [mission-specific params like requireMirror, targetCount, etc.]
@@ -22,7 +22,8 @@ import 'package:willup/features/alarm/models/mission_requirement.dart';
 ///    c. If NOT last mission:
 ///       - Show intermediate success overlay (green checkmark, 1.5 seconds)
 ///       - Get next mission using MissionOrchestrator.getNextMission()
-///       - Navigate using context.pushReplacement('/missions/execute', extra: {...})
+///       - Navigate using `context.pushReplacement(route, extra: {...})`
+///         where `route = MissionOrchestrator().getMissionExecutionRoute(nextMission)`
 ///       - Pass updated missionIndex (currentIndex + 1)
 ///    d. If last mission:
 ///       - Navigate to final success screen: context.go('/missions/success?alarmId=...')
@@ -50,10 +51,7 @@ class MissionOrchestrator {
   }
 
   /// Check if the current mission is the last one in the sequence
-  bool isLastMission(
-    List<MissionRequirement> missions,
-    int currentIndex,
-  ) {
+  bool isLastMission(List<MissionRequirement> missions, int currentIndex) {
     return currentIndex == missions.length - 1;
   }
 

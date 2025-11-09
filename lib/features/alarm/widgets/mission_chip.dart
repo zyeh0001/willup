@@ -18,6 +18,7 @@ class MissionChip extends StatelessWidget {
 
   /// Callback when remove button is tapped
   final VoidCallback? onRemove;
+  final VoidCallback? onTap;
 
   const MissionChip({
     super.key,
@@ -26,65 +27,58 @@ class MissionChip extends StatelessWidget {
     required this.name,
     this.configSummary,
     this.onRemove,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: color.withValues(alpha: 0.4),
-          width: 1.5,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.4), width: 1.5),
         ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: color,
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                name,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  name,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+                if (configSummary != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    configSummary!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.surfaceA60,
+                      fontSize: 11,
                       height: 1.2,
                     ),
-              ),
-              if (configSummary != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  configSummary!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.surfaceA60,
-                        fontSize: 11,
-                        height: 1.2,
-                      ),
-                ),
+                  ),
+                ],
               ],
-            ],
-          ),
-          if (onRemove != null) ...[
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: onRemove,
-              child: Icon(
-                Icons.close,
-                size: 18,
-                color: AppColors.surfaceA60,
-              ),
             ),
+            if (onRemove != null) ...[
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: onRemove,
+                child: Icon(Icons.close, size: 18, color: AppColors.surfaceA60),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -113,26 +107,19 @@ class AddMissionButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceA20,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: AppColors.surfaceA40,
-            width: 1.5,
-          ),
+          border: Border.all(color: AppColors.surfaceA40, width: 1.5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.add,
-              size: 20,
-              color: AppColors.surfaceA60,
-            ),
+            Icon(Icons.add, size: 20, color: AppColors.surfaceA60),
             const SizedBox(width: 4),
             Text(
               label,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.surfaceA60,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: AppColors.surfaceA60,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),

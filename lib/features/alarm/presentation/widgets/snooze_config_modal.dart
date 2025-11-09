@@ -113,7 +113,8 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
             Text('Snooze Duration', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
-              value: _intervalMinutes,
+              key: ValueKey(_intervalMinutes),
+              initialValue: _intervalMinutes,
               items: _availableIntervals
                   .map(
                     (interval) => DropdownMenuItem<int>(

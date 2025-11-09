@@ -4,6 +4,8 @@
 /// Abstracts platform-specific permission request mechanisms.
 library;
 
+import 'dart:developer' as developer;
+
 import 'package:permission_handler/permission_handler.dart'
     as permission_handler;
 import 'package:willup/core/permissions/permission_keys.dart';
@@ -37,11 +39,16 @@ abstract class IPermissionManager {
 
 /// Implementation of IPermissionManager using permission_handler package
 class PermissionManager implements IPermissionManager {
+  void _log(String message) {
+    developer.log(message, name: 'PermissionManager');
+  }
+
   /// Map of permission keys to permission_handler Permission objects
   /// Uses namespaced keys from PermissionKeys for consistency
   final Map<String, permission_handler.Permission> _permissionMap = {
     // Alarm permissions
-    PermissionKeys.alarmNotification: permission_handler.Permission.notification,
+    PermissionKeys.alarmNotification:
+        permission_handler.Permission.notification,
     PermissionKeys.exactAlarm: permission_handler.Permission.scheduleExactAlarm,
 
     // Mission permissions
@@ -50,8 +57,10 @@ class PermissionManager implements IPermissionManager {
 
     // App blocker permissions (Android-specific special settings)
     PermissionKeys.usageAccess: permission_handler.Permission.systemAlertWindow,
-    PermissionKeys.notificationListener: permission_handler.Permission.systemAlertWindow,
-    PermissionKeys.accessibility: permission_handler.Permission.systemAlertWindow,
+    PermissionKeys.notificationListener:
+        permission_handler.Permission.systemAlertWindow,
+    PermissionKeys.accessibility:
+        permission_handler.Permission.systemAlertWindow,
 
     // Legacy keys for backward compatibility with modes feature
     'usage': permission_handler.Permission.systemAlertWindow,
@@ -122,25 +131,25 @@ class PermissionManager implements IPermissionManager {
 
   /// Request a runtime permission using permission_handler
   Future<void> _requestRuntimePermission(String key) async {
-    print('[PermissionManager] Requesting runtime permission: $key');
+    _log('Requesting runtime permission: $key');
     final permission = _permissionMap[key];
     if (permission == null) {
-      print('[PermissionManager] ERROR: Permission not found in map for key: $key');
+      _log('ERROR: Permission not found in map for key: $key');
       return;
     }
 
     // Check current status first
     final status = await permission.status;
-    print('[PermissionManager] Current status for $key: $status');
+    _log('Current status for $key: $status');
 
     // If already granted, nothing to do
     if (status.isGranted) {
-      print('[PermissionManager] Permission already granted: $key');
+      _log('Permission already granted: $key');
       return;
     }
 
     if (status.isPermanentlyDenied) {
-      print('[PermissionManager] Permission permanently denied, opening settings: $key');
+      _log('Permission permanently denied, opening settings: $key');
       await permission_handler.openAppSettings();
       return;
     }
@@ -148,9 +157,9 @@ class PermissionManager implements IPermissionManager {
     // Request the permission via system dialog. Permission handler reports
     // `denied` on first check, so we must always attempt the runtime request
     // before redirecting the user to settings.
-    print('[PermissionManager] Requesting via system dialog: $key');
+    _log('Requesting via system dialog: $key');
     final result = await permission.request();
-    print('[PermissionManager] System dialog result for $key: $result');
+    _log('System dialog result for $key: $result');
 
     if (result.isGranted) {
       return;
@@ -162,28 +171,28 @@ class PermissionManager implements IPermissionManager {
         result.isPermanentlyDenied ||
         result.isRestricted ||
         result.isLimited) {
-      print('[PermissionManager] Permission still missing after dialog, opening settings: $key');
+      _log('Permission still missing after dialog, opening settings: $key');
       await permission_handler.openAppSettings();
     }
   }
 
   /// Open special settings for platform-specific permissions
   Future<void> _openSpecialSettings(String key) async {
-    print('[PermissionManager] Opening special settings for: $key');
+    _log('Opening special settings for: $key');
     final permission = _permissionMap[key];
     if (permission == null) {
-      print('[PermissionManager] ERROR: Permission not found in map for key: $key');
+      _log('ERROR: Permission not found in map for key: $key');
       return;
     }
 
     // For special permissions, request will typically open settings
-    print('[PermissionManager] Requesting special permission: $key');
+    _log('Requesting special permission: $key');
     final status = await permission.request();
-    print('[PermissionManager] Special permission result for $key: $status');
+    _log('Special permission result for $key: $status');
 
     // If request didn't open settings automatically, open app settings
     if (!status.isGranted) {
-      print('[PermissionManager] Permission not granted, opening app settings: $key');
+      _log('Permission not granted, opening app settings: $key');
       await permission_handler.openAppSettings();
     }
   }

@@ -47,7 +47,7 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
 
   final bool requireMirror;
   final String alarmId;
-  final List<dynamic>? missions; // List of MissionRequirement
+  final List<MissionRequirement>? missions; // List of MissionRequirement
   final int? missionIndex; // Current mission index (0-based)
   final int? totalMissions; // Total number of missions for progress indicator
   final bool previewMode; // When true, runs in preview mode without alarm dismissal
@@ -66,6 +66,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
   bool _isInitializing = true;
   bool _isValidating = false;
   bool _showingIntermediateSuccess = false; // Show brief success between missions
+  bool _navigatingToNextMission = false;
   String? _errorMessage;
   String? _permissionError;
   int _failedAttempts = 0; // Track failed validation attempts
@@ -402,109 +403,16 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
           debugPrint('✅ Native timeout cancelled');
         }
 
-        debugPrint(
-          '✅ Validation successful at: ${DateTime.now()}',
-        );
+        debugPrint('✅ Validation successful at: ${DateTime.now()}');
         debugPrint('✅ AlarmId: ${widget.alarmId}');
-        debugPrint('✅ Mounted: $mounted');
 
         if (mounted) {
-          // Reset validating state before navigation
           setState(() {
             _isValidating = false;
           });
-
-          // DEBUG: Log mission context
-          debugPrint('🔍 DEBUG: widget.missions = ${widget.missions}');
-          debugPrint('🔍 DEBUG: widget.missionIndex = ${widget.missionIndex}');
-          debugPrint('🔍 DEBUG: widget.totalMissions = ${widget.totalMissions}');
-
-          // Check if there are more missions to complete
-          if (widget.missions != null && widget.missionIndex != null) {
-            debugPrint('🔍 DEBUG: Entering multi-mission flow...');
-
-            final missions = widget.missions!
-                .cast<MissionRequirement>(); // Cast to proper type
-            final currentIndex = widget.missionIndex!;
-
-            debugPrint('🔍 DEBUG: missions.length = ${missions.length}');
-            debugPrint('🔍 DEBUG: currentIndex = $currentIndex');
-
-            // Check if this is the last mission
-            final isLast = _orchestrator.isLastMission(missions, currentIndex);
-
-            debugPrint('🔍 DEBUG: isLastMission = $isLast');
-
-            if (!isLast) {
-              // More missions remain - show brief success message then navigate to next mission
-              final nextMission =
-                  _orchestrator.getNextMission(missions, currentIndex);
-
-              debugPrint('🔍 DEBUG: nextMission = $nextMission');
-
-              if (nextMission != null) {
-                debugPrint(
-                  '✅ More missions remaining. Showing brief success then navigating to next mission (index ${currentIndex + 1})...',
-                );
-
-                // Show brief success UI
-                setState(() {
-                  _showingIntermediateSuccess = true;
-                });
-
-                // Schedule navigation to next mission after 1.5 seconds
-                Future.delayed(const Duration(milliseconds: 1500)).then((_) {
-                  debugPrint('✅ 1.5 second delay complete, checking if mounted...');
-                  debugPrint('✅ Mounted: $mounted');
-
-                  if (!mounted) {
-                    debugPrint('❌ Widget not mounted, cannot navigate to next mission');
-                    return;
-                  }
-
-                  debugPrint('✅ Navigating to next mission now...');
-                  debugPrint('✅ Next mission: $nextMission');
-                  debugPrint('✅ Next index: ${currentIndex + 1}');
-
-                  try {
-                    // Use pushReplacement to replace current screen with next mission
-                    // This ensures the route actually changes even though path is the same
-                    context.pushReplacement(
-                      '/missions/execute',
-                      extra: {
-                        'alarmId': widget.alarmId,
-                        'missionRequirement': nextMission,
-                        'missions': missions,
-                        'missionIndex': currentIndex + 1,
-                        'totalMissions': widget.totalMissions,
-                      },
-                    );
-                    debugPrint('✅ Navigation call complete (pushReplacement)');
-                  } catch (e) {
-                    debugPrint('❌ Navigation failed: $e');
-                  }
-                });
-                return;
-              } else {
-                debugPrint('🔍 DEBUG: nextMission is null, falling through to success screen');
-              }
-            } else {
-              debugPrint('🔍 DEBUG: This is the last mission, going to success screen');
-            }
-          } else {
-            debugPrint('🔍 DEBUG: No mission context, going to success screen');
-          }
-
-          // No more missions or no mission context - navigate to success screen
-          debugPrint('✅ All missions complete! Navigating to success screen');
-          final previewParam = widget.previewMode ? '&previewMode=true' : '';
-          final route = '/missions/success?alarmId=${widget.alarmId}$previewParam';
-          debugPrint('✅ Navigating to: $route');
-          context.go(route);
-          debugPrint('✅ context.go() called successfully');
-        } else {
-          debugPrint('❌ Widget not mounted, cannot navigate');
         }
+
+        await _handleMissionCompletion(showIntermediateSuccess: true);
       } else {
         // Validation failed - show error (native timeout continues running)
         debugPrint('❌ Validation FAILED: ${result.errorMessage}');
@@ -557,8 +465,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     // (This happens when mission succeeds or user navigates away)
     if (!_isDisposing) {
       _isDisposing = true;
-      // Only cancel timeout in non-preview mode
-      if (!widget.previewMode) {
+      if (!widget.previewMode && !_navigatingToNextMission) {
         debugPrint('⏰ Cancelling native mission timeout from dispose');
         NativeAlarmService.cancelMissionTimeout(widget.alarmId);
       }
@@ -879,6 +786,93 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     );
   }
 
+  Future<void> _handleMissionCompletion({
+    required bool showIntermediateSuccess,
+  }) async {
+    if (!mounted || _isDisposing) {
+      debugPrint('⏰ Cannot handle mission completion - widget disposed');
+      return;
+    }
+
+    final missions = widget.missions;
+    final currentIndex = widget.missionIndex;
+
+    if (missions != null && currentIndex != null) {
+      final isLastMission = _orchestrator.isLastMission(missions, currentIndex);
+
+      if (!isLastMission) {
+        final nextMission = _orchestrator.getNextMission(missions, currentIndex);
+
+        if (nextMission != null) {
+          _navigatingToNextMission = true;
+          if (showIntermediateSuccess) {
+            setState(() {
+              _showingIntermediateSuccess = true;
+            });
+            await Future.delayed(const Duration(milliseconds: 1500));
+
+            if (!mounted || _isDisposing) {
+              debugPrint('⏰ Widget disposed during success overlay, aborting navigation');
+              return;
+            }
+          }
+
+          _navigateToNextMission(
+            mission: nextMission,
+            nextIndex: currentIndex + 1,
+            missions: missions,
+          );
+          return;
+        }
+      }
+    }
+
+    await _navigateToSuccessScreen();
+  }
+
+  void _navigateToNextMission({
+    required MissionRequirement mission,
+    required int nextIndex,
+    required List<MissionRequirement> missions,
+  }) {
+    if (!mounted || _isDisposing) return;
+
+    final route = _orchestrator.getMissionExecutionRoute(mission);
+    final total = widget.totalMissions ?? missions.length;
+
+    context.pushReplacement(
+      route,
+      extra: {
+        'alarmId': widget.alarmId,
+        'missionRequirement': mission,
+        'missions': missions,
+        'missionIndex': nextIndex,
+        'totalMissions': total,
+      },
+    );
+  }
+
+  Future<void> _navigateToSuccessScreen() async {
+    if (!mounted || _isDisposing) return;
+
+    final previewParam = widget.previewMode ? '&previewMode=true' : '';
+    final route = '/missions/success?alarmId=${widget.alarmId}$previewParam';
+    debugPrint('✅ Navigating to: $route');
+
+    if (widget.previewMode) {
+      await context.push(route);
+      if (!mounted || _isDisposing) return;
+
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop();
+      }
+      return;
+    }
+
+    context.go(route);
+  }
+
   /// Build capture button with skip button (shown after 8 failed attempts)
   Widget _buildCaptureAndSkipButtons() {
     return Padding(
@@ -992,13 +986,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
         await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
       }
 
-      // Navigate to success screen (mission bypassed)
       debugPrint('⏭️ Mission skipped after $_failedAttempts attempts');
 
-      if (mounted) {
-        final previewParam = widget.previewMode ? '&previewMode=true' : '';
-        context.go('/missions/success?alarmId=${widget.alarmId}$previewParam');
-      }
+      await _handleMissionCompletion(showIntermediateSuccess: false);
     }
   }
 

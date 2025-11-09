@@ -57,7 +57,10 @@ class _FakeWhiteNoisePlaybackController extends WhiteNoisePlaybackController {
   }
 
   @override
-  Future<void> prepareFromMode(Mode mode) async {}
+  Future<void> prepareFromMode(
+    Mode mode, {
+    bool startImmediately = true,
+  }) async {}
 
   @override
   Future<void> selectSound(AlarmSound sound, {bool sessionOnly = true}) async {}

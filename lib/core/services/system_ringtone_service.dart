@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/services.dart';
 
 /// Service to fetch system alarm ringtones using platform channels
@@ -28,7 +30,11 @@ class SystemRingtoneService {
           .toList();
     } on PlatformException catch (e) {
       // Platform method not implemented or error occurred
-      print('Error fetching system alarm tones: ${e.message}');
+      developer.log(
+        'Error fetching system alarm tones: ${e.message}',
+        name: 'SystemRingtoneService',
+        error: e,
+      );
       return [];
     }
   }
@@ -38,7 +44,11 @@ class SystemRingtoneService {
     try {
       await _channel.invokeMethod('playRingtone', {'uri': uri});
     } on PlatformException catch (e) {
-      print('Error playing ringtone: ${e.message}');
+      developer.log(
+        'Error playing ringtone: ${e.message}',
+        name: 'SystemRingtoneService',
+        error: e,
+      );
     }
   }
 
@@ -47,7 +57,11 @@ class SystemRingtoneService {
     try {
       await _channel.invokeMethod('stopRingtone');
     } on PlatformException catch (e) {
-      print('Error stopping ringtone: ${e.message}');
+      developer.log(
+        'Error stopping ringtone: ${e.message}',
+        name: 'SystemRingtoneService',
+        error: e,
+      );
     }
   }
 }

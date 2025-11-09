@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
@@ -6,6 +8,10 @@ import 'package:willup/features/alarm/services/next_trigger_calculator.dart';
 /// AlarmSchedulerService - Wrapper for NativeAlarmService
 /// Provides a clean API for scheduling alarms with support for recurring alarms
 class AlarmSchedulerService {
+  static void _log(String message) {
+    developer.log(message, name: 'AlarmScheduler');
+  }
+
   static Future<void> init() async {
     // No initialization needed - native alarm manager is ready
   }
@@ -34,8 +40,8 @@ class AlarmSchedulerService {
     bool soundLoop;
 
     final sound = alarm.sound;
-    print('🔊 AlarmScheduler: Alarm sound type: ${sound.runtimeType}');
-    print('🔊 AlarmScheduler: Full alarm sound: $sound');
+    _log('🔊 Alarm sound type: ${sound.runtimeType}');
+    _log('🔊 Full alarm sound: $sound');
 
     if (sound is SystemRingtone) {
       soundType = 'systemRingtone';
@@ -56,8 +62,8 @@ class AlarmSchedulerService {
       soundLoop = true;
     }
 
-    print('🔊 AlarmScheduler: Scheduling with soundType=$soundType, soundUri=$soundUri');
-    print('📳 AlarmScheduler: Vibration enabled: ${alarm.vibration.enabled}');
+    _log('🔊 Scheduling with soundType=$soundType, soundUri=$soundUri');
+    _log('📳 Vibration enabled: ${alarm.vibration.enabled}');
 
     // Schedule the alarm using the alarm ID's hash code as integer ID
     await NativeAlarmService.scheduleAlarm(
