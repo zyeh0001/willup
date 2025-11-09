@@ -6,10 +6,18 @@ import 'package:willup/core/services/native_alarm_service.dart';
 
 /// Mission Success Screen
 /// Displays success message and dismisses alarm
+///
+/// When [previewMode] is true, navigates back to missions page
+/// instead of dismissing alarm and going to home
 class MissionSuccessScreen extends ConsumerStatefulWidget {
-  const MissionSuccessScreen({super.key, required this.alarmId});
+  const MissionSuccessScreen({
+    super.key,
+    required this.alarmId,
+    this.previewMode = false,
+  });
 
   final String alarmId;
+  final bool previewMode;
 
   @override
   ConsumerState<MissionSuccessScreen> createState() =>
@@ -37,17 +45,27 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
 
     _animationController.forward();
 
-    // Dismiss alarm
-    _dismissAlarm();
+    // Only dismiss alarm if not in preview mode
+    if (!widget.previewMode) {
+      _dismissAlarm();
+    }
 
-    // Navigate back to home after 2 seconds
+    // Navigate after 2 seconds
     debugPrint('✅ Mission success screen displayed at: ${DateTime.now()}');
+    debugPrint('✅ Preview mode: ${widget.previewMode}');
     Future.delayed(const Duration(seconds: 2), () {
-      debugPrint(
-        '✅ Navigating to home after 2 seconds delay at: ${DateTime.now()}',
-      );
       if (mounted) {
-        context.go('/');
+        if (widget.previewMode) {
+          // Preview mode: navigate back to missions page
+          debugPrint('✅ Preview mode: navigating back to missions page');
+          context.go('/missions');
+        } else {
+          // Normal mode: navigate to home
+          debugPrint(
+            '✅ Navigating to home after 2 seconds delay at: ${DateTime.now()}',
+          );
+          context.go('/');
+        }
       }
     });
   }
@@ -109,7 +127,7 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
 
               const SizedBox(height: 32),
 
-              // Success message
+              // Success message (same for both modes)
               Text(
                 'All Missions Complete!',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(

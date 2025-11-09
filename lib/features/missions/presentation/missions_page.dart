@@ -107,13 +107,41 @@ class MissionsPage extends ConsumerWidget {
       iconColor: mission.color,
       configurationWidget: _getConfigurationWidget(mission.title, selfieKey, shakeKey),
       onTryOut: () {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Trying out ${mission.title} mission...'),
-          ),
-        );
-        // TODO: Navigate to mission execution screen
+        Navigator.pop(context); // Close modal
+
+        // Extract current configuration and create MissionRequirement
+        MissionRequirement? missionRequirement;
+
+        if (mission.title == 'Selfie' && selfieKey.currentState != null) {
+          final option = selfieKey.currentState!._selectedOption;
+          final requireMirror = option == 'mirror';
+          missionRequirement = MissionRequirement.selfie(
+            requireMirror: requireMirror,
+          );
+        } else if (mission.title == 'Shake Phone' && shakeKey.currentState != null) {
+          final count = shakeKey.currentState!._shakeCount.round();
+          missionRequirement = MissionRequirement.shake(
+            targetCount: count,
+          );
+        }
+        // Note: Photo and Voice missions will be added in future proposals
+
+        // Navigate to preview route if we have a valid mission requirement
+        if (missionRequirement != null) {
+          context.go(
+            '/missions/preview',
+            extra: {
+              'missionRequirement': missionRequirement,
+            },
+          );
+        } else {
+          // Show message for missions not yet implemented
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${mission.title} preview not yet implemented'),
+            ),
+          );
+        }
       },
       onSave: () {
         Navigator.pop(context); // Close modal
@@ -301,7 +329,7 @@ class _ShakeConfigurationWidget extends StatefulWidget {
 }
 
 class _ShakeConfigurationWidgetState extends State<_ShakeConfigurationWidget> {
-  double _shakeCount = 50.0; // Default value
+  double _shakeCount = 30.0; // Default value
 
   @override
   Widget build(BuildContext context) {
@@ -325,69 +353,92 @@ class _ShakeConfigurationWidgetState extends State<_ShakeConfigurationWidget> {
               'Shake Count',
               style: theme.textTheme.bodyLarge,
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.missionShake.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: AppColors.missionShake.withValues(alpha: 0.4),
-                  width: 1.5,
-                ),
-              ),
-              child: Text(
-                '${_shakeCount.round()}',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.missionShake,
-                ),
+            Text(
+              '${_shakeCount.round()}',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: AppColors.missionShake,
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        // Slider
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            activeTrackColor: AppColors.missionShake,
-            inactiveTrackColor: AppColors.missionShake.withValues(alpha: 0.2),
-            thumbColor: AppColors.missionShake,
-            overlayColor: AppColors.missionShake.withValues(alpha: 0.2),
-            trackHeight: 6.0,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 12.0),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 24.0),
-          ),
-          child: Slider(
-            value: _shakeCount,
-            min: 30,
-            max: 150,
-            divisions: 120, // Steps of 1
-            onChanged: (value) {
-              setState(() {
-                _shakeCount = value;
-              });
-            },
-          ),
+        // Slider with tick marks
+        Stack(
+          children: [
+            // Tick marks layer
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                child: CustomPaint(
+                  painter: _SliderTickMarksPainter(
+                    tickPositions: const [30, 50, 70, 90, 110, 130, 150],
+                    min: 30,
+                    max: 150,
+                    color: AppColors.missionShake.withValues(alpha: 0.4),
+                  ),
+                ),
+              ),
+            ),
+            // Slider layer
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: AppColors.missionShake,
+                inactiveTrackColor: AppColors.missionShake.withValues(alpha: 0.2),
+                thumbColor: AppColors.missionShake,
+                overlayColor: AppColors.missionShake.withValues(alpha: 0.2),
+                trackHeight: 6.0,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 12.0),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 24.0),
+              ),
+              child: Slider(
+                value: _shakeCount,
+                min: 30,
+                max: 150,
+                divisions: 120, // Steps of 1
+                onChanged: (value) {
+                  setState(() {
+                    _shakeCount = value;
+                  });
+                },
+              ),
+            ),
+          ],
         ),
-        // Min and Max labels
+        // Tick mark labels
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '30',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey[500],
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SizedBox(
+                height: 20,
+                child: Stack(
+                  clipBehavior: Clip.none, // Allow labels to overflow without clipping
+                  children: [
+                    // Position labels at each tick mark: 30, 50, 70, 90, 110, 130, 150
+                    ...const [30, 50, 70, 90, 110, 130, 150].map((value) {
+                      final range = 150.0 - 30.0;
+                      final normalizedPosition = (value - 30.0) / range;
+                      final xPosition = normalizedPosition * constraints.maxWidth;
+
+                      return Positioned(
+                        left: xPosition,
+                        child: Transform.translate(
+                          offset: const Offset(-8, 0), // Center the text
+                          child: Text(
+                            value.toString(),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.missionShake.withValues(alpha: 0.6),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
                 ),
-              ),
-              Text(
-                '150',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey[500],
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 16),
@@ -420,6 +471,48 @@ class _ShakeConfigurationWidgetState extends State<_ShakeConfigurationWidget> {
       ],
     );
   }
+}
+
+/// Custom painter for slider tick marks
+class _SliderTickMarksPainter extends CustomPainter {
+  final List<int> tickPositions;
+  final double min;
+  final double max;
+  final Color color;
+
+  _SliderTickMarksPainter({
+    required this.tickPositions,
+    required this.min,
+    required this.max,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final range = max - min;
+
+    for (final tickValue in tickPositions) {
+      // Calculate the normalized position (0.0 to 1.0)
+      final normalizedPosition = (tickValue - min) / range;
+
+      // Calculate the x position on the canvas
+      final x = normalizedPosition * size.width;
+
+      // Draw a circular tick mark
+      canvas.drawCircle(
+        Offset(x, size.height / 2),
+        4.0, // Radius of the tick mark
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Mission information model
