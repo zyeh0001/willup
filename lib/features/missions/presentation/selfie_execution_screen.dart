@@ -9,8 +9,10 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/services/camera_service.dart';
+import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/features/missions/services/selfie_validator.dart';
 
 /// Lifecycle observer to check timeout on app resume
@@ -34,10 +36,16 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
     super.key,
     required this.requireMirror,
     required this.alarmId,
+    this.missions,
+    this.missionIndex,
+    this.totalMissions,
   });
 
   final bool requireMirror;
   final String alarmId;
+  final List<dynamic>? missions; // List of MissionRequirement
+  final int? missionIndex; // Current mission index (0-based)
+  final int? totalMissions; // Total number of missions for progress indicator
 
   @override
   ConsumerState<SelfieExecutionScreen> createState() =>
@@ -47,10 +55,12 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
 class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
   final CameraService _cameraService = CameraService();
   final SelfieValidator _validator = SelfieValidator();
+  final MissionOrchestrator _orchestrator = MissionOrchestrator();
 
   CameraController? _controller;
   bool _isInitializing = true;
   bool _isValidating = false;
+  bool _showingIntermediateSuccess = false; // Show brief success between missions
   String? _errorMessage;
   String? _permissionError;
   int _failedAttempts = 0; // Track failed validation attempts
@@ -70,6 +80,11 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
   @override
   void initState() {
     super.initState();
+
+    debugPrint('🎯 SelfieExecutionScreen initState:');
+    debugPrint('   - requireMirror: ${widget.requireMirror}');
+    debugPrint('   - missionIndex: ${widget.missionIndex}');
+    debugPrint('   - totalMissions: ${widget.totalMissions}');
 
     // Enable wakelock to prevent screen from sleeping during mission
     WakelockPlus.enable();
@@ -266,17 +281,29 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
   }
 
   Future<void> _initializeCamera() async {
+    debugPrint('📸 Starting camera initialization (mission index: ${widget.missionIndex})...');
+
     setState(() {
       _isInitializing = true;
       _permissionError = null;
     });
 
     try {
+      // Add small delay if this is a subsequent mission (not the first)
+      // This gives time for the previous mission's camera to fully dispose
+      if (widget.missionIndex != null && widget.missionIndex! > 0) {
+        debugPrint('📸 Waiting 300ms for previous camera to dispose...');
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+
       // Check camera permission
+      debugPrint('📸 Checking camera permission...');
       final hasPermission = await _cameraService.checkPermission();
       if (!hasPermission) {
+        debugPrint('📸 No camera permission, requesting...');
         final granted = await _cameraService.requestPermission();
         if (!granted) {
+          debugPrint('📸 Camera permission denied by user');
           setState(() {
             _permissionError =
                 'Camera permission is required to complete this mission';
@@ -284,19 +311,27 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
           });
           return;
         }
+        debugPrint('📸 Camera permission granted');
+      } else {
+        debugPrint('📸 Camera permission already granted');
       }
 
-      // Initialize camera (front for selfie, rear for mirror)
-      _controller = await _cameraService.initializeCamera(
-        !widget.requireMirror,
-      );
+      // Initialize camera based on mission type
+      // Mirror mode (requireMirror=true): Use REAR camera (phone faces mirror, rear camera captures reflection)
+      // Selfie mode (requireMirror=false): Use FRONT camera (standard selfie)
+      final useFrontCamera = !widget.requireMirror;
+      debugPrint('📸 Initializing camera controller (requireMirror: ${widget.requireMirror}, useFrontCamera: $useFrontCamera)...');
+      _controller = await _cameraService.initializeCamera(useFrontCamera);
+      debugPrint('📸 Camera controller initialized successfully');
 
       if (mounted) {
         setState(() {
           _isInitializing = false;
         });
+        debugPrint('📸 Camera ready for use');
       }
     } catch (e) {
+      debugPrint('📸 ❌ Camera initialization failed: $e');
       if (mounted) {
         setState(() {
           _permissionError = 'Failed to initialize camera: $e';
@@ -347,19 +382,106 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       }
 
       if (result.success) {
-        // Success! Cancel native timeout and navigate to success
+        // Success! Cancel native timeout
         debugPrint('✅ Validation SUCCESS! Cancelling native timeout...');
         await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
         debugPrint('✅ Native timeout cancelled');
 
         debugPrint(
-          '✅ Validation successful! Navigating to success screen at: ${DateTime.now()}',
+          '✅ Validation successful at: ${DateTime.now()}',
         );
         debugPrint('✅ AlarmId: ${widget.alarmId}');
         debugPrint('✅ Mounted: $mounted');
 
         if (mounted) {
-          // Navigate to success screen
+          // Reset validating state before navigation
+          setState(() {
+            _isValidating = false;
+          });
+
+          // DEBUG: Log mission context
+          debugPrint('🔍 DEBUG: widget.missions = ${widget.missions}');
+          debugPrint('🔍 DEBUG: widget.missionIndex = ${widget.missionIndex}');
+          debugPrint('🔍 DEBUG: widget.totalMissions = ${widget.totalMissions}');
+
+          // Check if there are more missions to complete
+          if (widget.missions != null && widget.missionIndex != null) {
+            debugPrint('🔍 DEBUG: Entering multi-mission flow...');
+
+            final missions = widget.missions!
+                .cast<MissionRequirement>(); // Cast to proper type
+            final currentIndex = widget.missionIndex!;
+
+            debugPrint('🔍 DEBUG: missions.length = ${missions.length}');
+            debugPrint('🔍 DEBUG: currentIndex = $currentIndex');
+
+            // Check if this is the last mission
+            final isLast = _orchestrator.isLastMission(missions, currentIndex);
+
+            debugPrint('🔍 DEBUG: isLastMission = $isLast');
+
+            if (!isLast) {
+              // More missions remain - show brief success message then navigate to next mission
+              final nextMission =
+                  _orchestrator.getNextMission(missions, currentIndex);
+
+              debugPrint('🔍 DEBUG: nextMission = $nextMission');
+
+              if (nextMission != null) {
+                debugPrint(
+                  '✅ More missions remaining. Showing brief success then navigating to next mission (index ${currentIndex + 1})...',
+                );
+
+                // Show brief success UI
+                setState(() {
+                  _showingIntermediateSuccess = true;
+                });
+
+                // Schedule navigation to next mission after 1.5 seconds
+                Future.delayed(const Duration(milliseconds: 1500)).then((_) {
+                  debugPrint('✅ 1.5 second delay complete, checking if mounted...');
+                  debugPrint('✅ Mounted: $mounted');
+
+                  if (!mounted) {
+                    debugPrint('❌ Widget not mounted, cannot navigate to next mission');
+                    return;
+                  }
+
+                  debugPrint('✅ Navigating to next mission now...');
+                  debugPrint('✅ Next mission: $nextMission');
+                  debugPrint('✅ Next index: ${currentIndex + 1}');
+
+                  try {
+                    // Use pushReplacement to replace current screen with next mission
+                    // This ensures the route actually changes even though path is the same
+                    context.pushReplacement(
+                      '/missions/execute',
+                      extra: {
+                        'alarmId': widget.alarmId,
+                        'missionRequirement': nextMission,
+                        'missions': missions,
+                        'missionIndex': currentIndex + 1,
+                        'totalMissions': widget.totalMissions,
+                      },
+                    );
+                    debugPrint('✅ Navigation call complete (pushReplacement)');
+                  } catch (e) {
+                    debugPrint('❌ Navigation failed: $e');
+                  }
+                });
+                return;
+              } else {
+                debugPrint('🔍 DEBUG: nextMission is null, falling through to success screen');
+              }
+            } else {
+              debugPrint('🔍 DEBUG: This is the last mission, going to success screen');
+            }
+          } else {
+            debugPrint('🔍 DEBUG: No mission context, going to success screen');
+          }
+
+          // No more missions or no mission context - navigate to success screen
+          debugPrint('✅ All missions complete! Navigating to success screen');
           final route = '/missions/success?alarmId=${widget.alarmId}';
           debugPrint('✅ Navigating to: $route');
           context.go(route);
@@ -409,7 +531,11 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     // Remove lifecycle observer
     WidgetsBinding.instance.removeObserver(_lifecycleObserver);
 
-    _cameraService.dispose();
+    // Dispose camera controller directly (synchronous)
+    debugPrint('📸 Disposing camera controller...');
+    _controller?.dispose();
+    _controller = null;
+    debugPrint('📸 Camera controller disposed');
 
     // Cancel native timeout when leaving mission screen
     // (This happens when mission succeeds or user navigates away)
@@ -468,6 +594,8 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
           child: _buildInstructionText(),
         ),
 
+        // Mission progress indicator removed per user request
+
         // Error message (if any)
         if (_errorMessage != null)
           Positioned(
@@ -493,6 +621,34 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
             child: Container(
               color: AppColors.validationOverlay,
               child: _buildLoading('Validating...'),
+            ),
+          ),
+
+        // Intermediate success overlay (between missions)
+        if (_showingIntermediateSuccess)
+          Positioned.fill(
+            child: Container(
+              color: AppColors.success,
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      size: 80,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Mission Complete!',
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
       ],
@@ -558,6 +714,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       ),
     );
   }
+
 
   /// Show tips dialog with helpful hints
   void _showTipsDialog() {
@@ -649,6 +806,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       ),
     );
   }
+
 
   Widget _buildErrorMessage() {
     return Container(

@@ -74,18 +74,35 @@ GoRouter createRouter(WidgetRef ref) {
 
               final alarmId = extra['alarmId'] as String;
               final missionRequirement = extra['missionRequirement'] as MissionRequirement;
+              final missions = extra['missions'] as List<dynamic>?; // Optional mission list for multi-mission progression
+              final missionIndex = extra['missionIndex'] as int?; // Current mission index (0-based)
+              final totalMissions = extra['totalMissions'] as int?; // Total mission count for progress display
 
-              // For now, only selfie missions are supported
+              // Route to appropriate mission execution screen based on type
+              // All mission types support multi-mission progression via missions/missionIndex/totalMissions params
               if (missionRequirement is SelfieMission) {
                 return SelfieExecutionScreen(
                   alarmId: alarmId,
                   requireMirror: missionRequirement.requireMirror,
+                  missions: missions,
+                  missionIndex: missionIndex,
+                  totalMissions: totalMissions,
+                );
+              } else if (missionRequirement is VoiceMission) {
+                // TODO: Phase 2 - Implement VoiceExecutionScreen with same multi-mission params
+                return const Scaffold(
+                  body: Center(child: Text('Voice mission not yet implemented')),
+                );
+              } else if (missionRequirement is ShakeMission) {
+                // TODO: Phase 2 - Implement ShakeExecutionScreen with same multi-mission params
+                return const Scaffold(
+                  body: Center(child: Text('Shake mission not yet implemented')),
                 );
               }
 
-              // Fallback for unsupported mission types
+              // Fallback for unknown mission types
               return const Scaffold(
-                body: Center(child: Text('Mission type not yet implemented')),
+                body: Center(child: Text('Unknown mission type')),
               );
             },
           ),
