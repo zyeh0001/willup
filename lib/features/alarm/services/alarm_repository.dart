@@ -57,9 +57,20 @@ class AlarmRepository {
       }
     }
 
-    // Sort by alarm time (hour:minute) - earlier times appear first
+    // Sort primarily by next trigger (soonest first), then by scheduled time
     alarms.sort((a, b) {
-      // Convert alarm time to minutes since midnight for comparison
+      final aTrigger = a.nextTriggerAtLocal;
+      final bTrigger = b.nextTriggerAtLocal;
+
+      if (aTrigger != null && bTrigger != null) {
+        final diff = aTrigger.compareTo(bTrigger);
+        if (diff != 0) return diff;
+      } else if (aTrigger != null) {
+        return -1;
+      } else if (bTrigger != null) {
+        return 1;
+      }
+
       final aMinutes = a.timeLocal.hour * 60 + a.timeLocal.minute;
       final bMinutes = b.timeLocal.hour * 60 + b.timeLocal.minute;
       return aMinutes.compareTo(bMinutes);

@@ -33,6 +33,8 @@ class AlarmForegroundService : Service() {
         private const val PREFS_NAME = "alarm_state"
         private const val KEY_ACTIVE_ALARM_ID = "active_alarm_id"
         private const val KEY_ALARM_TIMESTAMP = "alarm_timestamp"
+        private const val KEY_DELAY_QUEUE_AVAILABLE_AT = "delay_queue_available_at"
+        private const val KEY_ACTIVE_MISSION_ALARM_ID = "active_mission_alarm_id"
 
         private const val MAX_RELAUNCH_ATTEMPTS = 3
         private const val RELAUNCH_DELAY_MS = 12000L // 12 seconds
@@ -45,6 +47,42 @@ class AlarmForegroundService : Service() {
         fun getActiveAlarmId(context: Context): Int {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             return prefs.getInt(KEY_ACTIVE_ALARM_ID, -1)
+        }
+
+        fun getDelayQueueAvailableAt(context: Context): Long {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getLong(KEY_DELAY_QUEUE_AVAILABLE_AT, System.currentTimeMillis())
+        }
+
+        fun updateDelayQueueAvailableAt(context: Context, timestamp: Long) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putLong(KEY_DELAY_QUEUE_AVAILABLE_AT, timestamp).apply()
+        }
+
+        fun setActiveMission(context: Context, alarmId: Int) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putInt(KEY_ACTIVE_MISSION_ALARM_ID, alarmId).apply()
+        }
+
+        fun clearActiveMission(context: Context, alarmId: Int? = null) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (alarmId == null) {
+                prefs.edit().remove(KEY_ACTIVE_MISSION_ALARM_ID).apply()
+            } else {
+                val current = prefs.getInt(KEY_ACTIVE_MISSION_ALARM_ID, -1)
+                if (current == alarmId) {
+                    prefs.edit().remove(KEY_ACTIVE_MISSION_ALARM_ID).apply()
+                }
+            }
+        }
+
+        fun getActiveMissionId(context: Context): Int {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getInt(KEY_ACTIVE_MISSION_ALARM_ID, -1)
+        }
+
+        fun isMissionActive(context: Context): Boolean {
+            return getActiveMissionId(context) != -1
         }
     }
 
@@ -348,6 +386,8 @@ class AlarmForegroundService : Service() {
     private fun clearAlarmState() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
+        clearActiveMission(this, null)
+        updateDelayQueueAvailableAt(this, System.currentTimeMillis())
         Log.d("AlarmForegroundService", "Alarm state cleared")
     }
 

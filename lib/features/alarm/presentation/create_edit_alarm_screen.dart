@@ -5,6 +5,7 @@ import 'package:reorderables/reorderables.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
@@ -56,6 +57,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
   // Track if user has made any edits (to prevent auto-save of empty alarms)
   bool _hasEdited = false;
+  bool _checkedInProgressLock = false;
 
   @override
   void initState() {
@@ -107,6 +109,10 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       _vibrationEnabled = true;
       _volumeRampEnabled = false;
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _guardAgainstInProgressAlarm();
+    });
   }
 
   @override
@@ -126,6 +132,65 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     } catch (e) {
       // Ignore errors, will show default name
     }
+  }
+
+  Future<void> _guardAgainstInProgressAlarm() async {
+    if (!mounted || widget.alarm == null || _checkedInProgressLock) return;
+    _checkedInProgressLock = true;
+
+    final alarms = await _loadAlarmsSnapshot();
+    if (!mounted) return;
+
+    final editingAlarm = alarms
+        .where((alarm) => alarm.id == widget.alarm!.id)
+        .firstOrNull;
+
+    final activeId = await NativeAlarmService.getActiveAlarmId();
+    if (!mounted) return;
+
+    final isActive =
+        activeId != -1 && widget.alarm!.id.hashCode == activeId;
+    final isPendingSnooze =
+        editingAlarm != null &&
+        editingAlarm.currentSnoozeCount > 0 &&
+        editingAlarm.nextTriggerAtLocal != null &&
+        editingAlarm.nextTriggerAtLocal!.isAfter(DateTime.now());
+
+    if (!(isActive || isPendingSnooze)) {
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Alarm In Progress'),
+        content: const Text(
+          'This alarm is currently active. Please dismiss it before editing.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<List<Alarm>> _loadAlarmsSnapshot() async {
+    var asyncValue = ref.read(alarmsProvider);
+    if (asyncValue.hasValue) {
+      return asyncValue.value ?? const [];
+    }
+
+    await ref.read(alarmsProvider.notifier).refresh();
+    asyncValue = ref.read(alarmsProvider);
+    return asyncValue.value ?? const [];
   }
 
   /// Generate display data for a mission requirement

@@ -214,6 +214,20 @@ class MainActivity : FlutterActivity() {
                         isAlarmRinging = false
                         result.success(true)
                     }
+                    "setMissionActive" -> {
+                        val alarmId = call.argument<String>("alarmId") ?: ""
+                        AlarmForegroundService.setActiveMission(this, alarmId.hashCode())
+                        result.success(true)
+                    }
+                    "clearMissionActive" -> {
+                        val alarmId = call.argument<String>("alarmId")
+                        if (alarmId == null) {
+                            AlarmForegroundService.clearActiveMission(this, null)
+                        } else {
+                            AlarmForegroundService.clearActiveMission(this, alarmId.hashCode())
+                        }
+                        result.success(true)
+                    }
                     "isAlarmActive" -> {
                         // Check if alarm is currently active
                         val isActive = AlarmForegroundService.isAlarmActive(this)

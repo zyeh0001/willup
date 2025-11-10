@@ -241,6 +241,8 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     try {
       await NativeAlarmService.stopAlarmService();
       debugPrint('🔇 Alarm paused for mission execution');
+      await NativeAlarmService.setMissionActive(widget.alarmId);
+      debugPrint('📟 Mission marked active for ${widget.alarmId}');
     } catch (e) {
       debugPrint('Failed to pause alarm: $e');
     }
@@ -469,6 +471,12 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
         debugPrint('⏰ Cancelling native mission timeout from dispose');
         NativeAlarmService.cancelMissionTimeout(widget.alarmId);
       }
+    }
+
+    if (!widget.previewMode) {
+      unawaited(
+        NativeAlarmService.clearMissionActive(alarmId: widget.alarmId),
+      );
     }
 
     super.dispose();

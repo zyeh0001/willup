@@ -7,11 +7,14 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
 
 class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val CHANNEL_ID = "alarm_fullscreen_channel"
         const val NOTIFICATION_ID = 9999
+        private val AUTO_DELAY_MS = TimeUnit.MINUTES.toMillis(5)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -25,6 +28,36 @@ class AlarmReceiver : BroadcastReceiver() {
         val soundLoop = intent.getBooleanExtra("sound_loop", true)
         val extraLoud = intent.getBooleanExtra("extra_loud", false)
         val vibrationEnabled = intent.getBooleanExtra("vibration_enabled", true)
+        val delayCount = intent.getIntExtra("delay_count", 0)
+
+        val missionAlarmId = AlarmForegroundService.getActiveMissionId(context)
+        val missionConflict =
+            missionAlarmId != -1 && missionAlarmId != alarmId
+        val alarmActive = AlarmForegroundService.isAlarmActive(context)
+
+        if (alarmActive || missionConflict) {
+            if (delayCount >= 2) {
+                notifyMissedAlarm(context, alarmId, title)
+                AlarmForegroundService.updateDelayQueueAvailableAt(
+                    context,
+                    System.currentTimeMillis(),
+                )
+                return
+            }
+            delayAlarm(
+                context,
+                alarmId,
+                title,
+                body,
+                soundType,
+                soundUri,
+                soundLoop,
+                extraLoud,
+                vibrationEnabled,
+                delayCount,
+            )
+            return
+        }
 
         // Start foreground service FIRST (required for background restrictions)
         val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
@@ -48,6 +81,86 @@ class AlarmReceiver : BroadcastReceiver() {
         postFullScreenNotification(context, title, body, alarmId)
 
         Log.d("AlarmReceiver", "Service started and full-screen notification posted")
+    }
+
+    private fun delayAlarm(
+        context: Context,
+        alarmId: Int,
+        title: String,
+        body: String,
+        soundType: String,
+        soundUri: String,
+        soundLoop: Boolean,
+        extraLoud: Boolean,
+        vibrationEnabled: Boolean,
+        delayCount: Int,
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val now = System.currentTimeMillis()
+        val queueAvailableAt = AlarmForegroundService.getDelayQueueAvailableAt(context)
+        val scheduledTime = max(now + AUTO_DELAY_MS, queueAvailableAt)
+
+        AlarmForegroundService.updateDelayQueueAvailableAt(
+            context,
+            scheduledTime + TimeUnit.SECONDS.toMillis(1),
+        )
+
+        val delayIntent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra("alarm_id", alarmId)
+            putExtra("title", title)
+            putExtra("body", body)
+            putExtra("sound_type", soundType)
+            putExtra("sound_uri", soundUri)
+            putExtra("sound_loop", soundLoop)
+            putExtra("extra_loud", extraLoud)
+            putExtra("vibration_enabled", vibrationEnabled)
+            putExtra("delay_count", delayCount + 1)
+        }
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            alarmId,
+            delayIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                scheduledTime,
+                pendingIntent,
+            )
+        } else {
+            alarmManager.setExact(
+                AlarmManager.RTC_WAKEUP,
+                scheduledTime,
+                pendingIntent,
+            )
+        }
+
+        Log.d(
+            "AlarmReceiver",
+            "Another alarm active; delaying alarm $alarmId until ${java.util.Date(scheduledTime)}",
+        )
+    }
+
+    private fun notifyMissedAlarm(context: Context, alarmId: Int, title: String) {
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val notification = NotificationCompat.Builder(
+            context,
+            CHANNEL_ID,
+        )
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Missed alarm")
+            .setContentText("$title skipped because another alarm was active")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .build()
+
+        notificationManager.notify(10_000 + alarmId, notification)
+        Log.d("AlarmReceiver", "Alarm $alarmId dismissed due to overlap")
     }
 
     private fun postFullScreenNotification(context: Context, title: String, body: String, alarmId: Int) {

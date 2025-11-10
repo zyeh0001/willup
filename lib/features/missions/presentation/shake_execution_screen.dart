@@ -175,6 +175,8 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     try {
       await NativeAlarmService.stopAlarmService();
       debugPrint('🔇 Alarm paused for shake mission execution');
+      await NativeAlarmService.setMissionActive(widget.alarmId);
+      debugPrint('📟 Mission marked active for ${widget.alarmId}');
     } catch (e) {
       debugPrint('Failed to pause alarm: $e');
     }
@@ -326,6 +328,12 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     // Cancel timeout (only in non-preview mode)
     if (!widget.previewMode && !_navigatingToNextMission) {
       NativeAlarmService.cancelMissionTimeout(widget.alarmId);
+    }
+
+    if (!widget.previewMode) {
+      unawaited(
+        NativeAlarmService.clearMissionActive(alarmId: widget.alarmId),
+      );
     }
 
     super.dispose();

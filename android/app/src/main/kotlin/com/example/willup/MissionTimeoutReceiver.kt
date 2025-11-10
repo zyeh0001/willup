@@ -15,6 +15,8 @@ class MissionTimeoutReceiver : BroadcastReceiver() {
 
         Log.d("MissionTimeoutReceiver", "Mission timeout triggered for alarm: $alarmId")
 
+        AlarmForegroundService.clearActiveMission(context, alarmId.hashCode())
+
         // Save timeout flag to SharedPreferences
         val timeoutPrefs = context.getSharedPreferences("mission_timeout", Context.MODE_PRIVATE)
         timeoutPrefs.edit().apply {

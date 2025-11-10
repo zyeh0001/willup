@@ -82,6 +82,8 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
       // Stop alarm sound and vibration
       await NativeAlarmService.stopAlarmService();
       debugPrint('✅ Alarm service stopped');
+
+      await NativeAlarmService.clearMissionActive(alarmId: widget.alarmId);
     } catch (e) {
       // Log error but don't block UI
       debugPrint('Failed to stop alarm: $e');

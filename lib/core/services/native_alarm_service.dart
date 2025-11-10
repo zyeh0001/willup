@@ -87,8 +87,23 @@ class NativeAlarmService {
   static Future<void> cancelMissionTimeout(String alarmId) async {
     if (!Platform.isAndroid) return;
 
-    await _channel.invokeMethod('cancelMissionTimeout', {
-      'alarmId': alarmId,
-    });
+    await _channel.invokeMethod('cancelMissionTimeout', {'alarmId': alarmId});
+  }
+
+  /// Mark a mission as active to prevent other alarms from interrupting
+  static Future<void> setMissionActive(String alarmId) async {
+    if (!Platform.isAndroid) return;
+
+    await _channel.invokeMethod('setMissionActive', {'alarmId': alarmId});
+  }
+
+  /// Clear the active mission state
+  static Future<void> clearMissionActive({String? alarmId}) async {
+    if (!Platform.isAndroid) return;
+
+    await _channel.invokeMethod(
+      'clearMissionActive',
+      alarmId == null ? <String, dynamic>{} : {'alarmId': alarmId},
+    );
   }
 }

@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
+import 'package:willup/features/alarm/services/active_alarm_resolver.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
 
 class AlarmRingingScreen extends ConsumerStatefulWidget {
@@ -18,6 +21,10 @@ class AlarmRingingScreen extends ConsumerStatefulWidget {
 class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   late String _selectedQuote;
   late String _currentTime;
+  Alarm? _cachedAlarm;
+  bool _isResolvingAlarm = false;
+
+  static const _alarmLoadTimeout = Duration(seconds: 2);
 
   static const List<String> _funnyQuotes = [
     "Coffee's waiting. Don't make it sad.",
@@ -62,6 +69,10 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
     // Note: Alarm sound is now managed by AlarmForegroundService (native)
     // It starts automatically when the alarm triggers, no need to call playAlarm()
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _synchronizeWithNativeAlarm();
+    });
   }
 
   @override
@@ -73,136 +84,235 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   // Dismiss method removed - users MUST complete missions to stop alarm
   // This enforces the mission-based alarm flow
 
-  void _goToMissions() {
-    // Get the currently ringing alarm and navigate to its first mission
-    final alarmsAsync = ref.read(alarmsProvider);
-    alarmsAsync.whenData((alarms) {
-      final now = DateTime.now();
-      final ringingAlarm = alarms.where((alarm) {
-        if (!alarm.enabled) return false;
-        if (alarm.nextTriggerAtLocal == null) return false;
-        return alarm.nextTriggerAtLocal!.isBefore(now);
-      }).firstOrNull;
+  Future<void> _goToMissions() async {
+    final ringingAlarm = await _resolveCurrentAlarm();
+    if (!mounted) return;
 
-      if (ringingAlarm != null && ringingAlarm.missions.isNotEmpty) {
-        final orchestrator = MissionOrchestrator();
-        final firstMission = ringingAlarm.missions.first;
-        final missionRoute = orchestrator.getMissionExecutionRoute(
-          firstMission,
+    if (ringingAlarm == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Alarm data still loading, please try again.'),
+            duration: Duration(seconds: 2),
+          ),
         );
-
-        // Navigate to first mission execution screen with full mission context
-        context.go(
-          missionRoute,
-          extra: {
-            'alarmId': ringingAlarm.id,
-            'missionRequirement': firstMission,
-            'missions':
-                ringingAlarm.missions, // Full mission list for progression
-            'missionIndex': 0, // Starting with first mission
-            'totalMissions':
-                ringingAlarm.missions.length, // For progress indicator
-          },
-        );
-      } else {
-        // No missions configured - fallback to missions list
-        context.go('/missions');
       }
-    });
+      return;
+    }
+
+    if (ringingAlarm.missions.isEmpty) {
+      await _stopAlarmServiceSafely();
+      context.go('/missions');
+      return;
+    }
+
+    final orchestrator = MissionOrchestrator();
+    final firstMission = ringingAlarm.missions.first;
+    final missionRoute = orchestrator.getMissionExecutionRoute(firstMission);
+
+    _cachedAlarm = ringingAlarm;
+    await _stopAlarmServiceSafely();
+
+    context.go(
+      missionRoute,
+      extra: {
+        'alarmId': ringingAlarm.id,
+        'missionRequirement': firstMission,
+        'missions': ringingAlarm.missions,
+        'missionIndex': 0,
+        'totalMissions': ringingAlarm.missions.length,
+      },
+    );
   }
 
   Future<void> _snooze() async {
-    // Get alarms to find the active one
-    final alarmsAsync = ref.read(alarmsProvider);
-    await alarmsAsync.when(
-      data: (alarms) async {
-        // Find the alarm that's currently ringing (enabled alarms with nextTrigger in past)
-        final now = DateTime.now();
-        final ringingAlarm = alarms.where((alarm) {
-          if (!alarm.enabled) return false;
-          if (alarm.nextTriggerAtLocal == null) return false;
-          return alarm.nextTriggerAtLocal!.isBefore(now);
-        }).firstOrNull;
+    final ringingAlarm = await _resolveCurrentAlarm();
+    if (ringingAlarm == null || !ringingAlarm.snooze.enabled) {
+      return;
+    }
 
-        if (ringingAlarm != null && ringingAlarm.snooze.enabled) {
-          final snoozeIntervalMinutes = ringingAlarm.snooze.intervalMinutes;
-          final alarmId = ringingAlarm.id;
-          final alarmLabel = ringingAlarm.label;
-          final alarmSound = ringingAlarm.sound;
-          final extraLoud = ringingAlarm.volumeRamp.enabled;
-          final vibrationEnabled = ringingAlarm.vibration.enabled;
+    final remainingSnoozes =
+        ringingAlarm.snooze.maxCount - ringingAlarm.currentSnoozeCount;
+    if (remainingSnoozes <= 0) {
+      return;
+    }
 
-          // Stop the alarm service immediately (stops sound and vibration)
-          await NativeAlarmService.stopAlarmService();
+    final snoozeIntervalMinutes = ringingAlarm.snooze.intervalMinutes;
+    final alarmId = ringingAlarm.id;
+    final alarmLabel = ringingAlarm.label;
+    final alarmSound = ringingAlarm.sound;
+    final extraLoud = ringingAlarm.volumeRamp.enabled;
+    final vibrationEnabled = ringingAlarm.vibration.enabled;
 
-          // Navigate to home immediately (prevents visual glitch)
-          if (!mounted) return;
-          context.go('/');
+    await _stopAlarmServiceSafely();
+    _cachedAlarm = null;
 
-          // Show snackbar confirmation
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Snoozed for $snoozeIntervalMinutes minutes'),
-                duration: const Duration(seconds: 2),
-              ),
-            );
-          }
+    if (!mounted) return;
+    context.go('/');
 
-          // Handle database updates and scheduling in background
-          final snoozeTime = DateTime.now().add(
-            Duration(minutes: snoozeIntervalMinutes),
-          );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Snoozed for $snoozeIntervalMinutes minutes'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
 
-          // Check and increment snooze count
-          final canSnooze = await ref
-              .read(alarmsProvider.notifier)
-              .incrementSnoozeCount(alarmId, snoozeTime);
-
-          if (!canSnooze) {
-            // Max snooze count reached - shouldn't happen as button is hidden
-            return;
-          }
-
-          // Extract alarm sound configuration
-          String soundType;
-          String soundUri;
-          bool soundLoop;
-
-          if (alarmSound is SystemRingtone) {
-            soundType = 'systemRingtone';
-            soundUri = alarmSound.ringtoneId;
-            soundLoop = alarmSound.loop;
-          } else if (alarmSound is AppAsset) {
-            soundType = 'appAsset';
-            soundUri = alarmSound.assetPath;
-            soundLoop = alarmSound.loop;
-          } else if (alarmSound is FileUri) {
-            soundType = 'fileUri';
-            soundUri = alarmSound.uri;
-            soundLoop = alarmSound.loop;
-          } else {
-            soundType = 'systemRingtone';
-            soundUri = 'default';
-            soundLoop = true;
-          }
-
-          // Schedule snooze with full alarm configuration
-          await NativeAlarmService.scheduleAlarm(
-            id: alarmId.hashCode,
-            dateTime: snoozeTime,
-            title: alarmLabel.isEmpty ? 'WillUp Alarm' : alarmLabel,
-            soundType: soundType,
-            soundUri: soundUri,
-            soundLoop: soundLoop,
-            extraLoud: extraLoud,
-            vibrationEnabled: vibrationEnabled,
-          );
-        }
-      },
-      loading: () {},
-      error: (_, _) {},
+    final snoozeTime = DateTime.now().add(
+      Duration(minutes: snoozeIntervalMinutes),
     );
+
+    final canSnooze = await ref
+        .read(alarmsProvider.notifier)
+        .incrementSnoozeCount(alarmId, snoozeTime);
+
+    if (!canSnooze) {
+      return;
+    }
+
+    String soundType;
+    String soundUri;
+    bool soundLoop;
+
+    if (alarmSound is SystemRingtone) {
+      soundType = 'systemRingtone';
+      soundUri = alarmSound.ringtoneId;
+      soundLoop = alarmSound.loop;
+    } else if (alarmSound is AppAsset) {
+      soundType = 'appAsset';
+      soundUri = alarmSound.assetPath;
+      soundLoop = alarmSound.loop;
+    } else if (alarmSound is FileUri) {
+      soundType = 'fileUri';
+      soundUri = alarmSound.uri;
+      soundLoop = alarmSound.loop;
+    } else {
+      soundType = 'systemRingtone';
+      soundUri = 'default';
+      soundLoop = true;
+    }
+
+    await NativeAlarmService.scheduleAlarm(
+      id: alarmId.hashCode,
+      dateTime: snoozeTime,
+      title: alarmLabel.isEmpty ? 'WillUp Alarm' : alarmLabel,
+      soundType: soundType,
+      soundUri: soundUri,
+      soundLoop: soundLoop,
+      extraLoud: extraLoud,
+      vibrationEnabled: vibrationEnabled,
+    );
+  }
+
+  Future<void> _dismissAlarmWithoutMissions() async {
+    final alarm = await _resolveCurrentAlarm();
+    if (alarm == null) return;
+
+    _cachedAlarm = null;
+    await _stopAlarmServiceSafely();
+
+    final updatedAlarm = alarm.copyWith(currentSnoozeCount: 0);
+    try {
+      await ref.read(alarmsProvider.notifier).upsert(updatedAlarm);
+    } catch (e) {
+      debugPrint('Failed to reschedule alarm after dismiss: $e');
+    }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Alarm dismissed'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    context.go('/');
+  }
+
+  Future<Alarm?> _resolveCurrentAlarm() async {
+    if (_cachedAlarm != null) {
+      return _cachedAlarm;
+    }
+
+    _setResolving(true);
+    try {
+      final alarms = await _loadAlarmsSnapshot();
+      if (alarms.isEmpty) return null;
+
+      final resolved = await ActiveAlarmResolver(alarms).resolve();
+      if (resolved != null) {
+        _cachedAlarm = resolved;
+      }
+      return resolved;
+    } finally {
+      _setResolving(false);
+    }
+  }
+
+  Future<List<Alarm>> _loadAlarmsSnapshot() async {
+    var asyncValue = ref.read(alarmsProvider);
+    if (!asyncValue.hasValue || asyncValue.isLoading) {
+      await ref.read(alarmsProvider.notifier).refresh();
+      final deadline = DateTime.now().add(_alarmLoadTimeout);
+      while (ref.read(alarmsProvider).isLoading &&
+          DateTime.now().isBefore(deadline)) {
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
+      asyncValue = ref.read(alarmsProvider);
+    }
+
+    return asyncValue.value ?? const [];
+  }
+
+  Future<void> _synchronizeWithNativeAlarm() async {
+    final activeId = await NativeAlarmService.getActiveAlarmId();
+    if (!mounted || activeId == -1) return;
+
+    final alarms = await _loadAlarmsSnapshot();
+    if (alarms.isEmpty) return;
+
+    Alarm? match;
+    for (final alarm in alarms) {
+      if (alarm.id.hashCode == activeId) {
+        match = alarm;
+        break;
+      }
+    }
+
+    if (match == null) {
+      await _stopAlarmServiceSafely();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Alarm ended, returning to home.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      context.go('/');
+      return;
+    }
+
+    _cachedAlarm ??= match;
+  }
+
+  Future<void> _stopAlarmServiceSafely() async {
+    try {
+      await NativeAlarmService.stopAlarmService();
+    } catch (e) {
+      debugPrint('Failed to stop alarm service: $e');
+    }
+  }
+
+  void _setResolving(bool value) {
+    if (!mounted) {
+      _isResolvingAlarm = value;
+      return;
+    }
+    if (_isResolvingAlarm == value) return;
+    setState(() {
+      _isResolvingAlarm = value;
+    });
   }
 
   @override
@@ -212,28 +322,22 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
     // Get snooze configuration from alarms
     final alarmsAsync = ref.watch(alarmsProvider);
-    final snoozeData = alarmsAsync.maybeWhen(
-      data: (alarms) {
-        final now = DateTime.now();
-        final ringingAlarm = alarms.where((alarm) {
-          if (!alarm.enabled) return false;
-          if (alarm.nextTriggerAtLocal == null) return false;
-          return alarm.nextTriggerAtLocal!.isBefore(now);
-        }).firstOrNull;
-
-        if (ringingAlarm == null || !ringingAlarm.snooze.enabled) {
-          return {'enabled': false, 'canSnooze': false};
-        }
-
-        final remaining =
-            ringingAlarm.snooze.maxCount - ringingAlarm.currentSnoozeCount;
-        return {'enabled': true, 'canSnooze': remaining > 0};
-      },
-      orElse: () => {'enabled': false, 'canSnooze': false},
+    final alarms = alarmsAsync.maybeWhen(
+      data: (alarms) => alarms,
+      orElse: () => const <Alarm>[],
     );
+    final fallbackAlarm = alarms.isEmpty
+        ? null
+        : ActiveAlarmResolver(alarms).resolveByScheduleOnly();
+    final displayAlarm = _cachedAlarm ?? fallbackAlarm;
+    final hasMissions = displayAlarm?.missions.isNotEmpty ?? false;
+    final missionButtonLabel = hasMissions ? 'Start Mission' : 'Dismiss Alarm';
 
-    final snoozeEnabled = snoozeData['enabled'] as bool;
-    final canSnooze = snoozeData['canSnooze'] as bool;
+    final snoozeEnabled = fallbackAlarm?.snooze.enabled ?? false;
+    final canSnooze = fallbackAlarm == null
+        ? false
+        : (fallbackAlarm.snooze.maxCount - fallbackAlarm.currentSnoozeCount) >
+              0;
 
     return PopScope(
       canPop: false, // Disable back button - must take action
@@ -358,8 +462,12 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                     children: [
                       // Mission Button (Success color)
                       Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _goToMissions,
+                        child: ElevatedButton(
+                          onPressed: _isResolvingAlarm
+                              ? null
+                              : hasMissions
+                                  ? _goToMissions
+                                  : _dismissAlarmWithoutMissions,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(
                               0xFF22946E,
@@ -375,7 +483,23 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          label: const Text('Start Mission'),
+                          child: _isResolvingAlarm
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: const [
+                                    SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    SizedBox(width: 12),
+                                    Text('Loading...'),
+                                  ],
+                                )
+                              : Text(missionButtonLabel),
                         ),
                       ),
 
