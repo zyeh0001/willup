@@ -148,7 +148,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     _cachedAlarm = null;
 
     if (!mounted) return;
-    context.go('/');
+    context.go('/alarms');
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -227,7 +227,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
         duration: Duration(seconds: 2),
       ),
     );
-    context.go('/');
+    context.go('/alarms');
   }
 
   Future<Alarm?> _resolveCurrentAlarm() async {
@@ -285,11 +285,11 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Alarm ended, returning to home.'),
+          content: Text('Alarm ended, returning to alarms.'),
           duration: Duration(seconds: 2),
         ),
       );
-      context.go('/');
+      context.go('/alarms');
       return;
     }
 

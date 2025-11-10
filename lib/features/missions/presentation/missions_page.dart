@@ -52,7 +52,7 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
             if (widget.selectionMode) {
               Navigator.pop(context);
             } else {
-              context.go('/');
+              context.go('/alarms');
             }
           },
         ),

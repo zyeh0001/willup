@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/app/widgets/scaffold_with_nav_bar.dart';
 import 'package:willup/features/alarm/presentation/alarm_ringing_screen.dart';
 import 'package:willup/features/alarm/presentation/alarms_page.dart';
 import 'package:willup/features/alarm/presentation/create_edit_alarm_screen.dart';
@@ -18,195 +19,221 @@ import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/modes_page.dart';
 import 'package:willup/features/settings/settings_screen.dart';
-import 'package:willup/shared/widgets/home_screen.dart';
 
 GoRouter createRouter(WidgetRef ref) {
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/alarms', // Start with Alarms page
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
-      GoRoute(
-        path: '/alarms',
-        builder: (context, state) => const AlarmsPage(),
-        routes: [
-          GoRoute(
-            path: 'create',
-            builder: (context, state) =>
-                const CreateEditAlarmScreen(alarm: null),
+      // Bottom Navigation Shell (Alarms, Missions, Modes, Settings)
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return ScaffoldWithNavBar(navigationShell: navigationShell);
+        },
+        branches: [
+          // Branch 1: Alarms
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/alarms',
+                builder: (context, state) => const AlarmsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'create',
+                    builder: (context, state) =>
+                        const CreateEditAlarmScreen(alarm: null),
+                  ),
+                  GoRoute(
+                    path: 'edit/:id',
+                    builder: (context, state) {
+                      final alarmId = state.pathParameters['id']!;
+                      // Fetch alarm from provider
+                      final alarmsAsync = ref.read(alarmsProvider);
+                      final alarm = alarmsAsync.maybeWhen(
+                        data: (alarms) => alarms.firstWhere(
+                          (a) => a.id == alarmId,
+                          orElse: () => throw Exception('Alarm not found'),
+                        ),
+                        orElse: () => null,
+                      );
+                      return CreateEditAlarmScreen(alarm: alarm);
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
-          GoRoute(
-            path: 'edit/:id',
-            builder: (context, state) {
-              final alarmId = state.pathParameters['id']!;
-              // Fetch alarm from provider
-              final alarmsAsync = ref.read(alarmsProvider);
-              final alarm = alarmsAsync.maybeWhen(
-                data: (alarms) => alarms.firstWhere(
-                  (a) => a.id == alarmId,
-                  orElse: () => throw Exception('Alarm not found'),
-                ),
-                orElse: () => null,
-              );
-              return CreateEditAlarmScreen(alarm: alarm);
-            },
+          // Branch 2: Missions
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/missions',
+                builder: (context, state) {
+                  final selectionMode =
+                      state.uri.queryParameters['selection'] == 'true';
+                  MissionRequirement? initialMission;
+                  final extra = state.extra;
+                  if (extra is Map<String, dynamic>) {
+                    final candidate = extra['initialMission'];
+                    if (candidate is MissionRequirement) {
+                      initialMission = candidate;
+                    }
+                  }
+                  return MissionsPage(
+                    selectionMode: selectionMode,
+                    initialMission: initialMission,
+                  );
+                },
+              ),
+            ],
+          ),
+          // Branch 3: Modes
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/modes',
+                builder: (context, state) => const ModesPage(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) {
+                      final extra = state.extra;
+                      if (extra is! ModeSettingScreenArgs) {
+                        return const _MissingModeScreen();
+                      }
+                      return ModeSettingScreen(args: extra);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'schedule',
+                    builder: (context, state) {
+                      final extra = state.extra;
+                      if (extra is! ModeScheduleScreenArgs) {
+                        return const _MissingModeScreen();
+                      }
+                      return ModeScheduleScreen(args: extra);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'app-blocker',
+                    builder: (context, state) {
+                      final args = state.extra as AppBlockerPickerArgs;
+                      return AppBlockerPickerScreen(args: args);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Branch 4: Settings
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (context, state) => const SettingsScreen(),
+              ),
+            ],
           ),
         ],
       ),
+      // Full-screen routes (no bottom navigation)
       GoRoute(
         path: '/alarm-ringing',
         builder: (context, state) => const AlarmRingingScreen(),
       ),
+      // Mission execution routes (full-screen, no bottom nav)
       GoRoute(
-        path: '/missions',
+        path: '/missions/execute',
+        builder: (context, state) => _buildMissionExecutionScreen(
+          context,
+          state,
+          previewMode: false,
+        ),
+      ),
+      GoRoute(
+        path: '/missions/execute/selfie',
+        builder: (context, state) => _buildMissionExecutionScreen(
+          context,
+          state,
+          previewMode: false,
+        ),
+      ),
+      GoRoute(
+        path: '/missions/execute/shake',
+        builder: (context, state) => _buildMissionExecutionScreen(
+          context,
+          state,
+          previewMode: false,
+        ),
+      ),
+      GoRoute(
+        path: '/missions/execute/voice',
+        builder: (context, state) => _buildMissionExecutionScreen(
+          context,
+          state,
+          previewMode: false,
+        ),
+      ),
+      // Mission preview routes for testing (full-screen, no bottom nav)
+      GoRoute(
+        path: '/missions/preview',
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: true),
+      ),
+      GoRoute(
+        path: '/missions/preview/selfie',
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: true),
+      ),
+      GoRoute(
+        path: '/missions/preview/shake',
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: true),
+      ),
+      GoRoute(
+        path: '/missions/preview/voice',
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: true),
+      ),
+      GoRoute(
+        path: '/missions/success',
         builder: (context, state) {
-          final selectionMode =
-              state.uri.queryParameters['selection'] == 'true';
-          MissionRequirement? initialMission;
-          final extra = state.extra;
-          if (extra is Map<String, dynamic>) {
-            final candidate = extra['initialMission'];
-            if (candidate is MissionRequirement) {
-              initialMission = candidate;
-            }
-          }
-          return MissionsPage(
-            selectionMode: selectionMode,
-            initialMission: initialMission,
+          final alarmId = state.uri.queryParameters['alarmId'] ?? '';
+          final previewMode =
+              state.uri.queryParameters['previewMode'] == 'true';
+          return MissionSuccessScreen(
+            alarmId: alarmId,
+            previewMode: previewMode,
           );
         },
-        routes: [
-          GoRoute(
-            path: 'execute',
-            builder: (context, state) => _buildMissionExecutionScreen(
-              context,
-              state,
-              previewMode: false,
-            ),
-          ),
-          GoRoute(
-            path: 'execute/selfie',
-            builder: (context, state) => _buildMissionExecutionScreen(
-              context,
-              state,
-              previewMode: false,
-            ),
-          ),
-          GoRoute(
-            path: 'execute/shake',
-            builder: (context, state) => _buildMissionExecutionScreen(
-              context,
-              state,
-              previewMode: false,
-            ),
-          ),
-          GoRoute(
-            path: 'execute/voice',
-            builder: (context, state) => _buildMissionExecutionScreen(
-              context,
-              state,
-              previewMode: false,
-            ),
-          ),
-          // Preview routes for testing missions without alarm context
-          GoRoute(
-            path: 'preview',
-            builder: (context, state) =>
-                _buildMissionExecutionScreen(context, state, previewMode: true),
-          ),
-          GoRoute(
-            path: 'preview/selfie',
-            builder: (context, state) =>
-                _buildMissionExecutionScreen(context, state, previewMode: true),
-          ),
-          GoRoute(
-            path: 'preview/shake',
-            builder: (context, state) =>
-                _buildMissionExecutionScreen(context, state, previewMode: true),
-          ),
-          GoRoute(
-            path: 'preview/voice',
-            builder: (context, state) =>
-                _buildMissionExecutionScreen(context, state, previewMode: true),
-          ),
-          GoRoute(
-            path: 'success',
-            builder: (context, state) {
-              final alarmId = state.uri.queryParameters['alarmId'] ?? '';
-              final previewMode =
-                  state.uri.queryParameters['previewMode'] == 'true';
-              return MissionSuccessScreen(
-                alarmId: alarmId,
-                previewMode: previewMode,
-              );
-            },
-          ),
-        ],
       ),
       GoRoute(
-        path: '/modes',
-        builder: (context, state) => const ModesPage(),
-        routes: [
-          GoRoute(
-            path: 'edit',
-            builder: (context, state) {
-              final extra = state.extra;
-              if (extra is! ModeSettingScreenArgs) {
-                return const _MissingModeScreen();
-              }
-              return ModeSettingScreen(args: extra);
-            },
-          ),
-          GoRoute(
-            path: 'schedule',
-            builder: (context, state) {
-              final extra = state.extra;
-              if (extra is! ModeScheduleScreenArgs) {
-                return const _MissingModeScreen();
-              }
-              return ModeScheduleScreen(args: extra);
-            },
-          ),
-          GoRoute(
-            path: 'session',
-            builder: (context, state) {
-              final dynamic extra = state.extra;
-              Mode? mode;
-              ModeSessionEntry entry = ModeSessionEntry.quickStart;
-              String? modeId;
+        path: '/modes/session',
+        builder: (context, state) {
+          final dynamic extra = state.extra;
+          Mode? mode;
+          ModeSessionEntry entry = ModeSessionEntry.quickStart;
+          String? modeId;
 
-              if (extra is ModeSessionRouteArgs) {
-                mode = extra.mode;
-                modeId = extra.modeId;
-                entry = extra.entry;
-              } else if (extra is Mode) {
-                mode = extra;
-              } else if (extra is String && extra.isNotEmpty) {
-                modeId = extra;
-              }
+          if (extra is ModeSessionRouteArgs) {
+            mode = extra.mode;
+            modeId = extra.modeId;
+            entry = extra.entry;
+          } else if (extra is Mode) {
+            mode = extra;
+          } else if (extra is String && extra.isNotEmpty) {
+            modeId = extra;
+          }
 
-              final String? querySource = state.uri.queryParameters['source'];
-              entry = _parseSessionEntry(querySource) ?? entry;
+          final String? querySource = state.uri.queryParameters['source'];
+          entry = _parseSessionEntry(querySource) ?? entry;
 
-              final String? queryModeId = state.uri.queryParameters['modeId'];
-              modeId ??= queryModeId;
-              if (mode == null && modeId != null && modeId.isNotEmpty) {
-                mode = ModesRepository.instance.getById(modeId);
-              }
-              return ModeSessionScreen(mode: mode, entry: entry);
-            },
-          ),
-          GoRoute(
-            path: 'app-blocker',
-            builder: (context, state) {
-              final args = state.extra as AppBlockerPickerArgs;
-              return AppBlockerPickerScreen(args: args);
-            },
-          ),
-        ],
-      ),
-      GoRoute(
-        path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
+          final String? queryModeId = state.uri.queryParameters['modeId'];
+          modeId ??= queryModeId;
+          if (mode == null && modeId != null && modeId.isNotEmpty) {
+            mode = ModesRepository.instance.getById(modeId);
+          }
+          return ModeSessionScreen(mode: mode, entry: entry);
+        },
       ),
     ],
   );

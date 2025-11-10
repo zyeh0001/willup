@@ -63,11 +63,11 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
             navigator.pop(true);
           }
         } else {
-          // Normal mode: navigate to home
+          // Normal mode: navigate to alarms
           debugPrint(
-            '✅ Navigating to home after 2 seconds delay at: ${DateTime.now()}',
+            '✅ Navigating to alarms after 2 seconds delay at: ${DateTime.now()}',
           );
-          context.go('/');
+          context.go('/alarms');
         }
       }
     });

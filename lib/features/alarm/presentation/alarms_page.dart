@@ -4,20 +4,37 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/permissions/permission_provider.dart';
+import 'package:willup/core/services/full_screen_permission_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/presentation/widgets/alarm_card.dart';
 import 'package:willup/features/alarm/providers/alarm_permissions_provider.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
+import 'package:willup/shared/widgets/full_screen_permission_banner.dart';
 
 /// AlarmsPage displays the list of all alarms
 /// Provides create, edit, toggle, duplicate, and delete operations
-class AlarmsPage extends ConsumerWidget {
+class AlarmsPage extends ConsumerStatefulWidget {
   const AlarmsPage({super.key});
+
+  @override
+  ConsumerState<AlarmsPage> createState() => _AlarmsPageState();
+}
+
+class _AlarmsPageState extends ConsumerState<AlarmsPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Check full-screen permission once on mount (TODO: Remove when onboarding implemented)
+    Future.microtask(() async {
+      final service = ref.read(fullScreenPermissionServiceProvider);
+      final hasPermission = await service.checkFullScreenPermission();
+      ref.read(hasFullScreenPermissionProvider.notifier).update(hasPermission);
+    });
+  }
 
   Future<void> _deleteAlarm(
     BuildContext context,
-    WidgetRef ref,
     Alarm alarm,
   ) async {
     final confirmed = await showDialog<bool>(
@@ -62,7 +79,6 @@ class AlarmsPage extends ConsumerWidget {
 
   Future<void> _duplicateAlarm(
     BuildContext context,
-    WidgetRef ref,
     Alarm alarm,
   ) async {
     try {
@@ -94,7 +110,6 @@ class AlarmsPage extends ConsumerWidget {
 
   Future<void> _toggleAlarm(
     BuildContext context,
-    WidgetRef ref,
     Alarm alarm,
     bool enabled,
   ) async {
@@ -111,11 +126,12 @@ class AlarmsPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final alarmsAsync = ref.watch(alarmsProvider);
     final permissionsAsync = ref.watch(hasAllAlarmPermissionsProvider);
     final onboardingCompletedAsync =
         ref.watch(alarmPermissionOnboardingCompletedProvider);
+    final hasFullScreenPermission = ref.watch(hasFullScreenPermissionProvider);
 
     // Determine if we should show FAB (only when showing alarms list)
     final shouldShowFab = permissionsAsync.maybeWhen(
@@ -125,10 +141,6 @@ class AlarmsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/'),
-        ),
         title: const Text('Alarms'),
       ),
       body: SafeArea(
@@ -138,16 +150,20 @@ class AlarmsPage extends ConsumerWidget {
               data: (onboardingCompleted) {
                 // If permissions missing and onboarding not completed, show setup screen
                 if (!hasAllPermissions && !onboardingCompleted) {
-                  return _buildPermissionSetup(context, ref);
+                  return _buildPermissionSetup(context);
                 }
 
                 // If permissions revoked after onboarding, show setup screen again (FR-017)
                 if (!hasAllPermissions && onboardingCompleted) {
-                  return _buildPermissionSetup(context, ref);
+                  return _buildPermissionSetup(context);
                 }
 
                 // All permissions granted or user skipped - show alarms list
-                return _buildAlarmsList(context, ref, alarmsAsync);
+                return _buildAlarmsList(
+                  context,
+                  alarmsAsync,
+                  hasFullScreenPermission,
+                );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) =>
@@ -161,7 +177,7 @@ class AlarmsPage extends ConsumerWidget {
       ),
       floatingActionButton: shouldShowFab
           ? FloatingActionButton(
-              onPressed: () => _onCreateAlarmTap(context, ref),
+              onPressed: () => _onCreateAlarmTap(context),
               child: const Icon(Icons.add),
             )
           : null,
@@ -169,7 +185,7 @@ class AlarmsPage extends ConsumerWidget {
   }
 
   /// Handle create alarm button tap (check permissions first)
-  Future<void> _onCreateAlarmTap(BuildContext context, WidgetRef ref) async {
+  Future<void> _onCreateAlarmTap(BuildContext context) async {
     if (!context.mounted) return;
 
     final hasAllPermissions =
@@ -219,7 +235,7 @@ class AlarmsPage extends ConsumerWidget {
   }
 
   /// Build permission setup screen (shows button to open modal)
-  Widget _buildPermissionSetup(BuildContext context, WidgetRef ref) {
+  Widget _buildPermissionSetup(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -245,7 +261,7 @@ class AlarmsPage extends ConsumerWidget {
             ),
             const SizedBox(height: 32),
             FilledButton.icon(
-              onPressed: () => _showPermissionModal(context, ref),
+              onPressed: () => _showPermissionModal(context),
               icon: const Icon(Icons.security),
               label: const Text('Setup Permissions'),
             ),
@@ -256,7 +272,7 @@ class AlarmsPage extends ConsumerWidget {
   }
 
   /// Show permission wizard modal
-  Future<void> _showPermissionModal(BuildContext context, WidgetRef ref) async {
+  Future<void> _showPermissionModal(BuildContext context) async {
     final service = ref.read(permissionServiceProvider);
     final initialSnapshot = await service.checkPermissions(
       PermissionKeys.basicAlarmPermissions,
@@ -293,36 +309,84 @@ class AlarmsPage extends ConsumerWidget {
   /// Build alarms list
   Widget _buildAlarmsList(
     BuildContext context,
-    WidgetRef ref,
     AsyncValue alarmsAsync,
+    bool hasFullScreenPermission,
   ) {
     return alarmsAsync.when(
           data: (alarms) {
-            if (alarms.isEmpty) {
-              return const Center(
-                child: Text(
-                  'No alarms yet\nTap + to create your first alarm',
-                  style: TextStyle(fontSize: 18),
-                  textAlign: TextAlign.center,
+            // Build the list of widgets
+            final List<Widget> children = [];
+
+            // Add permission banner if missing (TODO: Remove when onboarding implemented)
+            if (!hasFullScreenPermission) {
+              children.add(
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: FullScreenPermissionBanner(
+                    onRequestPermission: () async {
+                      final service = ref.read(fullScreenPermissionServiceProvider);
+                      await service.requestFullScreenPermission();
+                      // Re-check permission after returning from settings
+                      final hasPermission = await service.checkFullScreenPermission();
+                      ref.read(hasFullScreenPermissionProvider.notifier).update(hasPermission);
+                    },
+                  ),
                 ),
               );
             }
 
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: alarms.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final alarm = alarms[index];
-                return AlarmCard(
+            // Add alarm cards
+            if (alarms.isEmpty) {
+              // If no alarms and banner is showing, show minimal empty state
+              if (children.isEmpty) {
+                return const Center(
+                  child: Text(
+                    'No alarms yet\nTap + to create your first alarm',
+                    style: TextStyle(fontSize: 18),
+                    textAlign: TextAlign.center,
+                  ),
+                );
+              } else {
+                // Banner is showing, add empty state below it
+                children.add(
+                  const Expanded(
+                    child: Center(
+                      child: Text(
+                        'No alarms yet\nTap + to create your first alarm',
+                        style: TextStyle(fontSize: 18),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                );
+                return Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(children: children),
+                );
+              }
+            }
+
+            // Add alarm cards to children
+            for (var i = 0; i < alarms.length; i++) {
+              final alarm = alarms[i];
+              children.add(
+                AlarmCard(
                   alarm: alarm,
                   onTap: () => context.push('/alarms/edit/${alarm.id}'),
                   onToggle: (enabled) =>
-                      _toggleAlarm(context, ref, alarm, enabled),
-                  onDuplicate: () => _duplicateAlarm(context, ref, alarm),
-                  onDelete: () => _deleteAlarm(context, ref, alarm),
-                );
-              },
+                      _toggleAlarm(context, alarm, enabled),
+                  onDuplicate: () => _duplicateAlarm(context, alarm),
+                  onDelete: () => _deleteAlarm(context, alarm),
+                ),
+              );
+              if (i < alarms.length - 1) {
+                children.add(const SizedBox(height: 12));
+              }
+            }
+
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: children,
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),

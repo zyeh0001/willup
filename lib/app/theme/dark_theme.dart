@@ -195,4 +195,29 @@ final ThemeData darkTheme = ThemeData(
 
   // Shadow
   shadowColor: Colors.black,
+
+  // Page Transitions - Remove animations for bottom nav
+  pageTransitionsTheme: const PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: _NoAnimationPageTransitionsBuilder(),
+      TargetPlatform.iOS: _NoAnimationPageTransitionsBuilder(),
+    },
+  ),
 );
+
+/// Custom page transition builder with no animation
+class _NoAnimationPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoAnimationPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    // Return child directly with no animation
+    return child;
+  }
+}

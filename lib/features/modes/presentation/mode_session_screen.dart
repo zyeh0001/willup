@@ -139,7 +139,7 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
     if (navigator.canPop()) {
       navigator.pop();
     } else {
-      context.go('/');
+      context.go('/alarms');
     }
   }
 
@@ -151,11 +151,11 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         if (isAndroid) {
           await SystemNavigator.pop();
         } else {
-          context.go('/');
+          context.go('/alarms');
         }
         return false;
       case ModeSessionEntry.resume:
-        context.go('/');
+        context.go('/alarms');
         return false;
       case ModeSessionEntry.quickStart:
         return true;
