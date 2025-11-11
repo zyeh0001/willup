@@ -80,6 +80,7 @@ class NativeAlarmService {
     await _channel.invokeMethod('scheduleMissionTimeout', {
       'alarmId': alarmId,
       'timeoutSeconds': timeoutSeconds,
+      'alarmHash': alarmId.hashCode,
     });
   }
 

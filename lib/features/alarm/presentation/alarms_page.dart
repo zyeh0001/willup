@@ -37,18 +37,23 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     BuildContext context,
     Alarm alarm,
   ) async {
+    final hasLabel = alarm.label.trim().isNotEmpty;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Alarm?'),
-        content: Text('Delete "${alarm.label}"? This cannot be undone.'),
+        content: Text(
+          hasLabel
+              ? 'Delete "${alarm.label}"? This cannot be undone.'
+              : 'Delete alarm? This cannot be undone.',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Delete'),
           ),
         ],
@@ -64,9 +69,10 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${alarm.label} deleted')));
+      final deletedName = hasLabel ? alarm.label : 'Alarm';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$deletedName deleted')),
+      );
     } catch (error) {
       if (!context.mounted) {
         return;

@@ -265,7 +265,8 @@ class MainActivity : FlutterActivity() {
                         // Schedule mission timeout using native AlarmManager
                         val alarmId = call.argument<String>("alarmId") ?: ""
                         val timeoutSeconds = call.argument<Int>("timeoutSeconds") ?: 30
-                        scheduleMissionTimeout(alarmId, timeoutSeconds)
+                        val alarmHash = call.argument<Int>("alarmHash") ?: alarmId.hashCode()
+                        scheduleMissionTimeout(alarmId, timeoutSeconds, alarmHash)
                         result.success(true)
                     }
                     "cancelMissionTimeout" -> {
@@ -438,9 +439,10 @@ class MainActivity : FlutterActivity() {
         alarmManager.cancel(pendingIntent)
     }
 
-    private fun scheduleMissionTimeout(alarmId: String, timeoutSeconds: Int) {
+    private fun scheduleMissionTimeout(alarmId: String, timeoutSeconds: Int, alarmHash: Int) {
         val intent = Intent(this, MissionTimeoutReceiver::class.java).apply {
             putExtra("alarm_id", alarmId)
+            putExtra("alarm_hash", alarmHash)
         }
 
         // Use alarm ID hash as unique identifier for the timeout

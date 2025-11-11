@@ -23,6 +23,9 @@ class MissionDetailModal extends StatelessWidget {
   /// Color theme for the example icon
   final Color? iconColor;
 
+  /// Whether to show the confirm action (selection flows only)
+  final bool showSaveButton;
+
   const MissionDetailModal({
     super.key,
     required this.exampleIcon,
@@ -31,6 +34,7 @@ class MissionDetailModal extends StatelessWidget {
     required this.onTryOut,
     required this.onSave,
     this.iconColor,
+    this.showSaveButton = true,
   });
 
   @override
@@ -102,56 +106,44 @@ class MissionDetailModal extends StatelessWidget {
 
                 const SizedBox(height: 24),
 
-                // Action buttons
-                Row(
-                  children: [
-                    // Try Out button
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: onTryOut,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          foregroundColor: effectiveIconColor,
-                          side: BorderSide(color: effectiveIconColor, width: 2),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                if (showSaveButton)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _TryOutButton(
+                          color: effectiveIconColor,
+                          onPressed: onTryOut,
                         ),
-                        child: const Text(
-                          'TRY OUT',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: onSave,
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            backgroundColor: effectiveIconColor,
+                            foregroundColor: Colors.black,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            'Confirm',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Confirm button
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: onSave,
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          backgroundColor: effectiveIconColor,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          'Confirm',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  )
+                else
+                  _TryOutButton(
+                    color: effectiveIconColor,
+                    onPressed: onTryOut,
+                  ),
 
                 // Bottom padding for better spacing in modal
                 const SizedBox(height: 24),
@@ -173,6 +165,7 @@ Future<T?> showMissionDetailModal<T>({
   required void Function(BuildContext bottomSheetContext) onTryOut,
   required void Function(BuildContext bottomSheetContext) onSave,
   Color? iconColor,
+  bool showSaveButton = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -185,6 +178,37 @@ Future<T?> showMissionDetailModal<T>({
       onTryOut: () => onTryOut(sheetContext),
       onSave: () => onSave(sheetContext),
       iconColor: iconColor,
+      showSaveButton: showSaveButton,
     ),
   );
+}
+
+class _TryOutButton extends StatelessWidget {
+  const _TryOutButton({required this.color, required this.onPressed});
+
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        foregroundColor: color,
+        side: BorderSide(color: color, width: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      child: const Text(
+        'TRY OUT',
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
 }

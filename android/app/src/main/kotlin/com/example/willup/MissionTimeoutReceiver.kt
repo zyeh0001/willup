@@ -12,10 +12,11 @@ import android.util.Log
 class MissionTimeoutReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val alarmId = intent.getStringExtra("alarm_id") ?: return
+        val alarmHash = intent.getIntExtra("alarm_hash", alarmId.hashCode())
 
         Log.d("MissionTimeoutReceiver", "Mission timeout triggered for alarm: $alarmId")
 
-        AlarmForegroundService.clearActiveMission(context, alarmId.hashCode())
+        AlarmForegroundService.clearActiveMission(context, alarmHash)
 
         // Save timeout flag to SharedPreferences
         val timeoutPrefs = context.getSharedPreferences("mission_timeout", Context.MODE_PRIVATE)
@@ -39,7 +40,7 @@ class MissionTimeoutReceiver : BroadcastReceiver() {
 
         // Resume alarm by starting the foreground service with saved configuration
         val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
-            putExtra("alarm_id", alarmId.hashCode())
+            putExtra("alarm_id", alarmHash)
             putExtra("title", title)
             putExtra("body", "Mission timeout - resuming alarm")
             putExtra("sound_type", soundType)
@@ -61,7 +62,7 @@ class MissionTimeoutReceiver : BroadcastReceiver() {
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("route", "/alarm-ringing")
-            putExtra("alarm_id", alarmId.hashCode())
+            putExtra("alarm_id", alarmHash)
         }
 
         context.startActivity(activityIntent)

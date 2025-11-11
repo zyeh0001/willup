@@ -107,6 +107,7 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
           extra: {'alarmId': 'preview', 'missionRequirement': requirement},
         );
       },
+      showSaveButton: widget.selectionMode,
     );
 
     if (!mounted || result == null) return;

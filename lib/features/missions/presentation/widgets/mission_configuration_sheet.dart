@@ -99,6 +99,7 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
   required MissionDefinition mission,
   MissionRequirement? initialMission,
   MissionTryOutHandler? onTryOut,
+  bool showSaveButton = true,
 }) {
   final selfieKey = GlobalKey<SelfieConfigurationWidgetState>();
   final shakeKey = GlobalKey<ShakeConfigurationWidgetState>();
@@ -206,5 +207,6 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
     configurationWidget: configurationWidget,
     onTryOut: handleTryOut,
     onSave: handleSave,
+    showSaveButton: showSaveButton,
   );
 }
