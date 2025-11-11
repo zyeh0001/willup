@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/dark_theme.dart';
 
 /// Universal configuration card for settings and options
 /// Supports multiple patterns:
@@ -14,7 +15,10 @@ class OptionCard extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
-    this.subtitleColor,
+    this.subtitleColor = AppColors.surfaceA60,
+    this.margin,
+    this.iconSize,
+    this.backgroundColor,
   });
 
   final IconData? icon;
@@ -23,12 +27,18 @@ class OptionCard extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final Color? subtitleColor;
+  final EdgeInsetsGeometry? margin;
+  final double? iconSize;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
+      color: backgroundColor ?? theme.cardColor,
+      margin: margin ?? const EdgeInsets.all(4),
       child: ListTile(
-        leading: icon != null ? Icon(icon) : null,
+        leading: icon != null ? Icon(icon, size: iconSize) : null,
         title: Text(title),
         subtitle: subtitle != null
             ? Text(

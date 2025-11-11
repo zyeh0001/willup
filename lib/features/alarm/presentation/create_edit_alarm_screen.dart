@@ -148,8 +148,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     final activeId = await NativeAlarmService.getActiveAlarmId();
     if (!mounted) return;
 
-    final isActive =
-        activeId != -1 && widget.alarm!.id.hashCode == activeId;
+    final isActive = activeId != -1 && widget.alarm!.id.hashCode == activeId;
     final isPendingSnooze =
         editingAlarm != null &&
         editingAlarm.currentSnoozeCount > 0 &&
@@ -729,10 +728,9 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     return Column(
       children: [
         OptionCard(
-          title: 'Alarm Sound',
+          title: 'Alarm Tone',
           subtitle: _getSoundDisplayName(),
           icon: Icons.music_note,
-          subtitleColor: AppColors.surfaceA60,
           onTap: _selectSound,
         ),
         const SizedBox(height: 12),
@@ -740,7 +738,6 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           title: 'Vibration',
           subtitle: _vibrationEnabled ? 'Enabled' : 'Disabled',
           icon: Icons.vibration,
-          subtitleColor: AppColors.surfaceA60,
           trailing: Switch(
             value: _vibrationEnabled,
             onChanged: (value) {
@@ -764,7 +761,6 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
               ? '${_snoozeConfig.intervalMinutes} min, ${_snoozeConfig.maxCount} times'
               : 'Disabled',
           icon: Icons.snooze,
-          subtitleColor: AppColors.surfaceA60,
           trailing: Switch(
             value: _snoozeConfig.enabled,
             onChanged: (value) {
@@ -800,7 +796,6 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           title: 'Extra Loud',
           subtitle: _volumeRampEnabled ? 'Overwrite to max volume' : 'Disabled',
           icon: Icons.volume_up,
-          subtitleColor: AppColors.surfaceA60,
           trailing: Switch(
             value: _volumeRampEnabled,
             onChanged: (value) {

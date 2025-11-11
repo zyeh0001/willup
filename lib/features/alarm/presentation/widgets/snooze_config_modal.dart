@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:willup/features/alarm/models/snooze_config.dart';
+import 'package:willup/shared/widgets/primary_button.dart';
 
 /// SnoozeConfigModal bottom sheet for configuring snooze settings
 /// Allows selection of snooze count and interval duration
@@ -135,8 +136,7 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
               decoration: const InputDecoration(border: OutlineInputBorder()),
             ),
             const SizedBox(height: 16),
-            // Save button
-            FilledButton(onPressed: _onSave, child: const Text('Save')),
+            PrimaryButton(label: 'Save', onPressed: _onSave),
           ],
         ),
       ),

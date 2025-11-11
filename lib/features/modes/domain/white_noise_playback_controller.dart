@@ -267,6 +267,8 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
 
   Future<void> handleModeUpdate(Mode mode) async {
     final previousMode = _mode;
+    final AlarmSound? previousSound = _currentSound;
+    final double previousVolume = _volume;
     _mode = mode;
     _volume = mode.whiteNoiseVolume;
     if (!(mode.whiteNoise) && (previousMode?.whiteNoise ?? false)) {
@@ -294,8 +296,15 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
       return;
     }
     if (!state.sessionOverride && mode.whiteNoiseSound != null) {
-      _currentSound = mode.whiteNoiseSound;
-      if (state.status == WhiteNoiseStatus.playing) {
+      final bool soundChanged = mode.whiteNoiseSound != previousSound;
+      final bool volumeChanged =
+          (previousVolume - _volume).abs() > 0.0001;
+      if (soundChanged) {
+        _currentSound = mode.whiteNoiseSound;
+      }
+      if (state.status == WhiteNoiseStatus.playing &&
+          _currentSound != null &&
+          (soundChanged || volumeChanged)) {
         try {
           await _audio?.load(_currentSound!, _volume);
           final Future<void>? playFuture = _audio?.play();
@@ -307,7 +316,9 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
           return;
         }
       }
-      state = state.copyWith(sound: _currentSound);
+      if (soundChanged) {
+        state = state.copyWith(sound: _currentSound);
+      }
     }
   }
 

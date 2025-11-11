@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:willup/shared/widgets/primary_button.dart';
 
 /// Fixed save button at bottom of screen with shadow and full width
 /// Used in create/edit screens (alarm, mode, etc.)
@@ -40,29 +41,10 @@ class FixedSaveButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
-                onPressed: isLoading ? null : onPressed,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                child: isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white,
-                          ),
-                        ),
-                      )
-                    : Text(label),
+              child: PrimaryButton(
+                label: label,
+                onPressed: onPressed,
+                isLoading: isLoading,
               ),
             ),
           ),

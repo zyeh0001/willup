@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
+import 'package:willup/shared/widgets/primary_button.dart';
+import 'package:willup/shared/widgets/option_card.dart';
 
 /// Configuration for sound picker type
 enum SoundPickerType {
@@ -23,9 +26,9 @@ class SoundPickerResult {
   }
 }
 
-  /// SoundPickerModal bottom sheet for selecting sounds
-  /// Configurable for different sound types (alarm or white noise)
-  class SoundPickerModal extends StatefulWidget {
+/// SoundPickerModal bottom sheet for selecting sounds
+/// Configurable for different sound types (alarm or white noise)
+class SoundPickerModal extends StatefulWidget {
   const SoundPickerModal({
     super.key,
     required this.initialSound,
@@ -66,7 +69,7 @@ class SoundPickerResult {
 class _SoundPickerModalState extends State<SoundPickerModal> {
   AlarmSound? _selectedSound;
   AlarmSound?
-      _temporarySound; // Temp selection before save in alarm tone screen
+  _temporarySound; // Temp selection before save in alarm tone screen
   String? _previewingId;
   bool _showSoundList = false; // Navigation state
   List<SystemAlarmTone>? _systemAlarmTones;
@@ -259,7 +262,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                   appAsset: (_, _) => false,
                   fileUri: (_, _) => false,
                 ) ??
-                    false,
+                false,
             isPreviewing: _previewingId == tone.uri,
             onTap: () {
               setState(() {
@@ -312,7 +315,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                   appAsset: (path, _) => path == sound.assetPath,
                   fileUri: (_, _) => false,
                 ) ??
-                    false,
+                false,
             isPreviewing: _previewingId == sound.assetPath,
             onTap: () {
               setState(() {
@@ -377,37 +380,38 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
             ),
             const SizedBox(height: 24),
 
-            // Alarm tone option
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.alarm, size: 32),
-                title: const Text('Alarm tone'),
-                subtitle: const Text('System and app alarm sounds'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  setState(() {
-                    _showSoundList = true;
-                    _temporarySound = _selectedSound;
-                  });
-                },
-              ),
+            OptionCard(
+              icon: Icons.alarm,
+              iconSize: 32,
+              title: 'Alarm tone',
+              subtitle: 'System and app alarm sounds',
+              backgroundColor: AppColors.surfaceA30,
+              trailing: const Icon(Icons.chevron_right),
+              margin: EdgeInsets.zero,
+              onTap: () {
+                setState(() {
+                  _showSoundList = true;
+                  _temporarySound = _selectedSound;
+                });
+              },
             ),
             const SizedBox(height: 12),
 
             // Your Music option
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.library_music, size: 32),
-                title: const Text('Your Music'),
-                subtitle: const Text('Select from your music library'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  await _selectLocalMusic();
-                  if (_selectedSound != null) {
-                    _onSave();
-                  }
-                },
-              ),
+            OptionCard(
+              icon: Icons.library_music,
+              iconSize: 32,
+              title: 'Your Music',
+              subtitle: 'Select from your music library',
+              backgroundColor: AppColors.surfaceA30,
+              trailing: const Icon(Icons.chevron_right),
+              margin: EdgeInsets.zero,
+              onTap: () async {
+                await _selectLocalMusic();
+                if (_selectedSound != null) {
+                  _onSave();
+                }
+              },
             ),
             const SizedBox(height: 24),
           ],
@@ -442,7 +446,8 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                 shrinkWrap: true,
                 children: [
                   // App asset sounds
-                  if (_appAssetSounds != null && _appAssetSounds!.isNotEmpty) ...[
+                  if (_appAssetSounds != null &&
+                      _appAssetSounds!.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8, left: 8),
                       child: Text(
@@ -482,8 +487,9 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
 
             // Cancel and Save buttons (or just Save for white noise)
             if (isWhiteNoise)
-              // White noise: just save button (no cancel since we show directly)
-              FilledButton(
+              PrimaryButton(
+                label: 'Save',
+                size: PrimaryButtonSize.compact,
                 onPressed: () {
                   if (_selectedSound != null) {
                     Navigator.of(context).pop(
@@ -494,26 +500,29 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                     );
                   }
                 },
-                child: const Text('Save'),
               )
             else
               // Alarm: cancel and save buttons
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: PrimaryButton(
+                      label: 'Cancel',
+                      variant: PrimaryButtonVariant.outlined,
+                      size: PrimaryButtonSize.compact,
                       onPressed: () {
                         setState(() {
                           _showSoundList = false;
                           _temporarySound = null;
                         });
                       },
-                      child: const Text('Cancel'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: FilledButton(
+                    child: PrimaryButton(
+                      label: 'Save',
+                      size: PrimaryButtonSize.compact,
                       onPressed: () {
                         if (_temporarySound != null) {
                           Navigator.of(context).pop(
@@ -524,7 +533,6 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                           );
                         }
                       },
-                      child: const Text('Save'),
                     ),
                   ),
                 ],

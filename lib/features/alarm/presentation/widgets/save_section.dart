@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:willup/shared/widgets/primary_button.dart';
 
 /// Save button section for alarm setup.
 /// Fixed at bottom with alarm scheduling logic.
@@ -21,22 +22,7 @@ class SaveSection extends StatelessWidget {
           ),
         ],
       ),
-      child: SizedBox(
-        width: double.infinity,
-        child: ElevatedButton(
-          onPressed: onSave,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            textStyle: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          child: const Text('Save'),
-        ),
-      ),
+      child: PrimaryButton(label: 'Save', onPressed: onSave),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:willup/features/alarm/models/time_local.dart';
+import 'package:willup/shared/widgets/primary_button.dart';
 
 /// TimePickerModal bottom sheet for selecting time
 /// Uses CupertinoDatePicker in time mode for iOS-style time selection
@@ -175,8 +176,7 @@ class _TimePickerModalState extends State<TimePickerModal> {
               ),
             ),
             const SizedBox(height: 16),
-            // Save button
-            FilledButton(onPressed: _onSave, child: const Text('Save')),
+            PrimaryButton(label: 'Save', onPressed: _onSave),
           ],
         ),
       ),

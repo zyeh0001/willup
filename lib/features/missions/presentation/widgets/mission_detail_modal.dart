@@ -140,10 +140,7 @@ class MissionDetailModal extends StatelessWidget {
                     ],
                   )
                 else
-                  _TryOutButton(
-                    color: effectiveIconColor,
-                    onPressed: onTryOut,
-                  ),
+                  _TryOutButton(color: effectiveIconColor, onPressed: onTryOut),
 
                 // Bottom padding for better spacing in modal
                 const SizedBox(height: 24),
@@ -197,12 +194,10 @@ class _TryOutButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         foregroundColor: color,
         side: BorderSide(color: color, width: 2),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       child: const Text(
-        'TRY OUT',
+        'Try Out',
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.bold,

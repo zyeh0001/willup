@@ -7,7 +7,7 @@ Enables users to test and preview missions before adding them to alarms. This ca
 The system SHALL provide a preview mode that allows users to test missions before adding them to alarms.
 
 #### Scenario: User tries out Selfie mission from missions page
-- **WHEN** user taps "TRY OUT" button in Selfie mission detail modal
+- **WHEN** user taps "Try Out" button in Selfie mission detail modal
 - **THEN** system navigates to Selfie execution screen in preview mode
 - **AND** mission executes with current configuration (smile or mirror requirement)
 - **AND** camera, idle timer, and validation work identically to alarm mode
@@ -19,7 +19,7 @@ The system SHALL provide a preview mode that allows users to test missions befor
 - **AND** user sees success feedback confirming mission completion
 
 #### Scenario: User tries out Shake mission from missions page
-- **WHEN** user taps "TRY OUT" button in Shake mission detail modal
+- **WHEN** user taps "Try Out" button in Shake mission detail modal
 - **THEN** system navigates to Shake execution screen in preview mode
 - **AND** mission executes with configured shake count setting
 - **AND** shake detection works identically to alarm mode
@@ -28,17 +28,17 @@ The system SHALL provide a preview mode that allows users to test missions befor
 The system SHALL extract current mission configuration when launching preview mode.
 
 #### Scenario: Selfie mission with mirror requirement
-- **WHEN** user selects "mirror" option and taps "TRY OUT"
+- **WHEN** user selects "mirror" option and taps "Try Out"
 - **THEN** system creates SelfieMission with `requireMirror: true`
 - **AND** preview execution enforces mirror validation
 
 #### Scenario: Selfie mission with smile requirement
-- **WHEN** user selects "smile" option and taps "TRY OUT"
+- **WHEN** user selects "smile" option and taps "Try Out"
 - **THEN** system creates SelfieMission with `requireMirror: false`
 - **AND** preview execution enforces smile validation
 
 #### Scenario: Shake mission with custom count
-- **WHEN** user sets shake count to 75 and taps "TRY OUT"
+- **WHEN** user sets shake count to 75 and taps "Try Out"
 - **THEN** system creates ShakeMission with `targetCount: 75`
 - **AND** preview execution requires 75 shakes to complete
 

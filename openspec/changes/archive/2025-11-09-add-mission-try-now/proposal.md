@@ -1,13 +1,13 @@
 # Add Mission Try Now Feature
 
 ## Why
-Users cannot preview or test missions before adding them to alarms. The "TRY OUT" button in the mission detail modal is stubbed with a TODO comment and only shows a SnackBar. Users need a way to experience missions hands-on before committing them to their alarms, which helps them:
+Users cannot preview or test missions before adding them to alarms. The "Try Out" button in the mission detail modal is stubbed with a TODO comment and only shows a SnackBar. Users need a way to experience missions hands-on before committing them to their alarms, which helps them:
 1. Understand how each mission type works
 2. Test difficulty settings (shake count, selfie options)
 3. Build confidence in choosing the right missions for their wake-up routine
 
 ## What Changes
-- Implement navigation from "TRY OUT" button to mission execution screen
+- Implement navigation from "Try Out" button to mission execution screen
 - Add "preview mode" support to mission execution screens (no alarm dismissal)
 - After mission completion in preview mode, navigate back to missions page with success feedback
 - Support all mission types: Selfie, Shake Phone (Voice and Photo when implemented)

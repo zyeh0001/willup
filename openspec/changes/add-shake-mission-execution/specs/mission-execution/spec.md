@@ -54,7 +54,7 @@ The system SHALL support configurable shake count and sensitivity.
 The system SHALL support shake mission preview without alarm context.
 
 #### Scenario: User previews shake mission from missions page
-- **WHEN** user taps "TRY OUT" for shake mission
+- **WHEN** user taps "Try Out" for shake mission
 - **THEN** system navigates to shake execution in preview mode
 - **AND** shake detection works identically to alarm mode
 - **AND** idle timer and alarm pause logic are skipped

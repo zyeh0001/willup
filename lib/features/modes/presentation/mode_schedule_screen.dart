@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
 import 'package:willup/shared/widgets/time_picker.dart';
+import 'package:willup/shared/widgets/primary_button.dart';
 
 class ModeScheduleScreenArgs {
   const ModeScheduleScreenArgs({required this.schedule});
@@ -104,14 +105,11 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: FilledButton(
+          child: PrimaryButton(
+            label: 'Save',
             onPressed: () {
               Navigator.of(context).pop(_buildSchedule());
             },
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            child: const Text('Save'),
           ),
         ),
       ),

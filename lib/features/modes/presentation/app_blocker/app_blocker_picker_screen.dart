@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_controller.dart';
 import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
+import 'package:willup/shared/widgets/primary_button.dart';
 
 class AppBlockerPickerArgs {
   const AppBlockerPickerArgs({
@@ -84,63 +85,66 @@ class _AppBlockerPickerScreenState
 
     final filteredApps = _applyQuery(appTargets, query);
     final filteredWebsites = _applyQuery(websiteTargets, query);
+    final bool showAppSkeleton =
+        state.availableApps.isEmpty &&
+        state.selectedApps.isEmpty &&
+        (state.isLoading || state.appsLoading);
 
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(title: const Text('Blocklist')),
-        body: state.isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  hintText: 'Search apps or websites',
+                  prefixIcon: Icon(Icons.search),
+                ),
+              ),
+            ),
+            if (state.appsLoading || state.isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: LinearProgressIndicator(),
+              ),
+            const SizedBox(height: 8),
+            const TabBar(
+              tabs: [
+                Tab(text: 'Apps'),
+                Tab(text: 'Webs'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: TabBarView(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: TextField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      decoration: const InputDecoration(
-                        hintText: 'Search apps or websites',
-                        prefixIcon: Icon(Icons.search),
-                      ),
-                    ),
+                  _TargetListView(
+                    targets: filteredApps,
+                    selected: state.selectedApps,
+                    emptyLabel:
+                        'No apps match your search. Selected apps stay visible.',
+                    leadingBuilder: (target) =>
+                        _AppIcon(base64Icon: target.icon),
+                    onChanged: (target, selected) =>
+                        controller.setTargetSelected(target, selected),
+                    isLoading: showAppSkeleton,
                   ),
-                  if (state.appsLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: LinearProgressIndicator(),
-                    ),
-                  const SizedBox(height: 8),
-                  const TabBar(
-                    tabs: [
-                      Tab(text: 'Apps'),
-                      Tab(text: 'Webs'),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        _TargetListView(
-                          targets: filteredApps,
-                          selected: state.selectedApps,
-                          emptyLabel:
-                              'No apps match your search. Selected apps stay visible.',
-                          leadingBuilder: (target) =>
-                              _AppIcon(base64Icon: target.icon),
-                          onChanged: (target, selected) =>
-                              controller.setTargetSelected(target, selected),
-                        ),
-                        _buildWebTab(
-                          state: state,
-                          controller: controller,
-                          targets: filteredWebsites,
-                        ),
-                      ],
-                    ),
+                  _buildWebTab(
+                    state: state,
+                    controller: controller,
+                    targets: filteredWebsites,
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -158,17 +162,12 @@ class _AppBlockerPickerScreenState
                       ),
                     ),
                   ),
-                FilledButton(
+                PrimaryButton(
+                  label: 'Save',
                   onPressed: state.isSaving
                       ? null
                       : () => _handleSave(state, controller),
-                  child: state.isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Save'),
+                  isLoading: state.isSaving,
                 ),
               ],
             ),
@@ -385,6 +384,7 @@ class _TargetListView extends StatelessWidget {
     required this.onChanged,
     required this.emptyLabel,
     this.leadingBuilder,
+    this.isLoading = false,
   });
 
   final List<BlockedTarget> targets;
@@ -392,9 +392,14 @@ class _TargetListView extends StatelessWidget {
   final void Function(BlockedTarget target, bool selected) onChanged;
   final String emptyLabel;
   final Widget Function(BlockedTarget target)? leadingBuilder;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const _TargetListSkeleton();
+    }
+
     if (targets.isEmpty) {
       return Center(
         child: Padding(
@@ -450,5 +455,33 @@ class _AppIcon extends StatelessWidget {
     } catch (_) {
       return const CircleAvatar(child: Icon(Icons.apps));
     }
+  }
+}
+
+class _TargetListSkeleton extends StatelessWidget {
+  const _TargetListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final Color base =
+        Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.6);
+    return ListView.separated(
+      padding: EdgeInsets.zero,
+      itemCount: 6,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (BuildContext context, int index) {
+        return ListTile(
+          enabled: false,
+          leading: CircleAvatar(backgroundColor: base),
+          title: Container(
+            height: 16,
+            decoration: BoxDecoration(
+              color: base,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
