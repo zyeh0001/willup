@@ -26,6 +26,17 @@ class SoundPickerResult {
   }
 }
 
+/// Optional extra option for custom callers (e.g., sleep timer external music)
+class SoundPickerExtraOption {
+  const SoundPickerExtraOption({
+    required this.title,
+    this.isInitiallySelected = false,
+  });
+
+  final String title;
+  final bool isInitiallySelected;
+}
+
 /// SoundPickerModal bottom sheet for selecting sounds
 /// Configurable for different sound types (alarm or white noise)
 class SoundPickerModal extends StatefulWidget {
@@ -34,11 +45,23 @@ class SoundPickerModal extends StatefulWidget {
     required this.initialSound,
     this.initialVolume = 0.8,
     this.type = SoundPickerType.alarm,
+    this.showExternalOption = false,
+    this.onSelectExternal,
+    this.initialExternalSelected = false,
+    this.extraSectionTitle,
+    this.extraOptions,
+    this.onExtraOptionSaved,
   });
 
   final AlarmSound initialSound;
   final double initialVolume;
   final SoundPickerType type;
+  final bool showExternalOption;
+  final VoidCallback? onSelectExternal;
+  final bool initialExternalSelected;
+  final String? extraSectionTitle;
+  final List<SoundPickerExtraOption>? extraOptions;
+  final void Function(SoundPickerExtraOption option)? onExtraOptionSaved;
 
   @override
   State<SoundPickerModal> createState() => _SoundPickerModalState();
@@ -52,6 +75,12 @@ class SoundPickerModal extends StatefulWidget {
     required AlarmSound initialSound,
     double initialVolume = 0.8,
     SoundPickerType type = SoundPickerType.alarm,
+    bool showExternalOption = false,
+    VoidCallback? onSelectExternal,
+    bool initialExternalSelected = false,
+    String? extraSectionTitle,
+    List<SoundPickerExtraOption>? extraOptions,
+    void Function(SoundPickerExtraOption option)? onExtraOptionSaved,
   }) {
     return showModalBottomSheet<SoundPickerResult>(
       context: context,
@@ -61,6 +90,12 @@ class SoundPickerModal extends StatefulWidget {
         initialSound: initialSound,
         initialVolume: initialVolume,
         type: type,
+        showExternalOption: showExternalOption,
+        onSelectExternal: onSelectExternal,
+        initialExternalSelected: initialExternalSelected,
+        extraSectionTitle: extraSectionTitle,
+        extraOptions: extraOptions,
+        onExtraOptionSaved: onExtraOptionSaved,
       ),
     );
   }
@@ -75,6 +110,8 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
   List<SystemAlarmTone>? _systemAlarmTones;
   List<AppAssetSound>? _appAssetSounds;
   bool _isLoadingTones = false;
+  bool _useExternalMusicSelected = false;
+  int? _selectedExtraOptionIndex;
 
   // Audio player for app asset preview playback
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -83,6 +120,18 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
   void initState() {
     super.initState();
     _selectedSound = widget.initialSound;
+    _useExternalMusicSelected = widget.initialExternalSelected;
+    if (_useExternalMusicSelected) {
+      _selectedSound = null;
+    }
+    if (widget.extraOptions != null && widget.extraOptions!.isNotEmpty) {
+      final initialIndex = widget.extraOptions!
+          .indexWhere((option) => option.isInitiallySelected);
+      if (initialIndex != -1) {
+        _selectedExtraOptionIndex = initialIndex;
+        _selectedSound = null;
+      }
+    }
     if (widget.type == SoundPickerType.alarm) {
       _loadSystemAlarmTones();
     }
@@ -277,6 +326,8 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                     loop: true,
                   );
                 }
+                _useExternalMusicSelected = false;
+                _selectedExtraOptionIndex = null;
               });
             },
             onPreview: () {
@@ -330,6 +381,8 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                     loop: true,
                   );
                 }
+                _useExternalMusicSelected = false;
+                _selectedExtraOptionIndex = null;
               });
             },
             onPreview: () {
@@ -445,6 +498,70 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
               child: ListView(
                 shrinkWrap: true,
                 children: [
+                  if (isWhiteNoise &&
+                      widget.showExternalOption &&
+                      widget.onSelectExternal != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8, left: 8),
+                      child: Text(
+                        'Use External Music',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                    _SoundListTile(
+                      title: 'Play from Spotify/YouTube/etc.',
+                      isSelected: _useExternalMusicSelected,
+                      onTap: () {
+                        setState(() {
+                          _useExternalMusicSelected = true;
+                          _selectedSound = null;
+                          _selectedExtraOptionIndex = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+
+                  if (widget.extraOptions != null &&
+                      widget.extraOptions!.isNotEmpty) ...[
+                    if (widget.extraSectionTitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8, left: 8),
+                        child: Text(
+                          widget.extraSectionTitle!,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ),
+                    ...widget.extraOptions!.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final option = entry.value;
+                      final isSelected = _selectedExtraOptionIndex == index;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _SoundListTile(
+                          title: option.title,
+                          isSelected: isSelected,
+                          onTap: () {
+                            setState(() {
+                              _selectedExtraOptionIndex = index;
+                              _useExternalMusicSelected = false;
+                              _selectedSound = null;
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 8),
+                  ],
+
                   // App asset sounds
                   if (_appAssetSounds != null &&
                       _appAssetSounds!.isNotEmpty) ...[
@@ -491,7 +608,17 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                 label: 'Save',
                 size: PrimaryButtonSize.compact,
                 onPressed: () {
-                  if (_selectedSound != null) {
+                  if (_useExternalMusicSelected) {
+                    widget.onSelectExternal?.call();
+                    Navigator.of(context).pop();
+                  } else if (_selectedExtraOptionIndex != null &&
+                      widget.extraOptions != null &&
+                      widget.onExtraOptionSaved != null) {
+                    final option =
+                        widget.extraOptions![_selectedExtraOptionIndex!];
+                    widget.onExtraOptionSaved!(option);
+                    Navigator.of(context).pop();
+                  } else if (_selectedSound != null) {
                     Navigator.of(context).pop(
                       SoundPickerResult(
                         sound: _selectedSound!,

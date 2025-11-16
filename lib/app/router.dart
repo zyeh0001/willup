@@ -11,6 +11,7 @@ import 'package:willup/features/missions/presentation/selfie_execution_screen.da
 import 'package:willup/features/missions/presentation/shake_execution_screen.dart';
 import 'package:willup/features/missions/presentation/mission_success_screen.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
+import 'package:willup/features/sleep_timer/presentation/sleep_timer_page.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
@@ -24,7 +25,7 @@ GoRouter createRouter(WidgetRef ref) {
   return GoRouter(
     initialLocation: '/alarms', // Start with Alarms page
     routes: [
-      // Bottom Navigation Shell (Alarms, Missions, Modes, Settings)
+      // Bottom Navigation Shell (Alarms, Missions, Sleep Timer, Modes, Settings)
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return ScaffoldWithNavBar(navigationShell: navigationShell);
@@ -86,7 +87,16 @@ GoRouter createRouter(WidgetRef ref) {
               ),
             ],
           ),
-          // Branch 3: Modes
+          // Branch 3: Sleep Timer
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/sleep-timer',
+                builder: (context, state) => const SleepTimerPage(),
+              ),
+            ],
+          ),
+          // Branch 4: Modes
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -124,7 +134,7 @@ GoRouter createRouter(WidgetRef ref) {
               ),
             ],
           ),
-          // Branch 4: Settings
+          // Branch 5: Settings
           StatefulShellBranch(
             routes: [
               GoRoute(
