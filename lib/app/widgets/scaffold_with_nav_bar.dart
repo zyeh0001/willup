@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 
 /// Scaffold with bottom navigation bar for primary feature pages
 ///
-/// This widget wraps Alarms, Missions, Modes, and Settings pages with a clean,
-/// minimal bottom navigation bar using theme colors exclusively.
+/// This widget wraps Alarms, Missions, Sleep Timer, Modes, and Settings pages
+/// with a clean, minimal bottom navigation bar using theme colors exclusively.
 ///
 /// Design: Clean, flat aesthetic with no elevation or indicators.
 /// All colors are derived from Theme.of(context) - NO hardcoded colors.
@@ -52,11 +52,15 @@ class ScaffoldWithNavBar extends StatelessWidget {
           items: const [
             BottomNavigationBarItem(
               icon: Icon(Icons.alarm),
-              label: 'Alarm',
+              label: 'Alarms',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.flag),
               label: 'Missions',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bedtime),
+              label: 'Sleep',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.tune),
@@ -64,7 +68,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.settings),
-              label: 'Setting',
+              label: 'Settings',
             ),
           ],
         ),

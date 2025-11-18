@@ -175,6 +175,27 @@ class MainActivity : FlutterActivity() {
         AppBlockerPlugin.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         DoNotDisturbPlugin.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
+        // Media controller for sleep timer
+        val mediaControllerChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MediaControllerChannel.CHANNEL_NAME
+        )
+        MediaControllerChannel(applicationContext).setupChannel(mediaControllerChannel)
+
+        // Sleep timer background scheduling channel
+        val sleepTimerChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.willup.app/sleep_timer_background"
+        )
+        SleepTimerBackgroundScheduler(applicationContext).setupChannel(sleepTimerChannel)
+
+        // Sleep timer white noise foreground service channel
+        val sleepTimerWhiteNoiseChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SleepTimerWhiteNoiseChannel.CHANNEL_NAME
+        )
+        SleepTimerWhiteNoiseChannel(applicationContext).setupChannel(sleepTimerWhiteNoiseChannel)
+
         // Alarm scheduling method channel
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel?.setMethodCallHandler { call, result ->
