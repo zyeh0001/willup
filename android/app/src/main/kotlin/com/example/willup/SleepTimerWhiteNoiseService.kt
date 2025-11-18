@@ -89,19 +89,12 @@ class SleepTimerWhiteNoiseService : Service() {
                         prepare()
                         start()
                     }
+                    descriptor.close()
                     Log.i("SleepTimerWhiteNoise", "Started white noise for $assetPath via openFd")
                 } else {
-                    // Fallback for compressed assets: stream via AssetManager.open
-                    val afd = assets.open("flutter_assets/$assetPath")
-                    mediaPlayer?.apply {
-                        setDataSource(afd.fd)
-                        isLooping = true
-                        setVolume(volume, volume)
-                        prepare()
-                        start()
-                    }
-                    afd.close()
-                    Log.i("SleepTimerWhiteNoise", "Started white noise for $assetPath via stream")
+                    // Fallback failed - openFd couldn't find uncompressed asset
+                    Log.e("SleepTimerWhiteNoise", "Asset not found or compressed: $assetPath")
+                    stopSelf()
                 }
             } catch (e: Exception) {
                 Log.e("SleepTimerWhiteNoise", "Failed to start white noise", e)
