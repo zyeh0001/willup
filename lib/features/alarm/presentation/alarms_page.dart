@@ -183,6 +183,7 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
       ),
       floatingActionButton: shouldShowFab
           ? FloatingActionButton(
+              heroTag: 'alarms_fab',
               onPressed: () => _onCreateAlarmTap(context),
               child: const Icon(Icons.add),
             )

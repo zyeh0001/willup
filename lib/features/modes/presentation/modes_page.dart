@@ -481,6 +481,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       ),
       floatingActionButton: shouldShowFab
           ? FloatingActionButton(
+              heroTag: 'modes_fab',
               onPressed: _createMode,
               child: const Icon(Icons.add),
             )
