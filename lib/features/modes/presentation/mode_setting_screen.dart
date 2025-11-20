@@ -559,15 +559,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-
-        // Only auto-save if user made changes OR editing existing mode
-        if (_hasEdited || widget.args.mode != null) {
-          await _save();
-        } else {
-          // No changes in create mode - just go back
-          if (mounted) {
-            context.pop();
-          }
+        // Discard changes when leaving via back; do not auto-save.
+        if (mounted) {
+          context.pop();
         }
       },
       child: Scaffold(
