@@ -293,6 +293,15 @@ class MainActivity : FlutterActivity() {
                         checkFullScreenIntentPermission()
                         result.success(true)
                     }
+                    "dismissNotificationId" -> {
+                        val id = call.argument<Int>("id") ?: return@setMethodCallHandler result.success(
+                            null
+                        )
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        notificationManager.cancel(id)
+                        result.success(true)
+                    }
                     "scheduleMissionTimeout" -> {
                         // Schedule mission timeout using native AlarmManager
                         val alarmId = call.argument<String>("alarmId") ?: ""

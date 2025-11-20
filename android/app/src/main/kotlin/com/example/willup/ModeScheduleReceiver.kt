@@ -20,7 +20,7 @@ class ModeScheduleReceiver : BroadcastReceiver() {
         val payload = ModeSchedulePayload.fromIntent(intent) ?: return
 
         if (action == ModeScheduleScheduler.ACTION_SKIP) {
-            cancelNotification(context, payload)
+            ModeScheduleScheduler.cancelNotification(context, payload.modeId)
             return
         }
 
@@ -41,13 +41,15 @@ class ModeScheduleReceiver : BroadcastReceiver() {
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("route", buildRoute(payload, autoStart = true))
+            putExtra("mode_notification_id", ModeScheduleScheduler.notificationId(payload.modeId))
         }
 
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("route", buildRoute(payload, autoStart = false))
+            putExtra("mode_notification_id", ModeScheduleScheduler.notificationId(payload.modeId))
         }
 
         val skipIntent =
@@ -151,10 +153,5 @@ class ModeScheduleReceiver : BroadcastReceiver() {
             builder.appendQueryParameter("autoStart", "true")
         }
         return builder.build().toString()
-    }
-
-    private fun cancelNotification(context: Context, payload: ModeSchedulePayload) {
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.cancel(ModeScheduleScheduler.notificationId(payload.modeId))
     }
 }

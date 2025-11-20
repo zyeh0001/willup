@@ -39,4 +39,14 @@ class ModeScheduleNativeService {
     }
     await _channel.invokeMethod('cancelConfirmation', {'modeId': modeId});
   }
+
+  static Future<void> dismissNotification(String modeId) async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    await _channel.invokeMethod(
+      'dismissConfirmationNotification',
+      {'modeId': modeId},
+    );
+  }
 }

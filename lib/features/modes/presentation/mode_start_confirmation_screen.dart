@@ -6,6 +6,7 @@ import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_schedule_coordinator.dart';
 import 'package:willup/features/modes/domain/mode_start_service.dart';
+import 'package:willup/core/services/mode_schedule_native_service.dart';
 import 'package:willup/features/modes/presentation/widgets/mode_start_confirmation_dialog.dart';
 
 class ModeStartConfirmationScreen extends ConsumerStatefulWidget {
@@ -81,6 +82,7 @@ class _ModeStartConfirmationScreenState
       if (confirmed == true) {
         _startMode(mode);
       } else {
+        _dismissNotification();
         _close();
       }
     });
@@ -93,6 +95,7 @@ class _ModeStartConfirmationScreenState
     setState(() {
       _starting = true;
     });
+    _dismissNotification();
     final result = await ModeStartService.startMode(mode: mode, ref: ref);
     if (!mounted) {
       return;
@@ -117,6 +120,23 @@ class _ModeStartConfirmationScreenState
       );
     }
     _close();
+  }
+
+  Future<void> _dismissNotification() async {
+    final modeId = _mode?.id;
+    if (modeId == null) {
+      return;
+    }
+    try {
+      await ModeScheduleNativeService.dismissNotification(modeId);
+      // Keep schedule in sync after handling this occurrence.
+      final mode = ModesRepository.instance.getById(modeId);
+      if (mode != null) {
+        await ModeScheduleCoordinator.instance.syncMode(mode);
+      }
+    } catch (_) {
+      // Best-effort; don't block UX.
+    }
   }
 
   void _showMissingModeMessage() {

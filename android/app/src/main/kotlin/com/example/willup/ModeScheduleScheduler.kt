@@ -1,6 +1,7 @@
 package com.example.willup
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -107,6 +108,12 @@ class ModeScheduleScheduler(private val context: Context) {
         fun requestCode(modeId: String): Int = REQUEST_OFFSET + abs(modeId.hashCode())
 
         fun notificationId(modeId: String): Int = requestCode(modeId)
+
+        fun cancelNotification(context: Context, modeId: String) {
+            val nm =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(notificationId(modeId))
+        }
     }
 
     fun setupChannel(channel: MethodChannel) {
@@ -124,6 +131,11 @@ class ModeScheduleScheduler(private val context: Context) {
                 "cancelConfirmation" -> {
                     val modeId = call.argument<String>("modeId") ?: ""
                     cancel(modeId)
+                    result.success(null)
+                }
+                "dismissConfirmationNotification" -> {
+                    val modeId = call.argument<String>("modeId") ?: ""
+                    cancelNotification(context, modeId)
                     result.success(null)
                 }
                 else -> result.notImplemented()
