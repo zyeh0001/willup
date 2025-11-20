@@ -107,6 +107,11 @@ class _ModesPageState extends ConsumerState<ModesPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Quick Start', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Pick a mode here to start instantly without changing schedules.',
+              style: theme.textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             if (modes.isEmpty)
               const Text(
