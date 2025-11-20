@@ -8,6 +8,7 @@ import 'package:willup/features/modes/presentation/app_blocker/app_blocker_contr
 import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
 import 'package:willup/shared/widgets/primary_button.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 class AppBlockerPickerArgs {
   const AppBlockerPickerArgs({
@@ -334,7 +335,8 @@ class _AppBlockerPickerScreenState
     AppBlockerController controller,
   ) async {
     if (state.settings.enabled && state.settings.blockedTargets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         const SnackBar(
           content: Text('Add at least one app or website before saving.'),
         ),

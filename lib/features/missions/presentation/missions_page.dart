@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_card.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_configuration_sheet.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 /// MissionsPage displays the list of available missions
 /// Shows mission types and allows users to explore mission details
@@ -115,7 +117,8 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
     if (widget.selectionMode) {
       Navigator.pop(context, result);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         SnackBar(content: Text('${mission.title} mission saved!')),
       );
     }

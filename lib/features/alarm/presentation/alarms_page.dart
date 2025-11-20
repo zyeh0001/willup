@@ -11,6 +11,7 @@ import 'package:willup/features/alarm/providers/alarm_permissions_provider.dart'
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 import 'package:willup/shared/widgets/full_screen_permission_banner.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 /// AlarmsPage displays the list of all alarms
 /// Provides create, edit, toggle, duplicate, and delete operations
@@ -70,16 +71,18 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
         return;
       }
       final deletedName = hasLabel ? alarm.label : 'Alarm';
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         SnackBar(content: Text('$deletedName deleted')),
       );
     } catch (error) {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error deleting alarm: $error')));
+        SnackBar(content: Text('Error deleting alarm: $error')),
+      );
     }
   }
 
@@ -101,16 +104,18 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         const SnackBar(content: Text('Alarm duplicated')),
       );
     } catch (error) {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error duplicating alarm: $error')));
+        SnackBar(content: Text('Error duplicating alarm: $error')),
+      );
     }
   }
 
@@ -125,9 +130,10 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error toggling alarm: $error')));
+        SnackBar(content: Text('Error toggling alarm: $error')),
+      );
     }
   }
 

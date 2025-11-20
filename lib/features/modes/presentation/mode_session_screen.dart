@@ -11,6 +11,7 @@ import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
 import 'package:willup/features/modes/presentation/widgets/white_noise_control_card.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
 
@@ -320,11 +321,11 @@ class _ActiveSessionView extends ConsumerWidget {
                   final notifier = ref.read(
                     modeSessionControllerProvider.notifier,
                   );
-                  final messenger = ScaffoldMessenger.of(context);
                   final result = await notifier.toggleDoNotDisturb();
-                  messenger.hideCurrentSnackBar();
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
                   if (result == null) {
-                    messenger.showSnackBar(
+                    showReplacingSnackBar(
+                      context,
                       const SnackBar(
                         content: Text(
                           'Do Not Disturb not supported on this device.',
@@ -335,7 +336,8 @@ class _ActiveSessionView extends ConsumerWidget {
                     return;
                   }
                   if (!result.accessGranted) {
-                    messenger.showSnackBar(
+                    showReplacingSnackBar(
+                      context,
                       SnackBar(
                         content: const Text(
                           'Grant Do Not Disturb access to manage this mode.',
@@ -348,7 +350,8 @@ class _ActiveSessionView extends ConsumerWidget {
                     );
                     return;
                   }
-                  messenger.showSnackBar(
+                  showReplacingSnackBar(
+                    context,
                     SnackBar(
                       content: Text(
                         result.enabled

@@ -23,6 +23,7 @@ import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 class ModeSettingScreenArgs {
   const ModeSettingScreenArgs({this.mode, this.draft});
@@ -228,7 +229,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       return;
     }
     if (!granted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         const SnackBar(
           content: Text('Grant App Blocker permissions before enabling.'),
         ),
@@ -653,7 +655,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
 
                           final bool hasSelection = _draft.schedule.hasSelectedDays;
                           if (!hasSelection && mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            showReplacingSnackBar(
+                              context,
                               const SnackBar(
                                 content: Text(
                                   'Set the schedule day and time first.',

@@ -12,6 +12,7 @@ import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/providers/modes_permissions_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 class ModesPage extends ConsumerStatefulWidget {
   const ModesPage({super.key});
@@ -211,29 +212,28 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     final Mode? activeMode =
         sessionState.mode ??
         (activeModeId != null ? _repository.getById(activeModeId) : null);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('A session is already active.'),
-          action: SnackBarAction(
-            label: 'View',
-            onPressed: () {
-              if (!mounted) {
-                return;
-              }
-              context.push(
-                '/modes/session',
-                extra: ModeSessionRouteArgs(
-                  mode: activeMode,
-                  modeId: activeModeId,
-                  entry: ModeSessionEntry.quickStart,
-                ),
-              );
-            },
-          ),
+    showReplacingSnackBar(
+      context,
+      SnackBar(
+        content: const Text('A session is already active.'),
+        action: SnackBarAction(
+          label: 'View',
+          onPressed: () {
+            if (!mounted) {
+              return;
+            }
+            context.push(
+              '/modes/session',
+              extra: ModeSessionRouteArgs(
+                mode: activeMode,
+                modeId: activeModeId,
+                entry: ModeSessionEntry.quickStart,
+              ),
+            );
+          },
         ),
-      );
+      ),
+    );
   }
 
   // UPDATED: don't repeat days; use Today/Tomorrow for single occurrence,
@@ -271,9 +271,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       extra: ModeSettingScreenArgs(mode: mode),
     );
     if (result == true && mounted) {
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('${mode.name} updated')));
+        SnackBar(content: Text('${mode.name} updated')),
+      );
     }
   }
 
@@ -305,16 +306,18 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('${mode.name} deleted')));
+        SnackBar(content: Text('${mode.name} deleted')),
+      );
     } on StateError catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
+        SnackBar(content: Text(error.message)),
+      );
     }
   }
 
@@ -323,7 +326,8 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         SnackBar(
           content: Text(
             'Add targets to ${mode.name} before starting App Blocker.',
@@ -348,16 +352,18 @@ class _ModesPageState extends ConsumerState<ModesPage> {
         ),
       );
     } else if (state.errorMessage != null) {
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+        SnackBar(content: Text(state.errorMessage!)),
+      );
     }
   }
 
   Future<void> _onScheduleToggle(Mode mode, bool enabled) async {
     final bool hasSelection = mode.schedule.hasSelectedDays;
     if (enabled && !hasSelection) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         const SnackBar(
           content: Text('Set the schedule day and time first.'),
         ),
@@ -374,9 +380,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     final message = enabled
         ? 'Schedule enabled for ${mode.name}'
         : 'Schedule disabled for ${mode.name}';
-    ScaffoldMessenger.of(
+    showReplacingSnackBar(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+      SnackBar(content: Text(message)),
+    );
   }
 
   Future<void> _createMode() async {
@@ -441,9 +448,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     );
 
     if (result == true && mounted) {
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Mode saved')));
+        const SnackBar(content: Text('Mode saved')),
+      );
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_configuration_widgets.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_detail_modal.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 /// Defines mission variants supported by the experience.
 enum MissionKind { selfie, photo, repeatSentence, shake }
@@ -161,14 +162,16 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
   Future<void> handleTryOut(BuildContext sheetContext) async {
     final requirement = buildRequirement();
     if (requirement == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         SnackBar(content: Text('${mission.title} preview not yet implemented')),
       );
       return;
     }
 
     if (onTryOut == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         const SnackBar(content: Text('Preview not available right now')),
       );
       return;
@@ -181,7 +184,8 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
   void handleSave(BuildContext sheetContext) {
     final requirement = buildRequirement();
     if (requirement == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         SnackBar(content: Text('${mission.title} mission not yet available')),
       );
       return;

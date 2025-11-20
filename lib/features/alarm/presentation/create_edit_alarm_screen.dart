@@ -25,6 +25,7 @@ import 'package:willup/shared/widgets/time_picker.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 /// CreateEditAlarmScreen for creating or editing alarms
 /// - alarm == null: Create mode with default values
@@ -402,17 +403,19 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
       }
 
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+        SnackBar(content: Text(message)),
+      );
 
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      showReplacingSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error saving alarm: $error')));
+        SnackBar(content: Text('Error saving alarm: $error')),
+      );
     }
   }
 

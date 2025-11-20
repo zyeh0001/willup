@@ -10,6 +10,7 @@ import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/alarm/services/active_alarm_resolver.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 class AlarmRingingScreen extends ConsumerStatefulWidget {
   const AlarmRingingScreen({super.key});
@@ -90,7 +91,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
     if (ringingAlarm == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showReplacingSnackBar(
+          context,
           const SnackBar(
             content: Text('Alarm data still loading, please try again.'),
             duration: Duration(seconds: 2),
@@ -151,7 +153,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     context.go('/alarms');
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         SnackBar(
           content: Text('Snoozed for $snoozeIntervalMinutes minutes'),
           duration: const Duration(seconds: 2),
@@ -221,7 +224,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    showReplacingSnackBar(
+      context,
       const SnackBar(
         content: Text('Alarm dismissed'),
         duration: Duration(seconds: 2),
@@ -283,7 +287,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     if (match == null) {
       await _stopAlarmServiceSafely();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      showReplacingSnackBar(
+        context,
         const SnackBar(
           content: Text('Alarm ended, returning to alarms.'),
           duration: Duration(seconds: 2),
