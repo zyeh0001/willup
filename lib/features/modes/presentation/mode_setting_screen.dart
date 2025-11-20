@@ -632,9 +632,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     OptionCard(
                       title: 'Schedule',
                       subtitle: _scheduleSubtitle(),
-                      onTap: _draft.schedule.enabled
-                          ? _openScheduleEditor
-                          : null,
+                      onTap: _openScheduleEditor,
                       trailing: Switch.adaptive(
                         value: _draft.schedule.enabled,
                         onChanged: (value) async {
@@ -662,27 +660,16 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                                 ),
                               ),
                             );
+                            return;
                           }
-                          await _openScheduleEditor();
-                          if (!mounted) return;
-                          if (_draft.schedule.hasSelectedDays) {
-                            setState(() {
-                              _hasEdited = true;
-                              _draft = _draft.copyWith(
-                                schedule: _draft.schedule.copyWith(
-                                  enabled: true,
-                                ),
-                              );
-                            });
-                          } else {
-                            setState(() {
-                              _draft = _draft.copyWith(
-                                schedule: _draft.schedule.copyWith(
-                                  enabled: false,
-                                ),
-                              );
-                            });
-                          }
+                          setState(() {
+                            _hasEdited = true;
+                            _draft = _draft.copyWith(
+                              schedule: _draft.schedule.copyWith(
+                                enabled: true,
+                              ),
+                            );
+                          });
                         },
                       ),
                     ),
