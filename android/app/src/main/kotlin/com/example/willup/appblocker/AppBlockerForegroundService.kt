@@ -29,6 +29,10 @@ class AppBlockerForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+            ACTION_USER_STOP -> {
                 AppBlockerPlugin.handleStopFromForeground()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -86,7 +90,7 @@ class AppBlockerForegroundService : Service() {
         )
 
         val stopIntent = Intent(this, AppBlockerForegroundService::class.java).apply {
-            action = ACTION_STOP
+            action = ACTION_USER_STOP
             putExtra(EXTRA_MODE_ID, modeId)
         }
         val stopPending = PendingIntent.getService(
@@ -139,6 +143,7 @@ class AppBlockerForegroundService : Service() {
         private const val NOTIFICATION_ID = 2010
         const val ACTION_START = "com.willup.appblocker.ACTION_START"
         const val ACTION_STOP = "com.willup.appblocker.ACTION_STOP"
+        const val ACTION_USER_STOP = "com.willup.appblocker.ACTION_USER_STOP"
         const val EXTRA_MODE_ID = "extra_mode_id"
         const val EXTRA_MODE_NAME = "extra_mode_name"
         private const val EXTRA_NOTIFICATION_TITLE = "extra_notification_title"

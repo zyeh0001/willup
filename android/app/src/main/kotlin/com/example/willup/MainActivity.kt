@@ -259,6 +259,10 @@ class MainActivity : FlutterActivity() {
                         val alarmId = AlarmForegroundService.getActiveAlarmId(this)
                         result.success(alarmId)
                     }
+                    "moveTaskToBack" -> {
+                        moveTaskToBack(true)
+                        result.success(true)
+                    }
                     "getInitialRoute" -> {
                         // Return the route from the intent if it exists, then clear it
                         val route = intent?.getStringExtra("route")

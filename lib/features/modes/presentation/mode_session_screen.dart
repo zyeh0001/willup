@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
@@ -146,17 +145,7 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
   Future<bool> _handleBackNavigation(BuildContext context) async {
     switch (widget.entry) {
       case ModeSessionEntry.intercept:
-        final bool isAndroid =
-            !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
-        if (isAndroid) {
-          await SystemNavigator.pop();
-        } else {
-          context.go('/alarms');
-        }
-        return false;
       case ModeSessionEntry.resume:
-        context.go('/alarms');
-        return false;
       case ModeSessionEntry.quickStart:
         return true;
     }

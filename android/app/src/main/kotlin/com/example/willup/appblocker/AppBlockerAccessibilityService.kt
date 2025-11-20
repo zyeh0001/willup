@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED
@@ -14,6 +15,9 @@ import android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 import android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED
 
 class AppBlockerAccessibilityService : AccessibilityService() {
+    private var hostAppForeground = false
+    private val suppressedPackages = mutableMapOf<String, PackageSuppression>()
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         Log.d(TAG, "AppBlockerAccessibilityService connected")
@@ -30,13 +34,30 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         }
 
         val eventType = event.eventType
+        cleanupSuppression()
+
+        if (eventType == TYPE_WINDOW_STATE_CHANGED) {
+            hostAppForeground = packageName == this.packageName
+            log("Host foreground=$hostAppForeground package=$packageName")
+            handleWindowStateChangeForSuppression(packageName)
+        }
+
+        if (isPackageSuppressed(packageName)) {
+            log("Suppressing events from $packageName while blocker recovers")
+            return
+        }
+
         log(
             "event=${eventTypeName(eventType)} pkg=$packageName class=${event.className} text=${event.text}"
         )
 
         if (AppBlockerPlugin.shouldBlockApp(packageName)) {
-            val emitTelemetry = AppBlockerPlugin.recordBlockAttempt(packageName, TARGET_APP)
-            handleBlock(packageName, TARGET_APP, event, emitTelemetry)
+            val decision = AppBlockerPlugin.recordBlockAttempt(packageName, TARGET_APP)
+            if (!decision.shouldHandle) {
+                log("Skipping duplicate app block for $packageName")
+                return
+            }
+            handleBlock(packageName, TARGET_APP, event, decision.emitTelemetry)
             return
         }
 
@@ -44,8 +65,16 @@ class AppBlockerAccessibilityService : AccessibilityService() {
             WebNavigationInspector.extractUrl(this, event)?.let { url ->
                 log("urlCandidate=$url")
                 if (AppBlockerPlugin.shouldBlockWebsite(url)) {
-                    val emitTelemetry = AppBlockerPlugin.recordBlockAttempt(url, TARGET_WEBSITE)
-                    handleBlock(url, TARGET_WEBSITE, event, emitTelemetry)
+                    if (hostAppForeground) {
+                        log("Skipping website block for $url because host app is foreground")
+                        return
+                    }
+                    val decision = AppBlockerPlugin.recordBlockAttempt(url, TARGET_WEBSITE)
+                    if (!decision.shouldHandle) {
+                        log("Skipping duplicate website block for $url")
+                        return
+                    }
+                    handleBlock(url, TARGET_WEBSITE, event, decision.emitTelemetry)
                 }
             }
         }
@@ -59,10 +88,16 @@ class AppBlockerAccessibilityService : AccessibilityService() {
     ) {
         val surface = surfaceForEvent(event)
         val handler = Handler(Looper.getMainLooper())
+        event.packageName?.toString()?.let { suppressPackage(it) }
         val attemptedBack = targetType == TARGET_WEBSITE &&
             performGlobalAction(GLOBAL_ACTION_BACK)
 
-        if (targetType != TARGET_WEBSITE || !attemptedBack) {
+        if (targetType == TARGET_WEBSITE && attemptedBack) {
+            handler.postDelayed({
+                val homeResult = performGlobalAction(GLOBAL_ACTION_HOME)
+                log("GLOBAL_ACTION_HOME (post-web) result=$homeResult")
+            }, 120L)
+        } else {
             // For apps, or when browser back is unavailable, fall back to home.
             val homeResult = performGlobalAction(GLOBAL_ACTION_HOME)
             log("GLOBAL_ACTION_HOME result=$homeResult for $targetType")
@@ -105,6 +140,48 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         Log.d(TAG, "AppBlockerAccessibilityService interrupted")
     }
 
+    private fun suppressPackage(packageName: String) {
+        suppressedPackages[packageName] = PackageSuppression(
+            hasLeftSurface = false,
+            lastUpdated = SystemClock.uptimeMillis(),
+        )
+    }
+
+    private fun isPackageSuppressed(packageName: String): Boolean {
+        val suppression = suppressedPackages[packageName] ?: return false
+        suppression.lastUpdated = SystemClock.uptimeMillis()
+        return true
+    }
+
+    private fun handleWindowStateChangeForSuppression(activePackage: String) {
+        val now = SystemClock.uptimeMillis()
+        val iterator = suppressedPackages.entries.iterator()
+        while (iterator.hasNext()) {
+            val (packageName, suppression) = iterator.next()
+            if (packageName == activePackage) {
+                if (suppression.hasLeftSurface) {
+                    iterator.remove()
+                } else {
+                    suppression.lastUpdated = now
+                }
+            } else {
+                suppression.hasLeftSurface = true
+                suppression.lastUpdated = now
+            }
+        }
+    }
+
+    private fun cleanupSuppression() {
+        val now = SystemClock.uptimeMillis()
+        val iterator = suppressedPackages.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (now - entry.value.lastUpdated > SUPPRESSION_MAX_DURATION_MS) {
+                iterator.remove()
+            }
+        }
+    }
+
     private fun shouldInspectForWeb(eventType: Int): Boolean {
         return when (eventType) {
             TYPE_WINDOW_STATE_CHANGED,
@@ -143,5 +220,11 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         private const val SURFACE_SPLIT = "splitScreen"
         private const val SURFACE_POPUP = "popUp"
         private const val SURFACE_WEBVIEW = "webView"
+        private const val SUPPRESSION_MAX_DURATION_MS = 30_000L
     }
+
+    private data class PackageSuppression(
+        var hasLeftSurface: Boolean,
+        var lastUpdated: Long,
+    )
 }

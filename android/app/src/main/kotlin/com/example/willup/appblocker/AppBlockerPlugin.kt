@@ -577,7 +577,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         }
     }
 
-    fun recordBlockAttempt(targetId: String, targetType: String): Boolean {
+    fun recordBlockAttempt(targetId: String, targetType: String): BlockAttemptDecision {
         val key = "$targetType::$targetId".lowercase(Locale.getDefault())
         val now = SystemClock.uptimeMillis()
 
@@ -592,11 +592,24 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         val last = recentBlocks[key]
         recentBlocks[key] = now
 
+        val actionWindow = when {
+            targetType.equals("website", ignoreCase = true) -> BLOCK_WEBSITE_ACTION_WINDOW_MS
+            else -> BLOCK_APP_ACTION_WINDOW_MS
+        }
+
+        val shouldHandle = last == null || now - last >= actionWindow
         val emitTelemetry = last == null || now - last >= BLOCK_EVENT_DEBOUNCE_MS
+
+        if (!shouldHandle && last != null) {
+            log("suppress duplicate handling for $key (delta=${now - last}ms)")
+            return BlockAttemptDecision(false, false)
+        }
+
         if (!emitTelemetry && last != null) {
             log("suppress duplicate telemetry for $key (delta=${now - last}ms)")
         }
-        return emitTelemetry
+
+        return BlockAttemptDecision(true, emitTelemetry)
     }
 
     fun isDebugLoggingEnabled(): Boolean = debugLogging
@@ -670,7 +683,14 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
     }
 
     private const val BLOCK_EVENT_DEBOUNCE_MS = 450L
+    private const val BLOCK_APP_ACTION_WINDOW_MS = 1500L
+    private const val BLOCK_WEBSITE_ACTION_WINDOW_MS = 4500L
     private const val BLOCK_MEMORY_WINDOW_MS = 6000L
+
+    data class BlockAttemptDecision(
+        val shouldHandle: Boolean,
+        val emitTelemetry: Boolean,
+    )
 
     private data class LaunchableApp(
         val packageName: String,

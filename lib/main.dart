@@ -74,6 +74,8 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   late final GoRouter _router;
   bool _routerReady = false;
   bool _sleepTimerNotificationRegistered = false;
+  final List<_PendingNavigation> _pendingNavigations = <_PendingNavigation>[];
+  bool _navigationScheduled = false;
 
   @override
   void initState() {
@@ -81,6 +83,10 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _setupMethodCallHandler();
     ref.read(modeSessionControllerProvider.notifier).initialize();
+    _router = createRouter(ref);
+    _routerReady = true;
+    _registerSleepTimerNotificationRouting();
+    _scheduleNavigationFlush();
 
     // Restore sleep timer from persistence if it was running
     _restoreSleepTimer();
@@ -149,20 +155,15 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   }
 
   void _navigateToRoute(String route, {Object? extra}) {
-    if (!_routerReady) {
-      return;
+    _pendingNavigations.add(_PendingNavigation(route, extra));
+    if (_routerReady) {
+      _scheduleNavigationFlush();
     }
-    if (route == '/alarm-ringing') {
-      developer.log('Routing to alarm ringing screen', name: 'AlarmFlow');
-      _router.go('/alarm-ringing');
-      return;
-    }
-    developer.log('Routing to $route', name: 'Navigation');
-    _router.go(route, extra: extra);
   }
 
   Future<void> _showSessionIfActive() async {
     final controller = ref.read(modeSessionControllerProvider.notifier);
+    await controller.initialize();
     await controller.ensureSessionActive();
     final sessionState = ref.read(modeSessionControllerProvider);
     if (!sessionState.isActive) {
@@ -182,16 +183,30 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
         path: '/modes/session',
         queryParameters: <String, String>{'modeId': modeId, 'source': 'resume'},
       );
-      _router.go(uri.toString());
+      _navigateToRoute(uri.toString());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Create router with ref access
-    _router = createRouter(ref);
-    _routerReady = true;
-    _registerSleepTimerNotificationRouting();
+    ref.listen<ModeSessionState>(
+      modeSessionControllerProvider,
+      (previous, next) {
+        final bool wasActive = previous?.isActive ?? false;
+        final bool isActive = next.isActive;
+        if (isActive && !wasActive) {
+          final String modeId = next.active!.modeId;
+          final uri = Uri(
+            path: '/modes/session',
+            queryParameters: <String, String>{
+              'modeId': modeId,
+              'source': 'resume',
+            },
+          );
+          _navigateToRoute(uri.toString());
+        }
+      },
+    );
 
     return MaterialApp.router(
       title: 'WillUp',
@@ -239,4 +254,65 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       );
     }
   }
+
+  void _scheduleNavigationFlush() {
+    if (_navigationScheduled || _pendingNavigations.isEmpty) {
+      return;
+    }
+    _navigationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navigationScheduled = false;
+      if (!_routerReady || _pendingNavigations.isEmpty) {
+        return;
+      }
+      final List<_PendingNavigation> pending =
+          List<_PendingNavigation>.from(_pendingNavigations);
+      _pendingNavigations.clear();
+      for (final _PendingNavigation nav in pending) {
+        _performNavigation(nav.route, nav.extra);
+      }
+      if (_pendingNavigations.isNotEmpty) {
+        _scheduleNavigationFlush();
+      }
+    });
+  }
+
+  void _performNavigation(String route, Object? extra) {
+    if (!_routerReady) {
+      _pendingNavigations.add(_PendingNavigation(route, extra));
+      return;
+    }
+    if (route == '/alarm-ringing') {
+      developer.log('Routing to alarm ringing screen', name: 'AlarmFlow');
+      if (_currentLocation() != '/alarm-ringing') {
+        _router.go('/alarm-ringing');
+      }
+      return;
+    }
+    developer.log('Routing to $route', name: 'Navigation');
+    if (route.startsWith('/modes/session')) {
+      final String? currentLocation = _currentLocation();
+      if (currentLocation != null &&
+          currentLocation.startsWith('/modes/session')) {
+        developer.log(
+          'Already showing mode session; ignoring duplicate navigation',
+          name: 'Navigation',
+        );
+        return;
+      }
+      _router.push(route, extra: extra);
+      return;
+    }
+    if (_currentLocation() == route) {
+      return;
+    }
+    _router.go(route, extra: extra);
+  }
+}
+
+class _PendingNavigation {
+  const _PendingNavigation(this.route, this.extra);
+
+  final String route;
+  final Object? extra;
 }
