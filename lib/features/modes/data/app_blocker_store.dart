@@ -93,6 +93,10 @@ class AppBlockerStore {
     for (final InstalledApp app in apps) {
       await _appsBox!.put(app.packageName, jsonEncode(app.toJson()));
     }
+    await _saveMetadata({
+      ..._loadMetadata(),
+      'cachedAppsAt': DateTime.now().toIso8601String(),
+    });
   }
 
   Future<void> upsertInstalledApp(InstalledApp app) async {
@@ -126,26 +130,25 @@ class AppBlockerStore {
 
   Future<bool> isPermissionsOnboarded() async {
     await init();
-    final String? value = _appsBox!.get(_metadataKey);
-    if (value == null) {
-      return false;
-    }
-    try {
-      final Map<String, dynamic> data =
-          jsonDecode(value) as Map<String, dynamic>;
-      return data['permissionsOnboarded'] as bool? ?? false;
-    } catch (_) {
-      return false;
-    }
+    final Map<String, dynamic> data = _loadMetadata();
+    return data['permissionsOnboarded'] as bool? ?? false;
   }
 
   Future<void> setPermissionsOnboarded(bool onboarded) async {
     await init();
     final Map<String, dynamic> data = <String, dynamic>{
+      ..._loadMetadata(),
       'permissionsOnboarded': onboarded,
       'timestamp': DateTime.now().toIso8601String(),
     };
-    await _appsBox!.put(_metadataKey, jsonEncode(data));
+    await _saveMetadata(data);
+  }
+
+  Future<DateTime?> lastCachedAppsAt() async {
+    await init();
+    final Map<String, dynamic> data = _loadMetadata();
+    final String? cachedAt = data['cachedAppsAt'] as String?;
+    return cachedAt == null ? null : DateTime.tryParse(cachedAt);
   }
 
   Future<List<BlockAttemptLog>> loadLogs(String modeId) async {
@@ -229,5 +232,21 @@ class AppBlockerStore {
       blockedTargets: targets,
       permissionState: PermissionSnapshot.initial(),
     );
+  }
+
+  Map<String, dynamic> _loadMetadata() {
+    final String? value = _appsBox?.get(_metadataKey);
+    if (value == null) {
+      return <String, dynamic>{};
+    }
+    try {
+      return jsonDecode(value) as Map<String, dynamic>;
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+
+  Future<void> _saveMetadata(Map<String, dynamic> data) async {
+    await _appsBox!.put(_metadataKey, jsonEncode(data));
   }
 }

@@ -46,6 +46,7 @@ class AppBlockerController extends Notifier<AppBlockerState> {
   VoidCallback? _removeAnalyticsListener;
   StreamSubscription<AppInventoryEvent>? _appInventorySubscription;
   bool _bootstrapped = false;
+  static const Duration _appsCacheTtl = Duration(hours: 12);
 
   String get modeId => _modeId;
 
@@ -194,7 +195,14 @@ class AppBlockerController extends Notifier<AppBlockerState> {
 
   Future<void> _bootstrap() async {
     await Future.wait(<Future<void>>[_loadFromStore(), _loadCachedApps()]);
-    await _refreshInstalledApps();
+    final DateTime now = DateTime.now();
+    final DateTime? cachedAt = await _store.lastCachedAppsAt();
+    final bool hasCachedList = state.installedApps.isNotEmpty;
+    final bool cacheFresh = cachedAt != null &&
+        now.difference(cachedAt) < _appsCacheTtl;
+    if (!hasCachedList || !cacheFresh) {
+      unawaited(_refreshInstalledApps());
+    }
     _listenForAppInventory();
   }
 
