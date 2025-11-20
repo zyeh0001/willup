@@ -111,12 +111,16 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
 
     private fun handleInitialize(call: MethodCall, result: MethodChannel.Result) {
         val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()
-        activeModeId = args["modeId"] as? String
+        val incomingModeId = args["modeId"] as? String
+        val sameSession = incomingModeId != null && incomingModeId == activeModeId
+        activeModeId = incomingModeId
         activeModeName = args["modeName"] as? String
         strictMode = args["strict"] as? Boolean ?: false
-        updateTargetsFromArgs(args["targets"])
-        lastModeSessionLaunch = 0L
-        recentBlocks.clear()
+        updateTargetsFromArgs(args["targets"], preserveRecentBlocks = sameSession)
+        if (!sameSession) {
+            lastModeSessionLaunch = 0L
+            recentBlocks.clear()
+        }
         log("initializeService modeId=$activeModeId strict=$strictMode apps=${blockedApps.size} websites=${blockedWebsiteHosts.size}")
 
         val granted = permissionSnapshot()
@@ -141,7 +145,7 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
 
     private fun handleUpdateTargets(call: MethodCall, result: MethodChannel.Result) {
         val args = call.arguments as? Map<*, *>
-        updateTargetsFromArgs(args?.get("targets"))
+        updateTargetsFromArgs(args?.get("targets"), preserveRecentBlocks = true)
         log("updateTargets apps=${blockedApps.size} websites=${blockedWebsiteHosts.size}")
         result.success(mapOf("status" to "ok"))
     }
@@ -256,10 +260,12 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
         notifySessionStopped(modeId)
     }
 
-    private fun updateTargetsFromArgs(raw: Any?) {
+    private fun updateTargetsFromArgs(raw: Any?, preserveRecentBlocks: Boolean = false) {
         blockedApps.clear()
         blockedWebsiteHosts.clear()
-        recentBlocks.clear()
+        if (!preserveRecentBlocks) {
+            recentBlocks.clear()
+        }
         when (raw) {
             is List<*> -> raw.forEach { appendTarget(it) }
             is JSONArray -> {

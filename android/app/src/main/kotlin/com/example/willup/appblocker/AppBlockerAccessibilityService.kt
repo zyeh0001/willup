@@ -13,9 +13,13 @@ import android.view.accessibility.AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
 import android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
 import android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 import android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED
+import java.util.Locale
 
 class AppBlockerAccessibilityService : AccessibilityService() {
     private var hostAppForeground = false
+    private var activeWindowPackage: String? = null
+    private var activeWindowId: Int? = null
+    private var lastWindowUpdateMs: Long = 0L
     private val suppressedPackages = mutableMapOf<String, PackageSuppression>()
 
     override fun onServiceConnected() {
@@ -28,21 +32,54 @@ class AppBlockerAccessibilityService : AccessibilityService() {
             return
         }
         val packageName = event.packageName?.toString() ?: return
+        val eventType = event.eventType
+        val windowId =
+            event.windowId.takeUnless { it == AccessibilityEvent.INVALID_POSITION }
+
         if (packageName == this.packageName) {
+            if (eventType == TYPE_WINDOW_STATE_CHANGED || eventType == TYPE_WINDOWS_CHANGED) {
+                hostAppForeground = true
+                activeWindowPackage = packageName
+                activeWindowId = windowId
+                handleWindowStateChangeForSuppression(packageName, event)
+            }
             log("Ignoring event from self: ${eventTypeName(event.eventType)}")
             return
         }
 
-        val eventType = event.eventType
-        cleanupSuppression()
-
-        if (eventType == TYPE_WINDOW_STATE_CHANGED) {
+        if (eventType == TYPE_WINDOW_STATE_CHANGED || eventType == TYPE_WINDOWS_CHANGED) {
+            updateActiveWindow(packageName, windowId)
             hostAppForeground = packageName == this.packageName
             log("Host foreground=$hostAppForeground package=$packageName")
-            handleWindowStateChangeForSuppression(packageName)
+            handleWindowStateChangeForSuppression(packageName, event)
+        } else if (activeWindowPackage == null) {
+            updateActiveWindow(packageName, windowId, fallback = true)
+        } else if (packageName != activeWindowPackage) {
+            maybeAdoptActiveWindow(packageName, windowId)
         }
 
-        if (isPackageSuppressed(packageName)) {
+        val currentForeground = activeWindowPackage
+        val isWindowEvent =
+            eventType == TYPE_WINDOW_STATE_CHANGED || eventType == TYPE_WINDOWS_CHANGED
+        if (currentForeground != null &&
+            packageName != currentForeground &&
+            !isWindowEvent) {
+            log(
+                "Ignoring event from background pkg=$packageName active=$currentForeground type=${eventTypeName(eventType)}",
+            )
+            return
+        }
+        if (activeWindowId != null &&
+            windowId != null &&
+            windowId != activeWindowId &&
+            !isWindowEvent) {
+            log(
+                "Ignoring event from background window=$windowId active=${activeWindowId} pkg=$packageName type=${eventTypeName(eventType)}",
+            )
+            return
+        }
+
+        if (shouldSuppressEvent(packageName, event)) {
             log("Suppressing events from $packageName while blocker recovers")
             return
         }
@@ -51,7 +88,13 @@ class AppBlockerAccessibilityService : AccessibilityService() {
             "event=${eventTypeName(eventType)} pkg=$packageName class=${event.className} text=${event.text}"
         )
 
-        if (AppBlockerPlugin.shouldBlockApp(packageName)) {
+        val inspectApps = shouldInspectAppEvent(eventType)
+        val inspectWeb = shouldInspectForWeb(eventType)
+        if (!inspectApps && !inspectWeb) {
+            return
+        }
+
+        if (inspectApps && AppBlockerPlugin.shouldBlockApp(packageName)) {
             val decision = AppBlockerPlugin.recordBlockAttempt(packageName, TARGET_APP)
             if (!decision.shouldHandle) {
                 log("Skipping duplicate app block for $packageName")
@@ -61,8 +104,8 @@ class AppBlockerAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (shouldInspectForWeb(eventType)) {
-            WebNavigationInspector.extractUrl(this, event)?.let { url ->
+        if (inspectWeb) {
+            WebNavigationInspector.extractUrl(this, event, packageName)?.let { url ->
                 log("urlCandidate=$url")
                 if (AppBlockerPlugin.shouldBlockWebsite(url)) {
                     if (hostAppForeground) {
@@ -74,7 +117,13 @@ class AppBlockerAccessibilityService : AccessibilityService() {
                         log("Skipping duplicate website block for $url")
                         return
                     }
-                    handleBlock(url, TARGET_WEBSITE, event, decision.emitTelemetry)
+                    handleBlock(
+                        url,
+                        TARGET_WEBSITE,
+                        event,
+                        decision.emitTelemetry,
+                        packageName,
+                    )
                 }
             }
         }
@@ -85,10 +134,17 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         targetType: String,
         event: AccessibilityEvent,
         emitTelemetry: Boolean,
+        sourcePackage: String? = null,
     ) {
         val surface = surfaceForEvent(event)
         val handler = Handler(Looper.getMainLooper())
-        event.packageName?.toString()?.let { suppressPackage(it) }
+        if (targetType == TARGET_WEBSITE && sourcePackage != null) {
+            suppressWebsitePackage(
+                packageName = sourcePackage,
+                windowId = event.windowId,
+                url = targetId,
+            )
+        }
         val attemptedBack = targetType == TARGET_WEBSITE &&
             performGlobalAction(GLOBAL_ACTION_BACK)
 
@@ -140,45 +196,73 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         Log.d(TAG, "AppBlockerAccessibilityService interrupted")
     }
 
-    private fun suppressPackage(packageName: String) {
+    private fun suppressWebsitePackage(packageName: String, windowId: Int, url: String) {
         suppressedPackages[packageName] = PackageSuppression(
+            windowId = windowId.takeUnless { it == AccessibilityEvent.INVALID_POSITION },
+            lastUrl = url.lowercase(Locale.getDefault()),
             hasLeftSurface = false,
-            lastUpdated = SystemClock.uptimeMillis(),
         )
     }
 
-    private fun isPackageSuppressed(packageName: String): Boolean {
+    private fun shouldSuppressEvent(
+        packageName: String,
+        event: AccessibilityEvent,
+    ): Boolean {
         val suppression = suppressedPackages[packageName] ?: return false
-        suppression.lastUpdated = SystemClock.uptimeMillis()
+        val eventType = event.eventType
+        val incomingWindowId = event.windowId
+        val windowChanged =
+            (eventType == TYPE_WINDOW_STATE_CHANGED || eventType == TYPE_WINDOWS_CHANGED) &&
+                suppression.windowId != null &&
+                incomingWindowId != AccessibilityEvent.INVALID_POSITION &&
+                incomingWindowId != suppression.windowId
+        var urlChanged = false
+        if (!windowChanged &&
+            suppression.lastUrl != null &&
+            shouldInspectForWeb(eventType)) {
+            val candidateUrl = WebNavigationInspector.extractUrl(
+                this,
+                event,
+                packageName,
+            )
+            if (candidateUrl != null &&
+                candidateUrl.lowercase(Locale.getDefault()) != suppression.lastUrl) {
+                urlChanged = true
+            }
+        }
+        val canRelease = if (suppression.hasLeftSurface) {
+            windowChanged || urlChanged
+        } else {
+            urlChanged
+        }
+        if (canRelease) {
+            suppressedPackages.remove(packageName)
+            log(
+                "Cleared suppression for $packageName windowChanged=$windowChanged urlChanged=$urlChanged hasLeft=${suppression.hasLeftSurface}",
+            )
+            return false
+        }
         return true
     }
 
-    private fun handleWindowStateChangeForSuppression(activePackage: String) {
-        val now = SystemClock.uptimeMillis()
-        val iterator = suppressedPackages.entries.iterator()
-        while (iterator.hasNext()) {
-            val (packageName, suppression) = iterator.next()
+    private fun handleWindowStateChangeForSuppression(
+        activePackage: String,
+        event: AccessibilityEvent,
+    ) {
+        suppressedPackages.forEach { (packageName, suppression) ->
             if (packageName == activePackage) {
-                if (suppression.hasLeftSurface) {
-                    iterator.remove()
-                } else {
-                    suppression.lastUpdated = now
-                }
+                // No action until user leaves and returns with new state.
             } else {
                 suppression.hasLeftSurface = true
-                suppression.lastUpdated = now
             }
         }
     }
 
-    private fun cleanupSuppression() {
-        val now = SystemClock.uptimeMillis()
-        val iterator = suppressedPackages.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (now - entry.value.lastUpdated > SUPPRESSION_MAX_DURATION_MS) {
-                iterator.remove()
-            }
+    private fun shouldInspectAppEvent(eventType: Int): Boolean {
+        return when (eventType) {
+            TYPE_WINDOW_STATE_CHANGED,
+            TYPE_WINDOWS_CHANGED -> true
+            else -> false
         }
     }
 
@@ -206,6 +290,30 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun updateActiveWindow(packageName: String, windowId: Int?, fallback: Boolean = false) {
+        activeWindowPackage = packageName
+        activeWindowId = windowId
+        lastWindowUpdateMs = SystemClock.uptimeMillis()
+        if (!fallback) {
+            log("Active window -> pkg=$packageName id=$windowId")
+        }
+    }
+
+    private fun maybeAdoptActiveWindow(packageName: String, windowId: Int?) {
+        if (hostAppForeground || activeWindowPackage == this.packageName) {
+            log("Skipping fallback adopt while host foreground pkg=$packageName id=$windowId")
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        // Some apps emit only content change events when switching; fall back after a short gap.
+        if (now - lastWindowUpdateMs < 350L) {
+            return
+        }
+        updateActiveWindow(packageName, windowId, fallback = true)
+        hostAppForeground = packageName == this.packageName
+        log("Fallback adopted window pkg=$packageName id=$windowId")
+    }
+
     private fun log(message: String) {
         if (AppBlockerPlugin.isDebugLoggingEnabled()) {
             Log.d(TAG, message)
@@ -220,11 +328,11 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         private const val SURFACE_SPLIT = "splitScreen"
         private const val SURFACE_POPUP = "popUp"
         private const val SURFACE_WEBVIEW = "webView"
-        private const val SUPPRESSION_MAX_DURATION_MS = 30_000L
     }
 
     private data class PackageSuppression(
+        val windowId: Int?,
+        val lastUrl: String?,
         var hasLeftSurface: Boolean,
-        var lastUpdated: Long,
     )
 }
