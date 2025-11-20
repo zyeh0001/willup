@@ -279,6 +279,20 @@ class _ModesPageState extends ConsumerState<ModesPage> {
   }
 
   Future<void> _deleteMode(Mode mode) async {
+    final bool isActiveMode =
+        ref.read(modeSessionControllerProvider).active?.modeId == mode.id;
+    if (isActiveMode) {
+      showReplacingSnackBar(
+        context,
+        SnackBar(
+          content: Text(
+            'Stop the active session for ${mode.name} before deleting it.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
