@@ -17,6 +17,7 @@ import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
+import 'package:willup/features/modes/presentation/mode_start_confirmation_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/modes_page.dart';
 import 'package:willup/features/settings/settings_screen.dart';
@@ -213,6 +214,17 @@ GoRouter createRouter(WidgetRef ref) {
           return MissionSuccessScreen(
             alarmId: alarmId,
             previewMode: previewMode,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/modes/confirm-start',
+        builder: (context, state) {
+          final modeId = state.uri.queryParameters['modeId'];
+          final autoStart = state.uri.queryParameters['autoStart'] == 'true';
+          return ModeStartConfirmationScreen(
+            modeId: modeId,
+            autoStart: autoStart,
           );
         },
       ),

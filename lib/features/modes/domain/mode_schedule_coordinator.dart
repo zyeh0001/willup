@@ -1,27 +1,19 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
-import 'app_blocker_session_manager.dart';
-import 'mode.dart';
+import 'package:willup/core/services/mode_schedule_native_service.dart';
+import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/domain/mode_display_formatter.dart';
 
 class ModeScheduleCoordinator {
   ModeScheduleCoordinator._();
 
   static final ModeScheduleCoordinator instance = ModeScheduleCoordinator._();
 
-  final Map<String, Timer> _startTimers = <String, Timer>{};
-  final Map<String, Timer> _stopTimers = <String, Timer>{};
-  final AppBlockerSessionManager _sessionManager = AppBlockerSessionManager();
-
   Future<void> syncMode(Mode mode) async {
-    _startTimers.remove(mode.id)?.cancel();
-    _stopTimers.remove(mode.id)?.cancel();
+    await cancel(mode.id);
 
-    if (!mode.schedule.enabled || !mode.appBlocker.enabled) {
-      return;
-    }
-    if (mode.appBlocker.blockedTargets.isEmpty) {
+    final schedule = mode.schedule;
+    if (!schedule.enabled || !schedule.hasSelectedDays) {
       return;
     }
 
@@ -30,58 +22,27 @@ class ModeScheduleCoordinator {
       return;
     }
 
-    final delay = nextStart.difference(DateTime.now());
-    final startDelay = delay.isNegative ? Duration.zero : delay;
-    _startTimers[mode.id] = Timer(startDelay, () => _handleStart(mode));
+    final baseDays = schedule.daily || schedule.days.isEmpty
+        ? List<int>.generate(7, (index) => index)
+        : schedule.days;
+
+    await ModeScheduleNativeService.schedule(
+      modeId: mode.id,
+      triggerAtMillis: nextStart.millisecondsSinceEpoch,
+      modeName: mode.name,
+      body: buildModeConfirmationBody(mode),
+      hour: schedule.time.hour24,
+      minute: schedule.time.minute,
+      days: baseDays,
+      daily: schedule.daily || schedule.days.isEmpty,
+    );
   }
 
   Future<void> cancel(String modeId) async {
-    _startTimers.remove(modeId)?.cancel();
-    _stopTimers.remove(modeId)?.cancel();
-    await _sessionManager.stopSession(modeId);
+    await ModeScheduleNativeService.cancel(modeId);
   }
 
-  Future<void> dispose() async {
-    for (final timer in _startTimers.values) {
-      timer.cancel();
-    }
-    for (final timer in _stopTimers.values) {
-      timer.cancel();
-    }
-    _startTimers.clear();
-    _stopTimers.clear();
-    await _sessionManager.dispose();
-  }
-
-  Future<void> _handleStart(Mode mode) async {
-    _startTimers.remove(mode.id)?.cancel();
-    try {
-      await _sessionManager.startSession(
-        modeId: mode.id,
-        settings: mode.appBlocker,
-        strictMode: mode.strictMode,
-        modeName: mode.name,
-      );
-    } catch (error, stackTrace) {
-      debugPrint('ModeScheduleCoordinator: failed to start session $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
-
-    final stopDuration = mode.duration;
-    _stopTimers[mode.id]?.cancel();
-    _stopTimers[mode.id] = Timer(stopDuration, () => _handleStop(mode));
-  }
-
-  Future<void> _handleStop(Mode mode) async {
-    _stopTimers.remove(mode.id)?.cancel();
-    try {
-      await _sessionManager.stopSession(mode.id);
-    } catch (error, stackTrace) {
-      debugPrint('ModeScheduleCoordinator: failed to stop session $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
-    await syncMode(mode);
-  }
+  Future<void> dispose() async {}
 
   DateTime? _nextOccurrence(Mode mode) {
     final schedule = mode.schedule;

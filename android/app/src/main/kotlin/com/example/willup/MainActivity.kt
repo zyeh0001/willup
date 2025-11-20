@@ -196,6 +196,13 @@ class MainActivity : FlutterActivity() {
         )
         SleepTimerWhiteNoiseChannel(applicationContext).setupChannel(sleepTimerWhiteNoiseChannel)
 
+        // Mode schedule confirmation channel
+        val modeScheduleChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ModeScheduleScheduler.CHANNEL_NAME
+        )
+        ModeScheduleScheduler(applicationContext).setupChannel(modeScheduleChannel)
+
         // Alarm scheduling method channel
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel?.setMethodCallHandler { call, result ->

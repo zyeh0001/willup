@@ -6,10 +6,12 @@ import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/domain/mode_start_service.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
+import 'package:willup/features/modes/presentation/widgets/mode_start_confirmation_dialog.dart';
 import 'package:willup/features/modes/providers/modes_permissions_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
@@ -201,6 +203,14 @@ class _ModesPageState extends ConsumerState<ModesPage> {
   }
 
   Future<void> _startQuickStartMode(Mode mode) async {
+    final confirmed = await ModeStartConfirmationDialog.show(
+      context: context,
+      mode: mode,
+      type: ModeConfirmationType.quickStart,
+    );
+    if (!mounted || confirmed != true) {
+      return;
+    }
     await _startMode(mode);
   }
 
@@ -336,28 +346,11 @@ class _ModesPageState extends ConsumerState<ModesPage> {
   }
 
   Future<void> _startMode(Mode mode) async {
-    if (mode.appBlocker.enabled && mode.appBlocker.blockedTargets.isEmpty) {
-      if (!mounted) {
-        return;
-      }
-      showReplacingSnackBar(
-        context,
-        SnackBar(
-          content: Text(
-            'Add targets to ${mode.name} before starting App Blocker.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    final controller = ref.read(modeSessionControllerProvider.notifier);
-    await controller.start(mode);
+    final result = await ModeStartService.startMode(mode: mode, ref: ref);
     if (!mounted) {
       return;
     }
-    final state = ref.read(modeSessionControllerProvider);
-    if (state.isActive && state.active?.modeId == mode.id) {
+    if (result.started) {
       context.push(
         '/modes/session',
         extra: ModeSessionRouteArgs(
@@ -365,10 +358,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
           entry: ModeSessionEntry.quickStart,
         ),
       );
-    } else if (state.errorMessage != null) {
+    } else if (result.errorMessage != null) {
       showReplacingSnackBar(
         context,
-        SnackBar(content: Text(state.errorMessage!)),
+        SnackBar(content: Text(result.errorMessage!)),
       );
     }
   }
