@@ -147,6 +147,8 @@ class ModeSchedule {
       time: time ?? this.time,
     );
   }
+
+  bool get hasSelectedDays => daily || days.isNotEmpty;
 }
 
 class Mode {

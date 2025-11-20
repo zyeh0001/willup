@@ -350,6 +350,15 @@ class _ModesPageState extends ConsumerState<ModesPage> {
   }
 
   Future<void> _onScheduleToggle(Mode mode, bool enabled) async {
+    final bool hasSelection = mode.schedule.hasSelectedDays;
+    if (enabled && !hasSelection) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Set the schedule day and time first.'),
+        ),
+      );
+      return;
+    }
     final updated = mode.copyWith(
       schedule: mode.schedule.copyWith(enabled: enabled),
     );

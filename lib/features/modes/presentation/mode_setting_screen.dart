@@ -641,16 +641,47 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           if (!mounted) {
                             return;
                           }
-                          setState(() {
-                            _hasEdited = true;
-                            _draft = _draft.copyWith(
-                              schedule: _draft.schedule.copyWith(
-                                enabled: value,
+                          if (!value) {
+                            setState(() {
+                              _hasEdited = true;
+                              _draft = _draft.copyWith(
+                                schedule: _draft.schedule.copyWith(
+                                  enabled: false,
+                                ),
+                              );
+                            });
+                            return;
+                          }
+
+                          final bool hasSelection = _draft.schedule.hasSelectedDays;
+                          if (!hasSelection && mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Set the schedule day and time first.',
+                                ),
                               ),
                             );
-                          });
-                          if (value) {
-                            await _openScheduleEditor();
+                          }
+                          await _openScheduleEditor();
+                          if (!mounted) return;
+                          if (_draft.schedule.hasSelectedDays) {
+                            setState(() {
+                              _hasEdited = true;
+                              _draft = _draft.copyWith(
+                                schedule: _draft.schedule.copyWith(
+                                  enabled: true,
+                                ),
+                              );
+                            });
+                          } else {
+                            setState(() {
+                              _draft = _draft.copyWith(
+                                schedule: _draft.schedule.copyWith(
+                                  enabled: false,
+                                ),
+                              );
+                            });
                           }
                         },
                       ),
