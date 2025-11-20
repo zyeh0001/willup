@@ -587,6 +587,11 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                 _buildQuickStartSection(modes, sessionState),
                 const SizedBox(height: 24),
                 Text('Schedules', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text(
+                  'Tap a mode to edit settings. Use the switch to turn its schedule on or off.',
+                  style: theme.textTheme.bodySmall,
+                ),
                 const SizedBox(height: 12),
               ];
 
