@@ -14,10 +14,10 @@ import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/sleep_timer/presentation/sleep_timer_page.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
+import 'package:willup/features/modes/presentation/mode_start_confirmation_screen.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
-import 'package:willup/features/modes/presentation/mode_start_confirmation_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/modes_page.dart';
 import 'package:willup/features/settings/settings_screen.dart';
@@ -222,9 +222,17 @@ GoRouter createRouter(WidgetRef ref) {
         builder: (context, state) {
           final modeId = state.uri.queryParameters['modeId'];
           final autoStart = state.uri.queryParameters['autoStart'] == 'true';
+          final conflict = _parseConflictType(
+            state.uri.queryParameters['conflict'],
+          );
+          final activeModeId = state.uri.queryParameters['activeModeId'];
+          final skipOnly = state.uri.queryParameters['skipOnly'] == 'true';
           return ModeStartConfirmationScreen(
             modeId: modeId,
             autoStart: autoStart,
+            conflict: conflict,
+            activeModeId: activeModeId,
+            skipOnly: skipOnly,
           );
         },
       ),
@@ -271,6 +279,17 @@ ModeSessionEntry? _parseSessionEntry(String? source) {
       return ModeSessionEntry.quickStart;
     default:
       return null;
+  }
+}
+
+ModeConflictType _parseConflictType(String? raw) {
+  switch (raw) {
+    case 'strict':
+      return ModeConflictType.strict;
+    case 'nonStrict':
+      return ModeConflictType.nonStrict;
+    default:
+      return ModeConflictType.none;
   }
 }
 

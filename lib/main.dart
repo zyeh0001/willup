@@ -173,6 +173,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       return;
     }
     final String? currentLocation = _currentLocation();
+    final bool hasPendingConfirmation = _pendingNavigations.any(
+      (nav) => nav.route.startsWith('/modes/confirm-start'),
+    );
+    if (currentLocation != null &&
+        currentLocation.startsWith('/modes/confirm-start')) {
+      return;
+    }
+    if (hasPendingConfirmation) {
+      return;
+    }
     if (currentLocation == '/alarm-ringing') {
       return;
     }
@@ -195,6 +205,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
         final bool wasActive = previous?.isActive ?? false;
         final bool isActive = next.isActive;
         if (isActive && !wasActive) {
+          if (_pendingNavigations.any(
+            (nav) => nav.route.startsWith('/modes/confirm-start'),
+          )) {
+            return;
+          }
+          final String? current = _currentLocation();
+          if (current != null &&
+              current.startsWith('/modes/confirm-start')) {
+            return;
+          }
           final String modeId = next.active!.modeId;
           final uri = Uri(
             path: '/modes/session',

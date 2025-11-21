@@ -206,7 +206,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     final confirmed = await ModeStartConfirmationDialog.show(
       context: context,
       mode: mode,
-      type: ModeConfirmationType.quickStart,
+      variant: ModeConfirmationVariant.quickStart,
     );
     if (!mounted || confirmed != true) {
       return;
