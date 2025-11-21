@@ -2,4 +2,13 @@
 <resources>
     <string name="app_name">WillUp</string>
     <string name="app_blocker_service_description">App Blocker monitors apps and websites to keep focus modes active.</string>
+    <string name="mode_reminder_title">Mode reminder</string>
+    <string name="mode_start_action">Start</string>
+    <string name="mode_skip_action">Skip this time</string>
+    <string name="mode_switch_action">Switch mode</string>
+    <string name="mode_ok_action">OK</string>
+    <string name="mode_schedule_channel_name">Mode schedule</string>
+    <string name="mode_schedule_channel_desc">Reminders to confirm scheduled modes</string>
+    <string name="mode_conflict_running_body">Another mode is currently running. Switch to the scheduled mode?</string>
+    <string name="mode_conflict_strict_body">Strict mode is active and cannot be stopped. This scheduled start is skipped.</string>
 </resources>

@@ -196,6 +196,13 @@ class MainActivity : FlutterActivity() {
         )
         SleepTimerWhiteNoiseChannel(applicationContext).setupChannel(sleepTimerWhiteNoiseChannel)
 
+        // Mode schedule confirmation channel
+        val modeScheduleChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ModeScheduleScheduler.CHANNEL_NAME
+        )
+        ModeScheduleScheduler(applicationContext).setupChannel(modeScheduleChannel)
+
         // Alarm scheduling method channel
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel?.setMethodCallHandler { call, result ->
@@ -284,6 +291,15 @@ class MainActivity : FlutterActivity() {
                     "requestFullScreenPermission" -> {
                         // Request full-screen intent permission
                         checkFullScreenIntentPermission()
+                        result.success(true)
+                    }
+                    "dismissNotificationId" -> {
+                        val id = call.argument<Int>("id") ?: return@setMethodCallHandler result.success(
+                            null
+                        )
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        notificationManager.cancel(id)
                         result.success(true)
                     }
                     "scheduleMissionTimeout" -> {
