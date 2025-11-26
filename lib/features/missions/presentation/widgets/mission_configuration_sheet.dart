@@ -3,10 +3,11 @@ import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_configuration_widgets.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_detail_modal.dart';
+import 'package:willup/features/missions/presentation/widgets/shape_mission_config.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
 /// Defines mission variants supported by the experience.
-enum MissionKind { selfie, photo, repeatSentence, shake }
+enum MissionKind { selfie, photo, shape, shake }
 
 /// Metadata for rendering and configuring a mission.
 class MissionDefinition {
@@ -54,13 +55,13 @@ const List<MissionDefinition> missionCatalog = [
     status: 'Available',
   ),
   MissionDefinition(
-    kind: MissionKind.repeatSentence,
-    icon: Icons.mic,
-    exampleIcon: Icons.record_voice_over,
-    title: 'Repeat Sentence',
-    modalTitle: 'Speak the Sentence',
-    description: 'Record yourself repeating a motivational sentence',
-    color: AppColors.missionRepeat,
+    kind: MissionKind.shape,
+    icon: Icons.gesture,
+    exampleIcon: Icons.draw,
+    title: 'Perfect Shape',
+    modalTitle: 'Draw a Perfect Shape',
+    description: 'Draw a circle, triangle, or square to wake up',
+    color: AppColors.missionShape,
     status: 'Available',
   ),
   MissionDefinition(
@@ -80,7 +81,7 @@ MissionDefinition? missionDefinitionFromRequirement(
 ) {
   final kind = requirement.map(
     selfie: (_) => MissionKind.selfie,
-    voice: (_) => MissionKind.repeatSentence,
+    shape: (_) => MissionKind.shape,
     shake: (_) => MissionKind.shake,
   );
 
@@ -104,6 +105,7 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
 }) {
   final selfieKey = GlobalKey<SelfieConfigurationWidgetState>();
   final shakeKey = GlobalKey<ShakeConfigurationWidgetState>();
+  final shapeKey = GlobalKey<_ShapeConfigurationWidgetState>();
 
   Widget? configurationWidget;
   switch (mission.kind) {
@@ -125,8 +127,20 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
         ),
       );
       break;
+    case MissionKind.shape:
+      configurationWidget = _ShapeConfigurationWidget(
+        key: shapeKey,
+        initialShapes: initialMission?.maybeMap(
+          shape: (mission) => mission.eligibleShapes.toSet(),
+          orElse: () => null,
+        ),
+        initialScore: initialMission?.maybeMap(
+          shape: (mission) => mission.passingScore,
+          orElse: () => null,
+        ),
+      );
+      break;
     case MissionKind.photo:
-    case MissionKind.repeatSentence:
       configurationWidget = null;
       break;
   }
@@ -139,8 +153,16 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
       case MissionKind.shake:
         final count = shakeKey.currentState?.shakeCount ?? 20;
         return MissionRequirement.shake(targetCount: count);
+      case MissionKind.shape:
+        final shapes =
+            shapeKey.currentState?.selectedShapes ??
+            {ShapeType.circle, ShapeType.triangle, ShapeType.square};
+        final score = shapeKey.currentState?.passingScore ?? 0.7;
+        return MissionRequirement.shape(
+          eligibleShapes: shapes.toList(),
+          passingScore: score,
+        );
       case MissionKind.photo:
-      case MissionKind.repeatSentence:
         return null;
     }
   }
@@ -153,8 +175,10 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
       case MissionKind.shake:
         final count = shakeKey.currentState?.shakeCount ?? 20;
         return '$count time${count == 1 ? '' : 's'}';
+      case MissionKind.shape:
+        final score = shapeKey.currentState?.passingScore ?? 0.7;
+        return '${(score * 100).toInt()}% accuracy';
       case MissionKind.photo:
-      case MissionKind.repeatSentence:
         return null;
     }
   }
@@ -177,7 +201,7 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
       return;
     }
 
-    Navigator.of(sheetContext).pop();
+    // Don't pop the modal - keep it open so user returns here after preview
     await onTryOut(requirement);
   }
 
@@ -213,4 +237,73 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
     onSave: handleSave,
     showSaveButton: showSaveButton,
   );
+}
+
+/// Internal widget for shape mission configuration
+class _ShapeConfigurationWidget extends StatefulWidget {
+  final Set<ShapeType>? initialShapes;
+  final double? initialScore;
+
+  const _ShapeConfigurationWidget({
+    super.key,
+    this.initialShapes,
+    this.initialScore,
+  });
+
+  @override
+  State<_ShapeConfigurationWidget> createState() =>
+      _ShapeConfigurationWidgetState();
+}
+
+class _ShapeConfigurationWidgetState extends State<_ShapeConfigurationWidget> {
+  late Set<ShapeType> selectedShapes;
+  late double passingScore;
+  late bool isRandom;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedShapes =
+        widget.initialShapes ??
+        {ShapeType.circle, ShapeType.triangle, ShapeType.square};
+    passingScore = widget.initialScore ?? 0.7;
+    // If all shapes are selected, treat as random
+    isRandom = selectedShapes.length == ShapeType.values.length;
+    if (!isRandom && selectedShapes.length > 1) {
+      selectedShapes = {selectedShapes.first};
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ShapeSelectionWidget(
+          selectedShapes: selectedShapes,
+          isRandom: isRandom,
+          onShapesChanged: (shapes) {
+            setState(() {
+              selectedShapes = shapes;
+              isRandom = shapes.length == ShapeType.values.length;
+            });
+          },
+          onRandomChanged: (random) {
+            setState(() {
+              isRandom = random;
+            });
+          },
+        ),
+        const SizedBox(height: 24),
+        PassingScoreSelector(
+          selectedScore: passingScore,
+          onScoreChanged: (score) {
+            setState(() {
+              passingScore = score;
+            });
+          },
+        ),
+      ],
+    );
+  }
 }

@@ -6,7 +6,7 @@
 **Tagline:** Train your will. Own your morning.
 
 **Core Features:**
-1. **Mission Alarms**: Alarms that require completing real-world tasks (mirror selfie, shake phone, voice affirmations) before dismissal
+1. **Mission Alarms**: Alarms that require completing real-world tasks (mirror selfie, shake phone, draw perfect shape) before dismissal
 2. **Modes**: Pre-sleep, Focus, and custom modes with app blocking, white noise, and do-not-disturb capabilities
 
 **Current Status:** Active development - Phase 1 mission system COMPLETE (mirror photo mission fully integrated)
@@ -25,11 +25,12 @@
 - `flutter_local_notifications` - Alarm scheduling
 - `shared_preferences` - User settings persistence
 - `camera` / `image_picker` - Mirror selfie mission
-- `speech_to_text` - Voice transcription for repeat sentence mission
+- `vector_math` - Geometric calculations for shape mission (transitive dependency)
+- `vibration` - Haptic feedback for shape mission failure
 - `shake` - Shake detection mission
 - `just_audio` - White noise audio playback
 - `wakelock_plus` - Screen wake lock during alarm ringing
-- `permission_handler` - Camera, microphone, notification, accessibility permissions
+- `permission_handler` - Camera, notification, accessibility permissions
 - `device_apps` - List installed apps for blocking (Android)
 
 ## Project Conventions
@@ -59,7 +60,7 @@
 **Note:** No test requirements needed for MVP
 
 **Unit Tests:**
-- Mission logic (shake counter, voice matching, selfie validation stubs)
+- Mission logic (shake counter, shape matching accuracy, selfie validation stubs)
 - 30-second inactivity timer and alarm resume behavior
 - Alarm model validation (max 3 missions, days configuration)
 - Mode scheduling logic (schedule vs timer-only modes)
@@ -97,8 +98,8 @@
 
 ### Mission Types (MVP)
 1. **Mirror Selfie Mission** - Front-facing camera capture, AI validation (stubbed with random success) - IMPLEMENTED
-2. **Repeat Sentence Mission** - Voice recording + speech-to-text matching (≥70% similarity threshold) - PLANNED
-3. **Shake Mission** - Accelerometer-based shake detection (configurable target, default 50) - PLANNED
+2. **Perfect Shape Mission** - Draw a shape (circle, triangle, square) in one continuous stroke with configurable accuracy threshold (60-90%) - IMPLEMENTED
+3. **Shake Mission** - Accelerometer-based shake detection (configurable target, default 50) - IMPLEMENTED
 
 ### Mode Types
 1. **Pre-sleep Mode** - Name prefilled as "Pre-sleep"
@@ -117,8 +118,8 @@
 ### Technical Constraints
 1. **Mobile-Only:** Web/Desktop not supported for MVP (alarm scheduling and app blocking require mobile platform APIs)
 2. **Platform Permissions:**
-   - Android: notification, camera, microphone, Accessibility Service (for app blocking overlay)
-   - iOS: notification, camera, microphone, Screen Time API (limited app blocking capabilities)
+   - Android: notification, camera, Accessibility Service (for app blocking overlay)
+   - iOS: notification, camera, Screen Time API (limited app blocking capabilities)
 3. **Max 3 Missions per Alarm:** UI enforces this limit
 4. **Non-Dismissible Alarm Screen:** Back button disabled, user MUST snooze or complete mission
 5. **Wake Lock Required:** Screen stays on during alarm ringing
@@ -147,12 +148,11 @@
 
 ### Future API Integrations (Post-MVP)
 - **AI Validation Service:** For mirror selfie validation (currently stubbed)
-- **Speech-to-Text API:** For voice mission validation (using `speech_to_text` package)
 
 ### Device Capabilities
 - **Camera:** Front-facing camera for mirror selfie mission
-- **Microphone:** For voice recording in repeat sentence mission
 - **Accelerometer:** For shake detection mission
+- **Touch Screen:** For shape drawing mission
 - **Audio Playback:** For alarm sounds and white noise
 - **Vibration Motor:** For alarm vibration
 - **Notification System:** For scheduled mode notifications

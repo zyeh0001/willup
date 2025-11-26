@@ -47,7 +47,7 @@ class MissionDetailModal extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Title
+          // Title - draggable to dismiss
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             child: Text(
@@ -57,7 +57,7 @@ class MissionDetailModal extends StatelessWidget {
             ),
           ),
 
-          // Example section with large icon - Full width background
+          // Example section with large icon - Full width background - draggable to dismiss
           Container(
             padding: const EdgeInsets.symmetric(vertical: 32),
             color: AppColors.surfaceA30,
@@ -77,74 +77,80 @@ class MissionDetailModal extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          // Content wrapper with horizontal padding
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Configuration section
-                if (configurationWidget != null)
-                  configurationWidget!
-                else
-                  Column(
-                    children: [
-                      Icon(
-                        Icons.settings,
-                        size: 48,
-                        color: AppColors.surfaceA60,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Nothing to configure',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: AppColors.surfaceA60,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                const SizedBox(height: 24),
-
-                if (showSaveButton)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _TryOutButton(
-                          color: effectiveIconColor,
-                          onPressed: onTryOut,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: onSave,
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            backgroundColor: effectiveIconColor,
-                            foregroundColor: Colors.black,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+          // Scrollable content section - only this part scrolls
+          Flexible(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Configuration section
+                    if (configurationWidget != null)
+                      configurationWidget!
+                    else
+                      Column(
+                        children: [
+                          Icon(
+                            Icons.settings,
+                            size: 48,
+                            color: AppColors.surfaceA60,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Nothing to configure',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: AppColors.surfaceA60,
                             ),
                           ),
-                          child: const Text(
-                            'Confirm',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.2,
+                        ],
+                      ),
+
+                    const SizedBox(height: 24),
+
+                    if (showSaveButton)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _TryOutButton(
+                              color: effectiveIconColor,
+                              onPressed: onTryOut,
                             ),
                           ),
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  _TryOutButton(color: effectiveIconColor, onPressed: onTryOut),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: onSave,
+                              style: FilledButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 16),
+                                backgroundColor: effectiveIconColor,
+                                foregroundColor: Colors.black,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const Text(
+                                'Confirm',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      _TryOutButton(
+                          color: effectiveIconColor, onPressed: onTryOut),
 
-                // Bottom padding for better spacing in modal
-                const SizedBox(height: 24),
-              ],
+                    // Bottom padding for better spacing in modal
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
             ),
           ),
         ],

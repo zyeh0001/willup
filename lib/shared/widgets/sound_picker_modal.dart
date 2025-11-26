@@ -51,7 +51,12 @@ class SoundPickerModal extends StatefulWidget {
     this.extraSectionTitle,
     this.extraOptions,
     this.onExtraOptionSaved,
-  });
+    this.autoApply = false,
+    this.onChanged,
+  }) : assert(
+         !autoApply || onChanged != null,
+         'onChanged must be provided when autoApply is true',
+       );
 
   final AlarmSound initialSound;
   final double initialVolume;
@@ -62,6 +67,8 @@ class SoundPickerModal extends StatefulWidget {
   final String? extraSectionTitle;
   final List<SoundPickerExtraOption>? extraOptions;
   final void Function(SoundPickerExtraOption option)? onExtraOptionSaved;
+  final bool autoApply;
+  final ValueChanged<SoundPickerResult>? onChanged;
 
   @override
   State<SoundPickerModal> createState() => _SoundPickerModalState();
@@ -81,7 +88,13 @@ class SoundPickerModal extends StatefulWidget {
     String? extraSectionTitle,
     List<SoundPickerExtraOption>? extraOptions,
     void Function(SoundPickerExtraOption option)? onExtraOptionSaved,
+    bool autoApply = false,
+    ValueChanged<SoundPickerResult>? onChanged,
   }) {
+    assert(
+      !autoApply || onChanged != null,
+      'onChanged must be provided when autoApply is true',
+    );
     return showModalBottomSheet<SoundPickerResult>(
       context: context,
       showDragHandle: true,
@@ -96,6 +109,8 @@ class SoundPickerModal extends StatefulWidget {
         extraSectionTitle: extraSectionTitle,
         extraOptions: extraOptions,
         onExtraOptionSaved: onExtraOptionSaved,
+        autoApply: autoApply,
+        onChanged: onChanged,
       ),
     );
   }
@@ -125,8 +140,9 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
       _selectedSound = null;
     }
     if (widget.extraOptions != null && widget.extraOptions!.isNotEmpty) {
-      final initialIndex = widget.extraOptions!
-          .indexWhere((option) => option.isInitiallySelected);
+      final initialIndex = widget.extraOptions!.indexWhere(
+        (option) => option.isInitiallySelected,
+      );
       if (initialIndex != -1) {
         _selectedExtraOptionIndex = initialIndex;
         _selectedSound = null;
@@ -277,6 +293,29 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
     }
   }
 
+  SoundPickerResult _resultForSound(AlarmSound sound) {
+    return SoundPickerResult(sound: sound, volume: widget.initialVolume);
+  }
+
+  void _handleSoundSelection(AlarmSound sound, {bool fromList = false}) {
+    setState(() {
+      if (fromList) {
+        _temporarySound = sound;
+        if (widget.autoApply) {
+          _selectedSound = sound;
+        }
+      } else {
+        _selectedSound = sound;
+      }
+      _useExternalMusicSelected = false;
+      _selectedExtraOptionIndex = null;
+    });
+
+    if (widget.autoApply) {
+      widget.onChanged?.call(_resultForSound(sound));
+    }
+  }
+
   Widget _buildSystemAlarmTones() {
     // Use temporary sound when in alarm tone list, otherwise use selected sound
     final currentSound = _showSoundList ? _temporarySound : _selectedSound;
@@ -315,19 +354,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
             isPreviewing: _previewingId == tone.uri,
             onTap: () {
               setState(() {
-                if (_showSoundList) {
-                  _temporarySound = AlarmSound.systemRingtone(
-                    ringtoneId: tone.uri,
-                    loop: true,
-                  );
-                } else {
-                  _selectedSound = AlarmSound.systemRingtone(
-                    ringtoneId: tone.uri,
-                    loop: true,
-                  );
-                }
-                _useExternalMusicSelected = false;
-                _selectedExtraOptionIndex = null;
+                _handleSoundSelection(
+                  AlarmSound.systemRingtone(ringtoneId: tone.uri, loop: true),
+                  fromList: _showSoundList,
+                );
               });
             },
             onPreview: () {
@@ -370,19 +400,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
             isPreviewing: _previewingId == sound.assetPath,
             onTap: () {
               setState(() {
-                if (_showSoundList) {
-                  _temporarySound = AlarmSound.appAsset(
-                    assetPath: sound.assetPath,
-                    loop: true,
-                  );
-                } else {
-                  _selectedSound = AlarmSound.appAsset(
-                    assetPath: sound.assetPath,
-                    loop: true,
-                  );
-                }
-                _useExternalMusicSelected = false;
-                _selectedExtraOptionIndex = null;
+                _handleSoundSelection(
+                  AlarmSound.appAsset(assetPath: sound.assetPath, loop: true),
+                  fromList: _showSoundList,
+                );
               });
             },
             onPreview: () {
@@ -462,7 +483,14 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
               onTap: () async {
                 await _selectLocalMusic();
                 if (_selectedSound != null) {
-                  _onSave();
+                  if (widget.autoApply) {
+                    widget.onChanged?.call(_resultForSound(_selectedSound!));
+                    if (mounted) {
+                      Navigator.of(context).pop();
+                    }
+                  } else {
+                    _onSave();
+                  }
                 }
               },
             ),
@@ -486,12 +514,28 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Title
-            Text(
-              isWhiteNoise ? 'White Noise' : 'Alarm Tones',
-              style: theme.textTheme.titleLarge,
-              textAlign: TextAlign.center,
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () {
+                    setState(() {
+                      _showSoundList = false;
+                      _temporarySound = null;
+                    });
+                  },
+                ),
+                Expanded(
+                  child: Text(
+                    isWhiteNoise ? 'White Noise' : 'Alarm Tones',
+                    style: theme.textTheme.titleLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(width: 48),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
 
             // Sound options list
             Flexible(
@@ -603,67 +647,67 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
             const SizedBox(height: 16),
 
             // Cancel and Save buttons (or just Save for white noise)
-            if (isWhiteNoise)
-              PrimaryButton(
-                label: 'Save',
-                size: PrimaryButtonSize.compact,
-                onPressed: () {
-                  if (_useExternalMusicSelected) {
-                    widget.onSelectExternal?.call();
-                    Navigator.of(context).pop();
-                  } else if (_selectedExtraOptionIndex != null &&
-                      widget.extraOptions != null &&
-                      widget.onExtraOptionSaved != null) {
-                    final option =
-                        widget.extraOptions![_selectedExtraOptionIndex!];
-                    widget.onExtraOptionSaved!(option);
-                    Navigator.of(context).pop();
-                  } else if (_selectedSound != null) {
-                    Navigator.of(context).pop(
-                      SoundPickerResult(
-                        sound: _selectedSound!,
-                        volume: widget.initialVolume,
+            if (!widget.autoApply)
+              if (isWhiteNoise)
+                PrimaryButton(
+                  label: 'Save',
+                  size: PrimaryButtonSize.compact,
+                  onPressed: () {
+                    if (_useExternalMusicSelected) {
+                      widget.onSelectExternal?.call();
+                      Navigator.of(context).pop();
+                    } else if (_selectedExtraOptionIndex != null &&
+                        widget.extraOptions != null &&
+                        widget.onExtraOptionSaved != null) {
+                      final option =
+                          widget.extraOptions![_selectedExtraOptionIndex!];
+                      widget.onExtraOptionSaved!(option);
+                      Navigator.of(context).pop();
+                    } else if (_selectedSound != null) {
+                      Navigator.of(context).pop(
+                        SoundPickerResult(
+                          sound: _selectedSound!,
+                          volume: widget.initialVolume,
+                        ),
+                      );
+                    }
+                  },
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: PrimaryButton(
+                        label: 'Cancel',
+                        variant: PrimaryButtonVariant.outlined,
+                        size: PrimaryButtonSize.compact,
+                        onPressed: () {
+                          setState(() {
+                            _showSoundList = false;
+                            _temporarySound = null;
+                          });
+                        },
                       ),
-                    );
-                  }
-                },
-              )
-            else
-              // Alarm: cancel and save buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: PrimaryButton(
-                      label: 'Cancel',
-                      variant: PrimaryButtonVariant.outlined,
-                      size: PrimaryButtonSize.compact,
-                      onPressed: () {
-                        setState(() {
-                          _showSoundList = false;
-                          _temporarySound = null;
-                        });
-                      },
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: PrimaryButton(
-                      label: 'Save',
-                      size: PrimaryButtonSize.compact,
-                      onPressed: () {
-                        if (_temporarySound != null) {
-                          Navigator.of(context).pop(
-                            SoundPickerResult(
-                              sound: _temporarySound!,
-                              volume: widget.initialVolume,
-                            ),
-                          );
-                        }
-                      },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: PrimaryButton(
+                        label: 'Save',
+                        size: PrimaryButtonSize.compact,
+                        onPressed: () {
+                          if (_temporarySound != null) {
+                            Navigator.of(context).pop(
+                              SoundPickerResult(
+                                sound: _temporarySound!,
+                                volume: widget.initialVolume,
+                              ),
+                            );
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
           ],
         ),
       ),

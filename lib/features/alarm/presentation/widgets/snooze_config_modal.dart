@@ -5,9 +5,19 @@ import 'package:willup/shared/widgets/primary_button.dart';
 /// SnoozeConfigModal bottom sheet for configuring snooze settings
 /// Allows selection of snooze count and interval duration
 class SnoozeConfigModal extends StatefulWidget {
-  const SnoozeConfigModal({super.key, required this.initialConfig});
+  const SnoozeConfigModal({
+    super.key,
+    required this.initialConfig,
+    this.autoApply = false,
+    this.onConfigChanged,
+  }) : assert(
+         !autoApply || onConfigChanged != null,
+         'onConfigChanged must be provided when autoApply is true',
+       );
 
   final SnoozeConfig initialConfig;
+  final bool autoApply;
+  final ValueChanged<SnoozeConfig>? onConfigChanged;
 
   @override
   State<SnoozeConfigModal> createState() => _SnoozeConfigModalState();
@@ -16,11 +26,22 @@ class SnoozeConfigModal extends StatefulWidget {
   static Future<SnoozeConfig?> show(
     BuildContext context, {
     required SnoozeConfig initialConfig,
+    bool autoApply = false,
+    ValueChanged<SnoozeConfig>? onConfigChanged,
   }) {
+    assert(
+      !autoApply || onConfigChanged != null,
+      'onConfigChanged must be provided when autoApply is true',
+    );
+
     return showModalBottomSheet<SnoozeConfig>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SnoozeConfigModal(initialConfig: initialConfig),
+      builder: (context) => SnoozeConfigModal(
+        initialConfig: initialConfig,
+        autoApply: autoApply,
+        onConfigChanged: onConfigChanged,
+      ),
     );
   }
 }
@@ -38,7 +59,32 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
     _intervalMinutes = widget.initialConfig.intervalMinutes;
   }
 
+  void _notifyAutoApply() {
+    if (!widget.autoApply) return;
+    final config = SnoozeConfig(
+      enabled: widget.initialConfig.enabled,
+      intervalMinutes: _intervalMinutes,
+      maxCount: _maxCount,
+    );
+    widget.onConfigChanged?.call(config);
+  }
+
+  void _updateMaxCount(int count) {
+    setState(() {
+      _maxCount = count;
+    });
+    _notifyAutoApply();
+  }
+
+  void _updateInterval(int minutes) {
+    setState(() {
+      _intervalMinutes = minutes;
+    });
+    _notifyAutoApply();
+  }
+
   void _onSave() {
+    if (widget.autoApply) return;
     final config = SnoozeConfig(
       enabled: true, // Always enabled since modal only shows when snooze is on
       intervalMinutes: _intervalMinutes,
@@ -76,9 +122,7 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
 
                 return GestureDetector(
                   onTap: () {
-                    setState(() {
-                      _maxCount = count;
-                    });
+                    _updateMaxCount(count);
                   },
                   child: Container(
                     width: 48,
@@ -128,15 +172,14 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
                   .toList(),
               onChanged: (value) {
                 if (value != null) {
-                  setState(() {
-                    _intervalMinutes = value;
-                  });
+                  _updateInterval(value);
                 }
               },
               decoration: const InputDecoration(border: OutlineInputBorder()),
             ),
             const SizedBox(height: 16),
-            PrimaryButton(label: 'Save', onPressed: _onSave),
+            if (!widget.autoApply)
+              PrimaryButton(label: 'Save', onPressed: _onSave),
           ],
         ),
       ),

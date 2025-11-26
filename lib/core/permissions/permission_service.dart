@@ -60,13 +60,6 @@ class PermissionService {
           'Required for mirror selfie mission to verify you\'re awake.',
       type: PermissionType.runtime,
     ),
-    PermissionStep(
-      key: PermissionKeys.microphone,
-      title: 'Microphone access',
-      description:
-          'Required for voice affirmation mission to confirm you\'re alert.',
-      type: PermissionType.runtime,
-    ),
     // App blocker permissions
     PermissionStep(
       key: PermissionKeys.usageAccess,

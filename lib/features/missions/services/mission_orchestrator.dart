@@ -4,7 +4,7 @@ import 'package:willup/features/alarm/models/mission_requirement.dart';
 /// Manages sequential mission progression logic and determines next mission navigation
 ///
 /// MULTI-MISSION IMPLEMENTATION PATTERN:
-/// When implementing new mission execution screens (Voice, Shake), follow this pattern:
+/// When implementing new mission execution screens follow this pattern:
 ///
 /// 1. Accept these constructor parameters:
 ///    - alarmId: String
@@ -59,7 +59,7 @@ class MissionOrchestrator {
   String getMissionExecutionRoute(MissionRequirement mission) {
     return mission.when(
       selfie: (_, _, _) => '/missions/execute/selfie',
-      voice: (_, _, _, _) => '/missions/execute/voice',
+      shape: (_, _, _) => '/missions/execute/shape',
       shake: (_, _, _) => '/missions/execute/shake',
     );
   }

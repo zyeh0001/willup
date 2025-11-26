@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 **WillUp** is a mission-based alarm clock app designed to train willpower and help users own their morning. The app has two core features:
-1. **Mission Alarms**: Alarms that require completing real-world tasks (mirror selfie, shake phone, voice affirmations) before dismissal
+1. **Mission Alarms**: Alarms that require completing real-world tasks (mirror selfie, shake phone, draw perfect shape) before dismissal
 2. **Modes**: Pre-sleep, Focus, and custom modes with app blocking, white noise, and do-not-disturb capabilities
 
 - **Tagline:** Train your will. Own your morning.
@@ -118,9 +118,9 @@ lib/
 │   │   └── services/            # Alarm scheduling and triggering
 │   ├── missions/
 │   │   ├── presentation/        # Mission selection, mission detail modal, mission execution screens
-│   │   ├── models/              # Mission models (shake, selfie, voice)
+│   │   ├── models/              # Mission models (shake, selfie, shape)
 │   │   ├── providers/           # Mission state and progress tracking
-│   │   └── services/            # Mission validation (AI stub for selfie, shake counter, voice matching)
+│   │   └── services/            # Mission validation (AI stub for selfie, shake counter, shape matching)
 │   ├── modes/
 │   │   ├── presentation/        # Modes list, create/edit mode, in-mode screen, quick start
 │   │   ├── models/              # Mode model (name, schedule/timer, apps, white noise, DND, strict mode)
@@ -198,7 +198,7 @@ WillUp has **two main features** with distinct user flows:
   7. Snooze option toggle
   8. Extra load toggle: gradually increases alarm volume from low to maximum
 - **Mission Selection**: Separate page showing list of available missions:
-  - 3 mission types: Take a selfie in front of mirror, Repeat sentence, Shake phone
+  - 3 mission types: Take a selfie in front of mirror, Draw perfect shape, Shake phone
   - Tapping mission card opens bottom sheet modal showing:
     - Example section at top
     - Configuration section for mission-specific settings
@@ -211,7 +211,7 @@ WillUp has **two main features** with distinct user flows:
 - **Mission Execution Screens**: Real-time progress display for:
   - Shake mission: shake counter progress
   - Selfie mission: camera preview with validation feedback
-  - Voice mission: recording indicator and sentence display
+  - Shape mission: blank canvas with target shape indicator and accuracy score display
 
 **Models**:
 - Alarm: time, name, days[], missions[] (max 3), sound, vibration, snooze, extraLoad
@@ -223,15 +223,18 @@ WillUp has **two main features** with distinct user flows:
 #### Mission Engine
 **Three mission types for MVP**:
 1. **Mirror Selfie Mission**: Front-facing camera capture, AI validation (stubbed with random success)
-2. **Repeat Sentence Mission**: Voice recording + speech-to-text matching (≥70% similarity threshold)
+2. **Perfect Shape Mission**: Draw a shape (circle, triangle, or square) in one continuous stroke on a blank canvas
+   - **Configuration**: User selects eligible shapes (any combination of circle, triangle, square, or "random") and required passing score (60%, 70%, 80%, or 90%)
+   - **Validation**: App normalizes stroke (position, scale, rotation) and computes matching accuracy using geometric point-distance matching
+   - **Pass/Fail**: Score must meet or exceed user-selected threshold; otherwise retry
+   - **Performance**: Fully offline processing with near-instant (<100ms) feedback, no image/data storage
 3. **Shake Mission**: Accelerometer-based shake detection (configurable target, default 50)
 
-**Note**: Water Photo mission removed from MVP scope per updated requirements
+**Note**: Water Photo mission and Repeat Sentence mission removed from MVP scope per updated requirements
 
-**AI Integration (Stubbed for MVP)**:
-- AIValidationService: Stubbed image validation with `Future.delayed` and random success
-- VoiceValidator: Speech-to-text + string similarity matching
-- SentenceGenerator: Hardcoded pool of 10-20 motivational sentences
+**Validation Services**:
+- AIValidationService: Stubbed image validation with `Future.delayed` and random success (for selfie mission)
+- ShapeValidator: Geometric normalization + point-distance matching against ideal shapes (for shape mission)
 
 **Phase 1 Implementation (COMPLETE)**:
 - **Implemented**: Mirror Photo Mission with camera capture, idle timer, mission execution flow
@@ -246,7 +249,7 @@ WillUp has **two main features** with distinct user flows:
 - **Navigation**: 3 new routes (`/missions`, `/missions/execute`, `/missions/success`) integrated with go_router
 - **Validation**: Photo validation always succeeds (stubbed for Phase 1 per FR-039)
 - **Persistence**: 30-second idle timer state persists across app force-close using shared_preferences
-- **Next Phase**: Voice and Shake missions (Phase 2)
+- **Next Phase**: Shape and Shake missions (Phase 2)
 
 #### Modes Feature
 **Pages**:
@@ -312,7 +315,7 @@ WillUp has **two main features** with distinct user flows:
 ## Testing Strategy (no test requirements needed for MVP)
 
 ### Unit Tests
-- Test mission logic (shake counter, voice matching, selfie validation stubs)
+- Test mission logic (shake counter, shape matching accuracy, selfie validation stubs)
 - Test 30-second inactivity timer and alarm resume behavior
 - Test alarm model validation (max 3 missions, days configuration)
 - Test mode scheduling logic (schedule vs timer-only modes)
@@ -346,10 +349,12 @@ WillUp has **two main features** with distinct user flows:
 ### Mission-Specific Packages
 - `shake` - Shake detection for shake mission
 - `camera` / `image_picker` - Camera access for mirror selfie mission
-- `speech_to_text` - Voice transcription for repeat sentence mission
+- `vector_math` - Geometric calculations and normalization for shape mission
+- `path_parsing` - Path resampling and smoothing for shape mission
+- `vibration` - Haptic feedback on shape mission failure
 - `just_audio` - White noise audio playback in modes
 - `wakelock_plus` - Screen wake lock during alarm ringing
-- `permission_handler` - Request camera, microphone, notification, accessibility permissions
+- `permission_handler` - Request camera, notification, accessibility permissions
 - `device_apps` - List installed apps for blocking configuration (Android)
 - `app_usage` - App blocking detection (consider platform-specific alternatives)
 
@@ -361,8 +366,8 @@ WillUp has **two main features** with distinct user flows:
 
 ## Platform-Specific Notes
 
-- **Android**: Primary platform; requires notification, camera, microphone, and **Accessibility Service** permissions for app blocking overlay
-- **iOS**: Requires notification, camera, microphone permissions; app blocking may use **Screen Time API** (limited capabilities) or guided access suggestions
+- **Android**: Primary platform; requires notification, camera, and **Accessibility Service** permissions for app blocking overlay
+- **iOS**: Requires notification, camera permissions; app blocking may use **Screen Time API** (limited capabilities) or guided access suggestions
 - **Web/Desktop**: Not supported for MVP (alarm scheduling and app blocking require mobile platform APIs)
 
 ## Important Implementation Notes
@@ -371,7 +376,7 @@ WillUp has **two main features** with distinct user flows:
 1. **All AI validation is stubbed for MVP** - Image validation for mirror selfie uses `Future.delayed` with random success for prototyping
 2. **Mission-based control flow with timeout** - Alarm pauses when user clicks "Start Mission", resumes if no activity detected in 30 seconds, user must retry from alarm ringing screen
 3. **Max 3 missions per alarm** - UI enforces this limit in mission selection
-4. **Three mission types only** - Mirror selfie, repeat sentence, shake (water photo removed from MVP)
+4. **Three mission types only** - Mirror selfie, perfect shape, shake (water photo and repeat sentence removed from MVP)
 5. **Alarm fires regardless of app state** - Alarm triggers even if app is closed or in background
 6. **Alarm ringing screen is non-dismissible** - Back button disabled, user MUST either snooze or complete mission
 7. **Day indicators use dot notation** - Multiple days show as M•T•W (dots above selected days), single day shows full name (e.g., "SUN")

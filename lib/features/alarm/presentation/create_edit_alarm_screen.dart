@@ -207,19 +207,13 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
                 'name': 'Selfie',
                 'configSummary': requireMirror ? 'With mirror' : 'With smile',
               },
-      voice:
-          (
-            unusedSimilarityThreshold,
-            unusedVoiceTimeoutSeconds,
-            unusedLocale,
-            unusedCandidateSentences,
-          ) => {
-            'type': 'Repeat Sentence',
-            'color': AppColors.missionRepeat,
-            'icon': Icons.mic,
-            'name': 'Repeat Sentence',
-            'configSummary': null,
-          },
+      shape: (eligibleShapes, passingScore, unusedShapeTimeoutSeconds) => {
+        'type': 'Perfect Shape',
+        'color': AppColors.missionShape,
+        'icon': Icons.gesture,
+        'name': 'Perfect Shape',
+        'configSummary': '${(passingScore * 100).toInt()}% accuracy',
+      },
       shake: (targetCount, unusedShakeTimeoutSeconds, unusedSensitivity) => {
         'type': 'Shake Phone',
         'color': AppColors.missionShake,
@@ -231,28 +225,31 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   }
 
   Future<void> _selectSound() async {
-    final result = await SoundPickerModal.show(context, initialSound: _sound);
-
-    if (result != null) {
-      setState(() {
-        _hasEdited = true;
-        _sound = result.sound;
-      });
-    }
+    await SoundPickerModal.show(
+      context,
+      initialSound: _sound,
+      autoApply: true,
+      onChanged: (result) {
+        setState(() {
+          _hasEdited = true;
+          _sound = result.sound;
+        });
+      },
+    );
   }
 
   Future<void> _configureSnooze() async {
-    final result = await SnoozeConfigModal.show(
+    await SnoozeConfigModal.show(
       context,
       initialConfig: _snoozeConfig,
+      autoApply: true,
+      onConfigChanged: (config) {
+        setState(() {
+          _hasEdited = true;
+          _snoozeConfig = config;
+        });
+      },
     );
-
-    if (result != null) {
-      setState(() {
-        _hasEdited = true;
-        _snoozeConfig = result;
-      });
-    }
   }
 
   Future<void> _addMission() async {
@@ -403,10 +400,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
       }
 
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text(message)),
-      );
+      showReplacingSnackBar(context, SnackBar(content: Text(message)));
 
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -426,15 +420,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
 
-        // Only auto-save if user made changes OR editing existing alarm
-        if (_hasEdited || widget.alarm != null) {
-          await _save();
-        } else {
-          // No changes in create mode - just go back
-          if (mounted) {
-            context.pop();
-          }
-        }
+        await _handleNavigationAttempt();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -476,6 +462,41 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             FixedSaveButton(onPressed: _save),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _handleNavigationAttempt() async {
+    if (!_hasEdited) {
+      if (mounted) {
+        context.pop();
+      }
+      return;
+    }
+
+    final shouldDiscard = await _showDiscardDialog();
+    if (shouldDiscard == true && mounted) {
+      context.pop();
+    }
+  }
+
+  Future<bool?> _showDiscardDialog() {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard Changes'),
+        content: const Text('Are you sure you want to discard all changes?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Discard'),
+          ),
+        ],
       ),
     );
   }
@@ -589,8 +610,13 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   Widget _buildMissionChip(Map<String, dynamic> mission, int index) {
     final color = mission['color'] as Color;
     final icon = mission['icon'] as IconData;
-    final name = mission['name'] as String? ?? mission['type'] as String;
-    final configSummary = mission['configSummary'] as String?;
+    final defaultName = mission['name'] as String? ?? mission['type'] as String;
+    final requirement = _selectedMissions[index];
+    final name = _missionChipNameFor(requirement, defaultName);
+    final configSummary = _missionChipConfigFor(
+      requirement,
+      mission['configSummary'] as String?,
+    );
 
     return MissionChip(
       color: color,
@@ -604,6 +630,56 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
   Widget _buildAddMissionButton() {
     return AddMissionButton(onTap: _addMission);
+  }
+
+  String _missionChipNameFor(MissionRequirement requirement, String fallback) {
+    return requirement.maybeMap(
+      selfie: (_) => 'Selfie',
+      shape: (_) => 'Draw',
+      shake: (_) => 'Shake',
+      orElse: () => fallback,
+    );
+  }
+
+  String? _missionChipConfigFor(
+    MissionRequirement requirement,
+    String? fallback,
+  ) {
+    return requirement.maybeMap(
+      shape: (shapeMission) =>
+          _formatShapeSelection(shapeMission.eligibleShapes),
+      orElse: () => fallback,
+    );
+  }
+
+  String _formatShapeSelection(List<ShapeType> shapes) {
+    if (shapes.isEmpty) {
+      return 'Custom shape';
+    }
+
+    if (shapes.length == ShapeType.values.length) {
+      return 'Any shape';
+    }
+
+    final orderedShapes = [
+      if (shapes.contains(ShapeType.circle)) ShapeType.circle,
+      if (shapes.contains(ShapeType.triangle)) ShapeType.triangle,
+      if (shapes.contains(ShapeType.square)) ShapeType.square,
+    ];
+
+    final labels = orderedShapes.map(_shapeDisplayName).toList();
+    return labels.join(', ');
+  }
+
+  String _shapeDisplayName(ShapeType type) {
+    switch (type) {
+      case ShapeType.circle:
+        return 'Circle';
+      case ShapeType.triangle:
+        return 'Triangle';
+      case ShapeType.square:
+        return 'Square';
+    }
   }
 
   void _removeMission(int index) {
@@ -724,7 +800,8 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
   bool _missionSupportsConfiguration(MissionDefinition mission) {
     return mission.kind == MissionKind.selfie ||
-        mission.kind == MissionKind.shake;
+        mission.kind == MissionKind.shake ||
+        mission.kind == MissionKind.shape;
   }
 
   Widget _buildAlarmOptions() {
