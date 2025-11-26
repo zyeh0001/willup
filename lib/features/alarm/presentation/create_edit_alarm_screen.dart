@@ -277,11 +277,27 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     );
 
     if (result != null && mounted) {
+      final newMission = result['missionRequirement'] as MissionRequirement;
+
+      // Check if this mission type already exists
+      final hasDuplicate = _selectedMissions.any((existing) {
+        return existing.runtimeType == newMission.runtimeType;
+      });
+
+      if (hasDuplicate) {
+        showReplacingSnackBar(
+          context,
+          const SnackBar(
+            content: Text('This mission type is already in your list'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        return;
+      }
+
       setState(() {
         _hasEdited = true;
-        _selectedMissions.add(
-          result['missionRequirement'] as MissionRequirement,
-        );
+        _selectedMissions.add(newMission);
         _missionDisplayData.add(result['displayData'] as Map<String, dynamic>);
       });
     }
