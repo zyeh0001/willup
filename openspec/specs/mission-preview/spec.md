@@ -24,6 +24,12 @@ The system SHALL provide a preview mode that allows users to test missions befor
 - **AND** mission executes with configured shake count setting
 - **AND** shake detection works identically to alarm mode
 
+#### Scenario: User tries out Shape mission from missions page
+- **WHEN** user taps "Try Out" button in Shape mission detail modal
+- **THEN** system navigates to Shape execution screen in preview mode
+- **AND** mission executes with configured shape types and passing score
+- **AND** shape validation works identically to alarm mode
+
 ### Requirement: Preview Configuration Extraction
 The system SHALL extract current mission configuration when launching preview mode.
 
@@ -41,6 +47,12 @@ The system SHALL extract current mission configuration when launching preview mo
 - **WHEN** user sets shake count to 75 and taps "Try Out"
 - **THEN** system creates ShakeMission with `targetCount: 75`
 - **AND** preview execution requires 75 shakes to complete
+
+#### Scenario: Shape mission with custom configuration
+- **WHEN** user configures shapes [circle, triangle] with 80% passing score and taps "Try Out"
+- **THEN** system creates ShapeMission with `eligibleShapes: [circle, triangle]` and `passingScore: 0.8`
+- **AND** preview execution randomly selects one of the configured shapes
+- **AND** preview execution requires 80% accuracy to pass
 
 ### Requirement: Preview Mode Isolation
 The system SHALL ensure preview mode does not affect alarm state or dismissal.
@@ -68,7 +80,7 @@ The system SHALL provide a dedicated preview route for mission testing.
 - **THEN** route navigates to SelfieExecutionScreen with `previewMode: true`
 
 #### Scenario: Future mission types supported
-- **WHEN** Voice or Photo mission preview is implemented
+- **WHEN** Shape or Photo mission preview is implemented
 - **THEN** preview route automatically supports new mission types
 - **AND** route architecture requires no changes for new mission types
 

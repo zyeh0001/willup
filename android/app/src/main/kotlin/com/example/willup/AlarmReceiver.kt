@@ -31,9 +31,27 @@ class AlarmReceiver : BroadcastReceiver() {
         val delayCount = intent.getIntExtra("delay_count", 0)
 
         val missionAlarmId = AlarmForegroundService.getActiveMissionId(context)
-        val missionConflict =
+        var missionConflict =
             missionAlarmId != -1 && missionAlarmId != alarmId
         val alarmActive = AlarmForegroundService.isAlarmActive(context)
+        val persistedActiveId = AlarmForegroundService.getActiveAlarmId(context)
+        val activeTimestamp = AlarmForegroundService.getActiveAlarmTimestamp(context)
+        val activeAge =
+            if (activeTimestamp > 0L) System.currentTimeMillis() - activeTimestamp else -1L
+
+        Log.d(
+            "AlarmReceiver",
+            "Alarm trigger id=$alarmId alarmActive=$alarmActive persistedId=$persistedActiveId ageMs=$activeAge missionId=$missionAlarmId missionConflict=$missionConflict delayCount=$delayCount",
+        )
+
+        if (missionConflict && !alarmActive) {
+            Log.w(
+                "AlarmReceiver",
+                "Clearing stale mission state id=$missionAlarmId before ringing alarm $alarmId.",
+            )
+            AlarmForegroundService.clearActiveMission(context, missionAlarmId)
+            missionConflict = false
+        }
 
         if (alarmActive || missionConflict) {
             if (delayCount >= 2) {

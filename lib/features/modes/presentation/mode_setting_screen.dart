@@ -128,7 +128,6 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   }
 
   Future<void> _selectDuration() async {
-    Duration selected = _draft.duration;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -151,19 +150,14 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
               Expanded(
                 child: CupertinoTimerPicker(
                   mode: CupertinoTimerPickerMode.hm,
-                  initialTimerDuration: selected,
+                  initialTimerDuration: _draft.duration,
                   onTimerDurationChanged: (value) {
-                    selected = value;
+                    if (!mounted) return;
+                    setState(() {
+                      _hasEdited = true;
+                      _draft = _draft.copyWith(duration: value);
+                    });
                   },
-                ),
-              ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: PrimaryButton(
-                    label: 'Save',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
                 ),
               ),
             ],
@@ -171,15 +165,6 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
         );
       },
     );
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      _hasEdited = true;
-      _draft = _draft.copyWith(duration: selected);
-    });
   }
 
   Future<void> _openAppBlockerSettings() async {
@@ -550,6 +535,41 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     return 'Enabled · $summary';
   }
 
+  Future<void> _handleNavigationAttempt() async {
+    if (!_hasEdited) {
+      if (mounted) {
+        context.pop();
+      }
+      return;
+    }
+
+    final shouldDiscard = await _showDiscardDialog();
+    if (shouldDiscard == true && mounted) {
+      context.pop();
+    }
+  }
+
+  Future<bool?> _showDiscardDialog() {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard Changes'),
+        content: const Text('Are you sure you want to discard all changes?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -561,10 +581,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        // Discard changes when leaving via back; do not auto-save.
-        if (mounted) {
-          context.pop();
-        }
+        await _handleNavigationAttempt();
       },
       child: Scaffold(
         appBar: AppBar(title: Text(isEditing ? 'Edit Mode' : 'Create Mode')),
@@ -653,7 +670,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                             return;
                           }
 
-                          final bool hasSelection = _draft.schedule.hasSelectedDays;
+                          final bool hasSelection =
+                              _draft.schedule.hasSelectedDays;
                           if (!hasSelection && mounted) {
                             showReplacingSnackBar(
                               context,
@@ -668,9 +686,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           setState(() {
                             _hasEdited = true;
                             _draft = _draft.copyWith(
-                              schedule: _draft.schedule.copyWith(
-                                enabled: true,
-                              ),
+                              schedule: _draft.schedule.copyWith(enabled: true),
                             );
                           });
                         },
@@ -689,7 +705,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       title: 'White Noise',
                       subtitle: _whiteNoiseSubtitle(),
                       onTap: () async {
-                        final result = await SoundPickerModal.show(
+                        await SoundPickerModal.show(
                           context,
                           initialSound:
                               _draft.whiteNoiseSound ??
@@ -700,18 +716,19 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                               ),
                           initialVolume: _draft.whiteNoiseVolume,
                           type: SoundPickerType.whiteNoise,
+                          autoApply: true,
+                          onChanged: (result) {
+                            if (!mounted) return;
+                            setState(() {
+                              _hasEdited = true;
+                              _draft = _draft.copyWith(
+                                whiteNoiseSound: result.sound,
+                                whiteNoiseVolume: result.volume,
+                                whiteNoise: true,
+                              );
+                            });
+                          },
                         );
-
-                        if (result != null && mounted) {
-                          setState(() {
-                            _hasEdited = true;
-                            _draft = _draft.copyWith(
-                              whiteNoiseSound: result.sound,
-                              whiteNoiseVolume: result.volume,
-                              whiteNoise: true,
-                            );
-                          });
-                        }
                       },
                       trailing: Switch.adaptive(
                         value: _draft.whiteNoise,

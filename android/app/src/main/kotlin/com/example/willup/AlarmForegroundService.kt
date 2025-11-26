@@ -12,6 +12,7 @@ import android.os.Vibrator
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import java.util.concurrent.TimeUnit
 
 class AlarmForegroundService : Service() {
     private var mediaPlayer: MediaPlayer? = null
@@ -38,15 +39,54 @@ class AlarmForegroundService : Service() {
 
         private const val MAX_RELAUNCH_ATTEMPTS = 3
         private const val RELAUNCH_DELAY_MS = 12000L // 12 seconds
+        private val STALE_ALARM_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(15)
 
         fun isAlarmActive(context: Context): Boolean {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            return prefs.getInt(KEY_ACTIVE_ALARM_ID, -1) != -1
+            val activeId = prefs.getInt(KEY_ACTIVE_ALARM_ID, -1)
+            if (activeId == -1) {
+                Log.d("AlarmForegroundService", "isAlarmActive -> false (no persisted alarm)")
+                return false
+            }
+
+            val timestamp = prefs.getLong(KEY_ALARM_TIMESTAMP, 0L)
+            if (timestamp > 0) {
+                val age = System.currentTimeMillis() - timestamp
+                if (age > STALE_ALARM_TIMEOUT_MS) {
+                    Log.w(
+                        "AlarmForegroundService",
+                        "Detected stale alarm state id=$activeId age=${age}ms; clearing.",
+                    )
+                    clearPersistedAlarmState(context)
+                    return false
+                }
+            }
+
+            if (!isServiceRunning(context)) {
+                // Alarm service crashed or was killed; drop stale flag so upcoming alarms can ring.
+                Log.w(
+                    "AlarmForegroundService",
+                    "Detected stale active alarm state for id=$activeId; clearing persisted flag.",
+                )
+                clearPersistedAlarmState(context)
+                return false
+            }
+
+            Log.d(
+                "AlarmForegroundService",
+                "isAlarmActive -> true (id=$activeId, age=${System.currentTimeMillis() - timestamp}ms)",
+            )
+            return true
         }
 
         fun getActiveAlarmId(context: Context): Int {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             return prefs.getInt(KEY_ACTIVE_ALARM_ID, -1)
+        }
+
+        fun getActiveAlarmTimestamp(context: Context): Long {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getLong(KEY_ALARM_TIMESTAMP, 0L)
         }
 
         fun getDelayQueueAvailableAt(context: Context): Long {
@@ -83,6 +123,23 @@ class AlarmForegroundService : Service() {
 
         fun isMissionActive(context: Context): Boolean {
             return getActiveMissionId(context) != -1
+        }
+
+        private fun isServiceRunning(context: Context): Boolean {
+            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            activityManager ?: return false
+
+            @Suppress("DEPRECATION")
+            val runningServices = activityManager.getRunningServices(Int.MAX_VALUE)
+            val serviceName = AlarmForegroundService::class.java.name
+            return runningServices.any { it.service.className == serviceName }
+        }
+
+        private fun clearPersistedAlarmState(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().clear().apply()
+            clearActiveMission(context, null)
+            updateDelayQueueAvailableAt(context, System.currentTimeMillis())
         }
     }
 

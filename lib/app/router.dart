@@ -9,6 +9,7 @@ import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/presentation/missions_page.dart';
 import 'package:willup/features/missions/presentation/selfie_execution_screen.dart';
 import 'package:willup/features/missions/presentation/shake_execution_screen.dart';
+import 'package:willup/features/missions/presentation/shape_execution_screen.dart';
 import 'package:willup/features/missions/presentation/mission_success_screen.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/sleep_timer/presentation/sleep_timer_page.dart';
@@ -177,7 +178,7 @@ GoRouter createRouter(WidgetRef ref) {
         ),
       ),
       GoRoute(
-        path: '/missions/execute/voice',
+        path: '/missions/execute/shape',
         builder: (context, state) => _buildMissionExecutionScreen(
           context,
           state,
@@ -201,7 +202,7 @@ GoRouter createRouter(WidgetRef ref) {
             _buildMissionExecutionScreen(context, state, previewMode: true),
       ),
       GoRoute(
-        path: '/missions/preview/voice',
+        path: '/missions/preview/shape',
         builder: (context, state) =>
             _buildMissionExecutionScreen(context, state, previewMode: true),
       ),
@@ -343,10 +344,15 @@ Widget _buildMissionExecutionScreen(
       totalMissions: totalMissions,
       previewMode: previewMode,
     );
-  } else if (missionRequirement is VoiceMission) {
-    // TODO: Phase 2 - Implement VoiceExecutionScreen with same multi-mission params
-    return const Scaffold(
-      body: Center(child: Text('Voice mission not yet implemented')),
+  } else if (missionRequirement is ShapeMission) {
+    return ShapeExecutionScreen(
+      alarmId: alarmId,
+      eligibleShapes: missionRequirement.eligibleShapes,
+      passingScore: missionRequirement.passingScore,
+      missions: missions,
+      missionIndex: missionIndex,
+      totalMissions: totalMissions,
+      previewMode: previewMode,
     );
   }
 

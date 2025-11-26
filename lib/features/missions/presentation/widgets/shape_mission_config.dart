@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
+
+/// Widget for selecting which shapes are eligible for the mission
+class ShapeSelectionWidget extends StatelessWidget {
+  final Set<ShapeType> selectedShapes;
+  final bool isRandom;
+  final ValueChanged<Set<ShapeType>> onShapesChanged;
+  final ValueChanged<bool> onRandomChanged;
+
+  const ShapeSelectionWidget({
+    super.key,
+    required this.selectedShapes,
+    required this.isRandom,
+    required this.onShapesChanged,
+    required this.onRandomChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Shape Type',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Random option
+        _buildOptionTile(
+          context,
+          icon: Icons.shuffle,
+          label: 'Random',
+          subtitle: 'Any shape will be chosen at random',
+          isSelected: isRandom,
+          onTap: () {
+            onRandomChanged(true);
+            onShapesChanged({
+              ShapeType.circle,
+              ShapeType.triangle,
+              ShapeType.square,
+            });
+          },
+        ),
+
+        const SizedBox(height: 8),
+
+        // Specific shapes header
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(
+            'Or choose a specific shape:',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.surfaceA60,
+            ),
+          ),
+        ),
+
+        // Individual shape options
+        _buildShapeTile(
+          context,
+          shapeType: ShapeType.circle,
+          icon: Icons.circle_outlined,
+          label: 'Circle',
+        ),
+        _buildShapeTile(
+          context,
+          shapeType: ShapeType.triangle,
+          icon: Icons.change_history,
+          label: 'Triangle',
+        ),
+        _buildShapeTile(
+          context,
+          shapeType: ShapeType.square,
+          icon: Icons.crop_square,
+          label: 'Square',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOptionTile(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String subtitle,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.missionShape.withValues(alpha: 0.15)
+              : AppColors.surfaceA30,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.missionShape : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: isSelected ? AppColors.missionShape : AppColors.surfaceA60,
+              size: 28,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: isSelected ? AppColors.missionShape : Colors.white,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.surfaceA60,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isSelected)
+              const Icon(Icons.check_circle, color: AppColors.missionShape),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildShapeTile(
+    BuildContext context, {
+    required ShapeType shapeType,
+    required IconData icon,
+    required String label,
+  }) {
+    final theme = Theme.of(context);
+    final isSelected = !isRandom && selectedShapes.contains(shapeType);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: InkWell(
+        onTap: () {
+          onRandomChanged(false);
+          onShapesChanged({shapeType});
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.missionShape.withValues(alpha: 0.15)
+                : AppColors.surfaceA30,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? AppColors.missionShape : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: isSelected
+                    ? AppColors.missionShape
+                    : AppColors.surfaceA60,
+                size: 28,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? AppColors.missionShape : Colors.white,
+                  ),
+                ),
+              ),
+              if (isSelected)
+                const Icon(Icons.check_circle, color: AppColors.missionShape),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Widget for selecting the passing score threshold
+class PassingScoreSelector extends StatelessWidget {
+  final double selectedScore;
+  final ValueChanged<double> onScoreChanged;
+
+  const PassingScoreSelector({
+    super.key,
+    required this.selectedScore,
+    required this.onScoreChanged,
+  });
+
+  static const List<double> _scoreOptions = [0.6, 0.7, 0.8, 0.9];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Passing Score',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'How accurate must your drawing be?',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.surfaceA60,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: _scoreOptions.map((score) {
+            final isSelected = (selectedScore - score).abs() < 0.01;
+            final label = '${(score * 100).toInt()}%';
+            final difficulty = _getDifficultyLabel(score);
+
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: score != _scoreOptions.last ? 8 : 0,
+                ),
+                child: InkWell(
+                  onTap: () => onScoreChanged(score),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppColors.missionShape.withValues(alpha: 0.15)
+                          : AppColors.surfaceA30,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected
+                            ? AppColors.missionShape
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          label,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: isSelected
+                                ? AppColors.missionShape
+                                : Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          difficulty,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.surfaceA60,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  String _getDifficultyLabel(double score) {
+    if (score <= 0.6) return 'Easy';
+    if (score <= 0.7) return 'Normal';
+    if (score <= 0.8) return 'Hard';
+    return 'Expert';
+  }
+}

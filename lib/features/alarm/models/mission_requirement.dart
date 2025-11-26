@@ -3,6 +3,13 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'mission_requirement.freezed.dart';
 part 'mission_requirement.g.dart';
 
+/// Shape types available for the Perfect Shape Mission
+enum ShapeType {
+  circle,
+  triangle,
+  square,
+}
+
 @freezed
 abstract class MissionRequirement with _$MissionRequirement {
   const factory MissionRequirement.selfie({
@@ -11,12 +18,12 @@ abstract class MissionRequirement with _$MissionRequirement {
     @Default(30) int inactivityTimeoutSeconds, // 30s timeout
   }) = SelfieMission;
 
-  const factory MissionRequirement.voice({
-    @Default(0.7) double similarityThreshold, // Speech-to-text match threshold
-    @Default(30) int inactivityTimeoutSeconds,
-    @Default('en') String locale, // Language code
-    @Default([]) List<String> candidateSentences, // Pool of sentences
-  }) = VoiceMission;
+  const factory MissionRequirement.shape({
+    @Default([ShapeType.circle, ShapeType.triangle, ShapeType.square])
+    List<ShapeType> eligibleShapes, // Shapes user can be asked to draw
+    @Default(0.7) double passingScore, // Accuracy threshold (0.6, 0.7, 0.8, 0.9)
+    @Default(30) int inactivityTimeoutSeconds, // 30s timeout
+  }) = ShapeMission;
 
   const factory MissionRequirement.shake({
     @Default(50) int targetCount, // Number of shakes required
