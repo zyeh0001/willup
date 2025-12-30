@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/recurrence_rule.dart';
+import 'package:willup/shared/widgets/overflow_menu_button.dart';
 
 /// AlarmCard displays a single alarm with time, name, days, and controls
 class AlarmCard extends StatelessWidget {
@@ -173,7 +174,19 @@ class AlarmCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (onDuplicate != null || onDelete != null)
-                    PopupMenuButton<String>(
+                    OverflowMenuButton(
+                      items: [
+                        if (onDuplicate != null)
+                          const OverflowMenuItem(
+                            value: 'duplicate',
+                            label: 'Duplicate',
+                          ),
+                        if (onDelete != null)
+                          const OverflowMenuItem(
+                            value: 'delete',
+                            label: 'Delete',
+                          ),
+                      ],
                       onSelected: (value) {
                         if (value == 'duplicate') {
                           onDuplicate?.call();
@@ -181,18 +194,6 @@ class AlarmCard extends StatelessWidget {
                           onDelete?.call();
                         }
                       },
-                      itemBuilder: (context) => [
-                        if (onDuplicate != null)
-                          const PopupMenuItem(
-                            value: 'duplicate',
-                            child: Text('Duplicate'),
-                          ),
-                        if (onDelete != null)
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Delete'),
-                          ),
-                      ],
                     ),
                   Switch.adaptive(value: alarm.enabled, onChanged: onToggle),
                 ],

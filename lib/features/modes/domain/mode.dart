@@ -107,7 +107,7 @@ class ModeSchedule {
       enabled: false,
       daily: false,
       days: const [],
-      time: ModeTimeOfDay.now(),
+      time: ModeTimeOfDay(hour: 8, minute: 0, isAm: true),
     );
   }
 
@@ -160,6 +160,7 @@ class Mode {
     required this.whiteNoise,
     this.whiteNoiseSound,
     this.whiteNoiseVolume = 0.8,
+    this.externalMusicSource,
     required AppBlockerSettings appBlockerSettings,
     required this.doNotDisturb,
     required this.strictMode,
@@ -181,6 +182,7 @@ class Mode {
   final bool whiteNoise;
   final AlarmSound? whiteNoiseSound;
   final double whiteNoiseVolume; // 0.0 to 1.0
+  final AlarmSound? externalMusicSource; // External music for mode sessions
   final AppBlockerSettings appBlocker;
   final bool doNotDisturb;
   final bool strictMode;
@@ -207,6 +209,7 @@ class Mode {
     required bool whiteNoise,
     AlarmSound? whiteNoiseSound,
     double whiteNoiseVolume = 0.8,
+    AlarmSound? externalMusicSource,
     AppBlockerSettings? appBlocker,
     required bool doNotDisturb,
     required bool strictMode,
@@ -222,6 +225,7 @@ class Mode {
       whiteNoise: whiteNoise,
       whiteNoiseSound: whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume,
+      externalMusicSource: externalMusicSource,
       appBlockerSettings: appBlocker ?? AppBlockerSettings.disabled(),
       doNotDisturb: doNotDisturb,
       strictMode: strictMode,
@@ -243,6 +247,11 @@ class Mode {
           ? AlarmSound.fromJson(json['whiteNoiseSound'] as Map<String, dynamic>)
           : null,
       whiteNoiseVolume: (json['whiteNoiseVolume'] as num?)?.toDouble() ?? 0.8,
+      externalMusicSource: json['externalMusicSource'] != null
+          ? AlarmSound.fromJson(
+              json['externalMusicSource'] as Map<String, dynamic>,
+            )
+          : null,
       appBlockerSettings: _parseAppBlocker(json),
       doNotDisturb: json['doNotDisturb'] as bool? ?? false,
       strictMode: json['strictMode'] as bool? ?? false,
@@ -267,6 +276,7 @@ class Mode {
     'whiteNoise': whiteNoise,
     'whiteNoiseSound': whiteNoiseSound?.toJson(),
     'whiteNoiseVolume': whiteNoiseVolume,
+    'externalMusicSource': externalMusicSource?.toJson(),
     'appBlocker': appBlocker.toJson(),
     // Legacy fields retained for backward compatibility with pre-AppBlockerSettings
     'appBlockerEnabled': appBlocker.enabled,
@@ -286,7 +296,10 @@ class Mode {
     Duration? duration,
     bool? whiteNoise,
     AlarmSound? whiteNoiseSound,
+    bool clearWhiteNoiseSound = false,
     double? whiteNoiseVolume,
+    AlarmSound? externalMusicSource,
+    bool clearExternalMusicSource = false,
     AppBlockerSettings? appBlocker,
     bool? appBlockerEnabled,
     List<String>? blockedPackages,
@@ -303,8 +316,13 @@ class Mode {
       type: type ?? this.type,
       duration: duration ?? this.duration,
       whiteNoise: whiteNoise ?? this.whiteNoise,
-      whiteNoiseSound: whiteNoiseSound ?? this.whiteNoiseSound,
+      whiteNoiseSound: clearWhiteNoiseSound
+          ? null
+          : (whiteNoiseSound ?? this.whiteNoiseSound),
       whiteNoiseVolume: whiteNoiseVolume ?? this.whiteNoiseVolume,
+      externalMusicSource: clearExternalMusicSource
+          ? null
+          : (externalMusicSource ?? this.externalMusicSource),
       appBlockerSettings: _resolveAppBlockerCopy(
         current: this.appBlocker,
         appBlocker: appBlocker,

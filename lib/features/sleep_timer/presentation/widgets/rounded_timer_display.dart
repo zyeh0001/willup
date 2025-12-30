@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:willup/app/theme/dark_theme.dart';
@@ -218,7 +217,7 @@ class _CircularTimerPainter extends CustomPainter {
 
     // Background circle stroke
     final bgPaint = Paint()
-      ..color = AppColors.primaryA10.withOpacity(0.2)
+      ..color = AppColors.primaryA10.withValues(alpha: 0.2)
       ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -273,7 +272,7 @@ class _DragHandle extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryA10.withOpacity(0.3),
+            color: AppColors.primaryA10.withValues(alpha: 0.3),
             blurRadius: 8,
             spreadRadius: 2,
           ),

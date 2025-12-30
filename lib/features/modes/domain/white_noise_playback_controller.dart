@@ -297,8 +297,7 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
     }
     if (!state.sessionOverride && mode.whiteNoiseSound != null) {
       final bool soundChanged = mode.whiteNoiseSound != previousSound;
-      final bool volumeChanged =
-          (previousVolume - _volume).abs() > 0.0001;
+      final bool volumeChanged = (previousVolume - _volume).abs() > 0.0001;
       if (soundChanged) {
         _currentSound = mode.whiteNoiseSound;
       }

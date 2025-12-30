@@ -44,21 +44,24 @@ class ScaffoldWithNavBar extends StatelessWidget {
     }
   }
 
-  Future<bool> _handleWillPop(BuildContext context) async {
-    final router = GoRouter.of(context);
-    if (router.canPop()) {
-      return true;
+  Future<void> _handlePop(BuildContext context, bool didPop) async {
+    // If the pop already happened (router could pop), just return
+    if (didPop) {
+      return;
     }
-    final didBackground = await _backgroundAppIfPossible();
-    return !didBackground;
+
+    // Otherwise, try to background the app on Android
+    await _backgroundAppIfPossible();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final router = GoRouter.of(context);
 
-    return WillPopScope(
-      onWillPop: () => _handleWillPop(context),
+    return PopScope(
+      canPop: router.canPop(),
+      onPopInvokedWithResult: (didPop, result) => _handlePop(context, didPop),
       child: Scaffold(
         body: navigationShell,
         bottomNavigationBar: Theme(

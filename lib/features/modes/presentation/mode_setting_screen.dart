@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
@@ -15,8 +16,8 @@ import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/name_field.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
-import 'package:willup/shared/widgets/primary_button.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
+import 'package:willup/shared/widgets/discard_changes_dialog.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
@@ -24,6 +25,8 @@ import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
+
+enum AudioMode { none, whiteNoise, externalMusic }
 
 class ModeSettingScreenArgs {
   const ModeSettingScreenArgs({this.mode, this.draft});
@@ -50,6 +53,16 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   // Track if user has made any edits (to prevent auto-save of empty modes)
   bool _hasEdited = false;
 
+  AudioMode get _currentAudioMode {
+    if (_draft.externalMusicSource != null) {
+      return AudioMode.externalMusic;
+    } else if (_draft.whiteNoise && _draft.whiteNoiseSound != null) {
+      return AudioMode.whiteNoise;
+    } else {
+      return AudioMode.none;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -65,55 +78,6 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     super.dispose();
   }
 
-  Future<void> _handleTypeSelection(ModeType type) async {
-    if (_draft.isBuiltIn || type == _draft.type) {
-      return;
-    }
-
-    final applyDefaults = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Apply template defaults?'),
-          content: const Text(
-            'Would you like to apply the template default settings or keep your current values?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Apply'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      _hasEdited = true;
-      if (applyDefaults == true) {
-        final applied = applyTemplate(
-          type,
-          base: _draft.toModePreservingTimestamps(),
-        );
-        _draft = ModeDraft.fromMode(
-          applied.copyWith(isBuiltIn: _draft.isBuiltIn),
-          isNew: _draft.isNew,
-        );
-        _nameController.text = _draft.name;
-      } else {
-        _draft = _draft.copyWith(type: type);
-      }
-    });
-  }
-
   Future<void> _openScheduleEditor() async {
     final updated = await context.push<ModeSchedule>(
       '/modes/schedule',
@@ -122,46 +86,162 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     if (updated != null && mounted) {
       setState(() {
         _hasEdited = true;
-        _draft = _draft.copyWith(schedule: updated);
+        // Auto-enable schedule when user clicks "Save" (not back)
+        _draft = _draft.copyWith(schedule: updated.copyWith(enabled: true));
       });
     }
   }
 
   Future<void> _selectDuration() async {
+    final initialHours = _draft.duration.inHours;
+    final initialMinutes = _draft.duration.inMinutes.remainder(60);
+
+    int selectedHours = initialHours;
+    int selectedMinutes = initialMinutes;
+
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (context) {
-        return SizedBox(
-          height: 280,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Text(
-                  'Duration',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SizedBox(
+              height: 320,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      'Duration',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 64),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          // Hours picker
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: CupertinoPicker(
+                                scrollController: FixedExtentScrollController(
+                                  initialItem: selectedHours,
+                                ),
+                                itemExtent: 60,
+                                diameterRatio: 0.8,
+                                squeeze: 1.1,
+                                looping: true,
+                                onSelectedItemChanged: (index) {
+                                  selectedHours = index;
+                                  if (mounted) {
+                                    setState(() {
+                                      _hasEdited = true;
+                                      _draft = _draft.copyWith(
+                                        duration: Duration(
+                                          hours: selectedHours,
+                                          minutes: selectedMinutes,
+                                        ),
+                                      );
+                                    });
+                                  }
+                                },
+                                children: List<Widget>.generate(24, (index) {
+                                  return Center(
+                                    child: Text(
+                                      '$index',
+                                      style: const TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ),
+                          ),
+                          // Hours label
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              'hr',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          // Minutes picker
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: CupertinoPicker(
+                                scrollController: FixedExtentScrollController(
+                                  initialItem: selectedMinutes,
+                                ),
+                                itemExtent: 60,
+                                diameterRatio: 0.8,
+                                squeeze: 1.1,
+                                looping: true,
+                                onSelectedItemChanged: (index) {
+                                  selectedMinutes = index;
+                                  if (mounted) {
+                                    setState(() {
+                                      _hasEdited = true;
+                                      _draft = _draft.copyWith(
+                                        duration: Duration(
+                                          hours: selectedHours,
+                                          minutes: selectedMinutes,
+                                        ),
+                                      );
+                                    });
+                                  }
+                                },
+                                children: List<Widget>.generate(60, (index) {
+                                  return Center(
+                                    child: Text(
+                                      index.toString().padLeft(2, '0'),
+                                      style: const TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ),
+                          ),
+                          // Minutes label
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              'min',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: CupertinoTimerPicker(
-                  mode: CupertinoTimerPickerMode.hm,
-                  initialTimerDuration: _draft.duration,
-                  onTimerDurationChanged: (value) {
-                    if (!mounted) return;
-                    setState(() {
-                      _hasEdited = true;
-                      _draft = _draft.copyWith(duration: value);
-                    });
-                  },
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -332,7 +412,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     final trimmedName = _nameController.text.trim();
     if (trimmedName.isEmpty) {
       setState(() {
-        _errorMessage = 'Please fill in the mode name.';
+        _errorMessage = 'Mode name is required';
       });
       return;
     }
@@ -482,32 +562,88 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     }
   }
 
-  String _whiteNoiseSubtitle() {
-    if (!_draft.whiteNoise) {
-      return 'Play soothing sound during session';
-    }
-
-    final sound = _draft.whiteNoiseSound;
-    if (sound == null) {
-      return 'Play soothing sound during session';
-    }
-
-    return sound.when(
-      appAsset: (assetPath, _) {
-        final whiteNoiseSounds = AppAssetSoundService.getWhiteNoiseSounds();
-        final matchingSound = whiteNoiseSounds.firstWhere(
-          (s) => s.assetPath == assetPath,
-          orElse: () =>
-              const AppAssetSound(assetPath: '', title: 'Selected sound'),
+  /// Shows combined audio picker (white noise + external music) - matches sleep timer pattern
+  Future<void> _showAudioPicker() async {
+    // Get initial sound for picker (default to campfire if none selected)
+    final initialSound =
+        _draft.whiteNoiseSound ??
+        const AlarmSound.appAsset(
+          assetPath: 'assets/audio/white_noise/campfire.mp3',
+          loop: true,
         );
-        return matchingSound.title;
+
+    await SoundPickerModal.show(
+      context,
+      title: 'Audio',
+      initialSound: initialSound,
+      initialVolume: _draft.whiteNoiseVolume,
+      type: SoundPickerType.whiteNoise,
+      autoApply: true,
+      extraSectionTitle: 'Use External Music',
+      extraOptions: const [
+        SoundPickerExtraOption(title: 'Play from Spotify/YouTube/etc.'),
+      ],
+      onExtraOptionSaved: (_) {
+        // User selected external music - auto-enable audio
+        if (!mounted) return;
+        setState(() {
+          _hasEdited = true;
+          _draft = _draft.copyWith(
+            whiteNoise: false,
+            clearWhiteNoiseSound: true,
+            externalMusicSource: const AlarmSound.appAsset(
+              assetPath: '', // Placeholder for external music
+              loop: true,
+            ),
+          );
+        });
       },
-      systemRingtone: (id, loop) => 'System ringtone',
-      fileUri: (uri, _) {
-        final parts = uri.split('/');
-        return parts.isNotEmpty ? parts.last : 'Custom sound';
+      onChanged: (result) {
+        // User selected white noise sound - auto-enable audio and save immediately
+        if (!mounted) return;
+        setState(() {
+          _hasEdited = true;
+          _draft = _draft.copyWith(
+            whiteNoise: true,
+            whiteNoiseSound: result.sound,
+            whiteNoiseVolume: result.volume,
+            clearExternalMusicSource: true,
+          );
+        });
       },
+      initialExternalSelected: _currentAudioMode == AudioMode.externalMusic,
     );
+  }
+
+  String _audioSubtitle() {
+    switch (_currentAudioMode) {
+      case AudioMode.none:
+        return 'Play white noise or external music';
+      case AudioMode.whiteNoise:
+        final sound = _draft.whiteNoiseSound;
+        if (sound == null) {
+          return 'Tap to choose a sound';
+        }
+        return sound.when(
+          appAsset: (assetPath, _) {
+            final whiteNoiseSounds = AppAssetSoundService.getWhiteNoiseSounds();
+            final matchingSound = whiteNoiseSounds.firstWhere(
+              (s) => s.assetPath == assetPath,
+              orElse: () =>
+                  const AppAssetSound(assetPath: '', title: 'Selected sound'),
+            );
+            return matchingSound.title;
+          },
+          systemRingtone: (id, loop) => 'System ringtone',
+          fileUri: (uri, _) {
+            final parts = uri.split('/');
+            final name = parts.isNotEmpty ? parts.last : 'Custom sound';
+            return name;
+          },
+        );
+      case AudioMode.externalMusic:
+        return 'Use external music';
+    }
   }
 
   String _appBlockerSubtitle() {
@@ -543,31 +679,10 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       return;
     }
 
-    final shouldDiscard = await _showDiscardDialog();
+    final shouldDiscard = await showDiscardChangesDialog(context);
     if (shouldDiscard == true && mounted) {
       context.pop();
     }
-  }
-
-  Future<bool?> _showDiscardDialog() {
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Discard Changes'),
-        content: const Text('Are you sure you want to discard all changes?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -593,50 +708,20 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Type', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    IgnorePointer(
-                      ignoring: _draft.isBuiltIn,
-                      child: Opacity(
-                        opacity: _draft.isBuiltIn ? 0.6 : 1,
-                        child: SegmentedButton<ModeType>(
-                          segments: const <ButtonSegment<ModeType>>[
-                            ButtonSegment(
-                              value: ModeType.preSleep,
-                              label: Text('Pre-Sleep'),
-                            ),
-                            ButtonSegment(
-                              value: ModeType.focus,
-                              label: Text('Focus'),
-                            ),
-                            ButtonSegment(
-                              value: ModeType.custom,
-                              label: Text('Custom'),
-                            ),
-                          ],
-                          selected: <ModeType>{_draft.type},
-                          onSelectionChanged: (selection) {
-                            if (selection.isNotEmpty) {
-                              _handleTypeSelection(selection.first);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                    if (_draft.isBuiltIn)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          'Built-in modes keep their original type.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    const SizedBox(height: 24),
                     NameField(
                       controller: _nameController,
                       labelText: 'Mode name',
                       hintText: 'Please fill in the mode name',
                       suffixIcon: const Icon(Icons.clear),
+                      errorText: _errorMessage == 'Mode name is required'
+                          ? _errorMessage
+                          : null,
+                      onSuffixIconTap: () {
+                        setState(() {
+                          _nameController.clear();
+                          _hasEdited = true;
+                        });
+                      },
                       selectAllOnTap: false,
                       onChanged: (value) {
                         setState(() {
@@ -651,42 +736,31 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     OptionCard(
                       title: 'Schedule',
                       subtitle: _scheduleSubtitle(),
-                      onTap: _openScheduleEditor,
+                      onTap: () async {
+                        // If disabled, enable it; if already enabled, open editor
+                        if (!_draft.schedule.enabled) {
+                          setState(() {
+                            _hasEdited = true;
+                            _draft = _draft.copyWith(
+                              schedule: _draft.schedule.copyWith(enabled: true),
+                            );
+                          });
+                        } else {
+                          await _openScheduleEditor();
+                        }
+                      },
                       trailing: Switch.adaptive(
                         value: _draft.schedule.enabled,
                         onChanged: (value) async {
                           if (!mounted) {
                             return;
                           }
-                          if (!value) {
-                            setState(() {
-                              _hasEdited = true;
-                              _draft = _draft.copyWith(
-                                schedule: _draft.schedule.copyWith(
-                                  enabled: false,
-                                ),
-                              );
-                            });
-                            return;
-                          }
-
-                          final bool hasSelection =
-                              _draft.schedule.hasSelectedDays;
-                          if (!hasSelection && mounted) {
-                            showReplacingSnackBar(
-                              context,
-                              const SnackBar(
-                                content: Text(
-                                  'Set the schedule day and time first.',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
                           setState(() {
                             _hasEdited = true;
                             _draft = _draft.copyWith(
-                              schedule: _draft.schedule.copyWith(enabled: true),
+                              schedule: _draft.schedule.copyWith(
+                                enabled: value,
+                              ),
                             );
                           });
                         },
@@ -700,53 +774,86 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       onTap: _selectDuration,
                     ),
                     const SizedBox(height: 16),
+                    // Audio section - matches sleep timer pattern
                     OptionCard(
                       icon: Icons.music_note,
-                      title: 'White Noise',
-                      subtitle: _whiteNoiseSubtitle(),
+                      title: 'Audio',
+                      subtitle: _audioSubtitle(),
                       onTap: () async {
-                        await SoundPickerModal.show(
-                          context,
-                          initialSound:
-                              _draft.whiteNoiseSound ??
-                              const AlarmSound.appAsset(
+                        // If disabled, enable it; if already enabled, open picker
+                        if (_currentAudioMode == AudioMode.none) {
+                          setState(() {
+                            _hasEdited = true;
+                            // Enable with default white noise
+                            _draft = _draft.copyWith(
+                              whiteNoise: true,
+                              whiteNoiseSound: const AlarmSound.appAsset(
                                 assetPath:
                                     'assets/audio/white_noise/campfire.mp3',
                                 loop: true,
                               ),
-                          initialVolume: _draft.whiteNoiseVolume,
-                          type: SoundPickerType.whiteNoise,
-                          autoApply: true,
-                          onChanged: (result) {
-                            if (!mounted) return;
-                            setState(() {
-                              _hasEdited = true;
-                              _draft = _draft.copyWith(
-                                whiteNoiseSound: result.sound,
-                                whiteNoiseVolume: result.volume,
-                                whiteNoise: true,
-                              );
-                            });
-                          },
-                        );
+                            );
+                          });
+                        } else {
+                          await _showAudioPicker();
+                        }
                       },
                       trailing: Switch.adaptive(
-                        value: _draft.whiteNoise,
+                        value: _currentAudioMode != AudioMode.none,
                         onChanged: (value) {
                           setState(() {
                             _hasEdited = true;
-                            _draft = _draft.copyWith(whiteNoise: value);
+                            if (!value) {
+                              // Disable audio - clear both white noise and external music
+                              _draft = _draft.copyWith(
+                                whiteNoise: false,
+                                clearExternalMusicSource: true,
+                              );
+                            } else {
+                              // Enable with default white noise
+                              _draft = _draft.copyWith(
+                                whiteNoise: true,
+                                whiteNoiseSound: const AlarmSound.appAsset(
+                                  assetPath:
+                                      'assets/audio/white_noise/campfire.mp3',
+                                  loop: true,
+                                ),
+                                clearExternalMusicSource: true,
+                              );
+                            }
                           });
                         },
                       ),
                     ),
+                    // Sleep-specific explanatory note
+                    if (_draft.type == ModeType.preSleep &&
+                        _currentAudioMode != AudioMode.none)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, left: 4),
+                        child: Text(
+                          'Sleep mode behavior: Audio will automatically stop when the session ends.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.7),
+                              ),
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     if (appBlockerSupported) ...[
                       OptionCard(
                         icon: Icons.block,
                         title: 'App Blocker',
                         subtitle: _appBlockerSubtitle(),
-                        onTap: _openAppBlockerSettings,
+                        onTap: () async {
+                          // If disabled, enable it; if already enabled, open settings
+                          if (!_draft.appBlocker.enabled) {
+                            await _onAppBlockerToggle(true);
+                          } else {
+                            await _openAppBlockerSettings();
+                          }
+                        },
                         trailing: Switch.adaptive(
                           value: _draft.appBlocker.enabled,
                           onChanged: (value) => _onAppBlockerToggle(value),
@@ -815,7 +922,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       },
                     ),
                     const SizedBox(height: 24),
-                    if (_errorMessage != null)
+                    if (_errorMessage != null &&
+                        _errorMessage != 'Mode name is required')
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
                         child: Text(
@@ -849,6 +957,7 @@ class ModeDraft {
     required this.whiteNoise,
     this.whiteNoiseSound,
     this.whiteNoiseVolume = 0.8,
+    this.externalMusicSource,
     required this.appBlocker,
     required this.doNotDisturb,
     required this.strictMode,
@@ -866,6 +975,7 @@ class ModeDraft {
   final bool whiteNoise;
   final AlarmSound? whiteNoiseSound;
   final double whiteNoiseVolume;
+  final AlarmSound? externalMusicSource;
   final AppBlockerSettings appBlocker;
   final bool doNotDisturb;
   final bool strictMode;
@@ -884,6 +994,7 @@ class ModeDraft {
       whiteNoise: mode.whiteNoise,
       whiteNoiseSound: mode.whiteNoiseSound,
       whiteNoiseVolume: mode.whiteNoiseVolume,
+      externalMusicSource: mode.externalMusicSource,
       appBlocker: mode.appBlocker.copyWith(),
       doNotDisturb: mode.doNotDisturb,
       strictMode: mode.strictMode,
@@ -904,6 +1015,7 @@ class ModeDraft {
       whiteNoise: whiteNoise,
       whiteNoiseSound: whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume,
+      externalMusicSource: externalMusicSource,
       appBlockerSettings: appBlocker.copyWith(
         blockedTargets: appBlocker.blockedTargets
             .map((target) => target.copyWith())
@@ -927,6 +1039,7 @@ class ModeDraft {
       whiteNoise: whiteNoise,
       whiteNoiseSound: whiteNoiseSound,
       whiteNoiseVolume: whiteNoiseVolume,
+      externalMusicSource: externalMusicSource,
       appBlockerSettings: appBlocker.copyWith(
         blockedTargets: appBlocker.blockedTargets
             .map((target) => target.copyWith())
@@ -948,7 +1061,10 @@ class ModeDraft {
     Duration? duration,
     bool? whiteNoise,
     AlarmSound? whiteNoiseSound,
+    bool clearWhiteNoiseSound = false,
     double? whiteNoiseVolume,
+    AlarmSound? externalMusicSource,
+    bool clearExternalMusicSource = false,
     AppBlockerSettings? appBlocker,
     bool? doNotDisturb,
     bool? strictMode,
@@ -964,8 +1080,13 @@ class ModeDraft {
       type: type ?? this.type,
       duration: duration ?? this.duration,
       whiteNoise: whiteNoise ?? this.whiteNoise,
-      whiteNoiseSound: whiteNoiseSound ?? this.whiteNoiseSound,
+      whiteNoiseSound: clearWhiteNoiseSound
+          ? null
+          : (whiteNoiseSound ?? this.whiteNoiseSound),
       whiteNoiseVolume: whiteNoiseVolume ?? this.whiteNoiseVolume,
+      externalMusicSource: clearExternalMusicSource
+          ? null
+          : (externalMusicSource ?? this.externalMusicSource),
       appBlocker:
           appBlocker ??
           this.appBlocker.copyWith(

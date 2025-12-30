@@ -47,11 +47,61 @@ class ModeStartConfirmationDialog extends StatelessWidget {
 
     final durationText = formatModeDuration(mode.duration);
     final title = _title(conflictNonStrict, conflictStrict);
-    final body = _body(durationText, conflictNonStrict, conflictStrict);
+
+    // For quick start, build enhanced content with duration and end time
+    final Widget content;
+    if (variant == ModeConfirmationVariant.quickStart) {
+      final now = DateTime.now();
+      final endTime = now.add(mode.duration);
+      final endTimeText = _formatEndTime(endTime);
+
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Combined duration and end time on one line
+          Text(
+            '$durationText \u2022 Ends at $endTimeText',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          // Simplified strict mode warning (icon + softer colored text, no background)
+          if (mode.strictMode) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.warning_rounded,
+                  color: const Color(0xFFE57373), // Softer red
+                  size: 16,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Strict mode — cannot be paused or stopped',
+                    style: TextStyle(
+                      color: const Color(0xFFE57373), // Softer red
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    } else {
+      final body = _body(durationText, conflictNonStrict, conflictStrict);
+      content = Text(body);
+    }
 
     return AlertDialog(
       title: Text(title),
-      content: Text(body),
+      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+      contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+      content: content,
       actions: [
         if (!conflictStrict)
           TextButton(
@@ -64,6 +114,15 @@ class ModeStartConfirmationDialog extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  String _formatEndTime(DateTime dateTime) {
+    final hour = dateTime.hour;
+    final minute = dateTime.minute;
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final hour12 = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    final minuteStr = minute.toString().padLeft(2, '0');
+    return '$hour12:$minuteStr $period';
   }
 
   String _title(bool conflictNonStrict, bool conflictStrict) {

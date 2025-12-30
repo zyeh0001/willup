@@ -33,8 +33,8 @@ class ModeStartService {
 
     return ModeStartResult(
       started: false,
-      errorMessage: state.errorMessage ??
-          'Unable to start ${mode.name}. Try again.',
+      errorMessage:
+          state.errorMessage ?? 'Unable to start ${mode.name}. Try again.',
     );
   }
 }

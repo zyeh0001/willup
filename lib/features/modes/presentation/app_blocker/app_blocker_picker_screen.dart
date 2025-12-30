@@ -465,12 +465,13 @@ class _TargetListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color base =
-        Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.6);
+    final Color base = Theme.of(
+      context,
+    ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
     return ListView.separated(
       padding: EdgeInsets.zero,
       itemCount: 6,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (BuildContext context, int index) {
         return ListTile(
           enabled: false,

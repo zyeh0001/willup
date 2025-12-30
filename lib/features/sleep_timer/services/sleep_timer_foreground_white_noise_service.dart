@@ -22,9 +22,9 @@ class SleepTimerForegroundWhiteNoiseService {
 
     try {
       return await sound.when(
-        systemRingtone: (_, __) async => false,
-        fileUri: (_, __) async => false,
-        appAsset: (assetPath, __) async {
+        systemRingtone: (_, _) async => false,
+        fileUri: (_, _) async => false,
+        appAsset: (assetPath, _) async {
           await _channel.invokeMethod<void>('startWhiteNoise', {
             'assetPath': assetPath,
             'volume': volume,

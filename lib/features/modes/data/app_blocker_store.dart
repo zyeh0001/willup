@@ -120,9 +120,7 @@ class AppBlockerStore {
         continue;
       }
       apps.add(
-        InstalledApp.fromJson(
-          jsonDecode(entry.value) as Map<String, dynamic>,
-        ),
+        InstalledApp.fromJson(jsonDecode(entry.value) as Map<String, dynamic>),
       );
     }
     return apps;

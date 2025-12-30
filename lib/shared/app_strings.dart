@@ -16,14 +16,13 @@ class AppStrings {
       'We will skip this scheduled start.';
   static const String switchMode = 'Switch mode';
 
-  static String modeStartTitle(String modeName) => 'Start "$modeName" now?';
+  static String modeStartTitle(String modeName) => 'Start $modeName';
 
   static String modeStartBody(String durationText, bool strictModeEnabled) =>
       'Duration: $durationText, $strictModeLabel: '
       '${strictModeEnabled ? strictOn : strictOff}';
 
-  static String strictLabel(bool enabled) =>
-      enabled ? strictOn : strictOff;
+  static String strictLabel(bool enabled) => enabled ? strictOn : strictOff;
 
   static String conflictRunningBody(String scheduledModeName) =>
       'Another mode is currently running. Switch to "$scheduledModeName"?';

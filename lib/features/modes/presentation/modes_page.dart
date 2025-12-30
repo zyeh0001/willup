@@ -15,6 +15,7 @@ import 'package:willup/features/modes/presentation/widgets/mode_start_confirmati
 import 'package:willup/features/modes/providers/modes_permissions_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
+import 'package:willup/shared/widgets/overflow_menu_button.dart';
 
 class ModesPage extends ConsumerStatefulWidget {
   const ModesPage({super.key});
@@ -26,7 +27,6 @@ class ModesPage extends ConsumerStatefulWidget {
 class _ModesPageState extends ConsumerState<ModesPage> {
   final ModesRepository _repository = ModesRepository.instance;
   bool _loading = true;
-  String? _quickStartModeId;
 
   @override
   void initState() {
@@ -39,11 +39,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     if (!mounted) {
       return;
     }
-    final availableModes = _repository.modes.value;
     setState(() {
-      _quickStartModeId ??= availableModes.isNotEmpty
-          ? availableModes.first.id
-          : null;
       _loading = false;
     });
     await ref.read(modeSessionControllerProvider.notifier).initialize();
@@ -80,179 +76,12 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     return parts.join(' \u2022 ');
   }
 
-  Mode? _selectedQuickStartMode(List<Mode> modes) {
-    if (modes.isEmpty) {
-      return null;
-    }
-    if (_quickStartModeId != null) {
-      for (final mode in modes) {
-        if (mode.id == _quickStartModeId) {
-          return mode;
-        }
-      }
-    }
-    return modes.first;
-  }
-
-  Widget _buildQuickStartSection(
-    List<Mode> modes,
-    ModeSessionState sessionState,
-  ) {
-    final theme = Theme.of(context);
-    final selectedMode = _selectedQuickStartMode(modes);
-    final bool hasSession = sessionState.isActive;
-
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Quick Start', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Pick a mode here to start instantly without changing schedules.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            if (modes.isEmpty)
-              const Text(
-                'No modes available yet. Create a mode to get started.',
-              )
-            else ...[
-              DropdownButtonFormField<String>(
-                key: ValueKey(selectedMode?.id ?? 'none'),
-                initialValue: selectedMode?.id,
-                items: modes
-                    .map(
-                      (mode) => DropdownMenuItem<String>(
-                        value: mode.id,
-                        child: Text(mode.name),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _quickStartModeId = value;
-                  });
-                },
-                decoration: const InputDecoration(
-                  labelText: 'Choose a mode',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (selectedMode != null) ...[
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      child: Icon(_iconForMode(selectedMode), size: 28),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            selectedMode.name,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _subtitleForMode(selectedMode),
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Builder(
-                      builder: (context) {
-                        final modeToStart = selectedMode;
-                        Widget button = FilledButton(
-                          onPressed: hasSession
-                              ? null
-                              : () => _startQuickStartMode(modeToStart),
-                          child: const Text('Start'),
-                        );
-                        if (hasSession) {
-                          button = Tooltip(
-                            message: 'A session is already active',
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () =>
-                                  _showActiveSessionSnack(sessionState),
-                              child: AbsorbPointer(child: button),
-                            ),
-                          );
-                        }
-                        return button;
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _startQuickStartMode(Mode mode) async {
-    final confirmed = await ModeStartConfirmationDialog.show(
-      context: context,
-      mode: mode,
-      variant: ModeConfirmationVariant.quickStart,
-    );
-    if (!mounted || confirmed != true) {
-      return;
-    }
-    await _startMode(mode);
-  }
-
-  void _showActiveSessionSnack(ModeSessionState sessionState) {
-    if (!mounted) {
-      return;
-    }
-    final String? activeModeId = sessionState.active?.modeId;
-    final Mode? activeMode =
-        sessionState.mode ??
-        (activeModeId != null ? _repository.getById(activeModeId) : null);
-    showReplacingSnackBar(
-      context,
-      SnackBar(
-        content: const Text('A session is already active.'),
-        action: SnackBarAction(
-          label: 'View',
-          onPressed: () {
-            if (!mounted) {
-              return;
-            }
-            context.push(
-              '/modes/session',
-              extra: ModeSessionRouteArgs(
-                mode: activeMode,
-                modeId: activeModeId,
-                entry: ModeSessionEntry.quickStart,
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  // UPDATED: don't repeat days; use Today/Tomorrow for single occurrence,
-  // Daily • time for daily; otherwise just show the time (days are in MTWTFSS).
+  // Returns schedule label: time for recurring schedules, or empty if disabled
   String _scheduleLabel(Mode mode) {
     final schedule = mode.schedule;
 
-    // Case 4: Schedule off
-    if (!schedule.enabled) return 'Schedule off';
+    // If schedule is disabled, return empty string (display will show duration only)
+    if (!schedule.enabled) return '';
 
     final timeLabel = schedule.time.format();
 
@@ -283,7 +112,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     if (result == true && mounted) {
       showReplacingSnackBar(
         context,
-        SnackBar(content: Text('${mode.name} updated')),
+        const SnackBar(content: Text('Mode updated')),
       );
     }
   }
@@ -338,9 +167,67 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       if (!mounted) {
         return;
       }
+      showReplacingSnackBar(context, SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _resetMode(Mode mode) async {
+    final bool isActiveMode =
+        ref.read(modeSessionControllerProvider).active?.modeId == mode.id;
+    if (isActiveMode) {
       showReplacingSnackBar(
         context,
-        SnackBar(content: Text(error.message)),
+        SnackBar(
+          content: Text(
+            'Stop the active session for ${mode.name} before resetting it.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset mode?'),
+        content: Text(
+          'Reset "${mode.name}" to its default settings? This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) {
+      return;
+    }
+
+    try {
+      // Apply the default template to reset the mode
+      final resetMode = applyTemplate(mode.type, base: mode);
+      await _repository.upsert(resetMode);
+      if (!mounted) {
+        return;
+      }
+      showReplacingSnackBar(
+        context,
+        SnackBar(content: Text('${mode.name} reset to default')),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      showReplacingSnackBar(
+        context,
+        SnackBar(content: Text('Failed to reset ${mode.name}')),
       );
     }
   }
@@ -366,88 +253,55 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     }
   }
 
-  Future<void> _onScheduleToggle(Mode mode, bool enabled) async {
-    final bool hasSelection = mode.schedule.hasSelectedDays;
-    if (enabled && !hasSelection) {
+  // Tapping the mode card redirects to session if active, otherwise opens edit
+  Future<void> _onModeCardTap(Mode mode) async {
+    // Check if this mode is currently active
+    final sessionState = ref.read(modeSessionControllerProvider);
+    final isActiveMode =
+        sessionState.isActive && sessionState.active?.modeId == mode.id;
+
+    if (isActiveMode) {
+      // If this mode is active, navigate to the session screen
+      context.push(
+        '/modes/session',
+        extra: ModeSessionRouteArgs(mode: mode, entry: ModeSessionEntry.resume),
+      );
+    } else {
+      // Otherwise, open edit mode
+      await _openMode(mode);
+    }
+  }
+
+  // Tapping the mode icon starts the mode (with confirmation)
+  Future<void> _onModeIconTap(Mode mode) async {
+    // Check if a session is already active
+    final sessionState = ref.read(modeSessionControllerProvider);
+    if (sessionState.isActive) {
       showReplacingSnackBar(
         context,
-        const SnackBar(
-          content: Text('Set the schedule day and time first.'),
-        ),
+        const SnackBar(content: Text('A session is already active')),
       );
       return;
     }
-    final updated = mode.copyWith(
-      schedule: mode.schedule.copyWith(enabled: enabled),
+
+    // Show confirmation dialog
+    final confirmed = await ModeStartConfirmationDialog.show(
+      context: context,
+      mode: mode,
+      variant: ModeConfirmationVariant.quickStart,
     );
-    await _repository.upsert(updated);
-    if (!mounted) {
+
+    if (!mounted || confirmed != true) {
       return;
     }
-    final message = enabled
-        ? 'Schedule enabled for ${mode.name}'
-        : 'Schedule disabled for ${mode.name}';
-    showReplacingSnackBar(
-      context,
-      SnackBar(content: Text(message)),
-    );
+
+    // Start the mode
+    await _startMode(mode);
   }
 
   Future<void> _createMode() async {
-    final template = await showModalBottomSheet<ModeType>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _TemplateCard(
-                  icon: Icons.nightlight_round,
-                  title: 'Pre-Sleep',
-                  subtitle: 'Wind down with white noise',
-                  onTap: () => Navigator.of(context).pop(ModeType.preSleep),
-                ),
-                const SizedBox(height: 12),
-                _TemplateCard(
-                  icon: Icons.school,
-                  title: 'Focus',
-                  subtitle: 'Block distractions and lock in',
-                  onTap: () => Navigator.of(context).pop(ModeType.focus),
-                ),
-                const SizedBox(height: 12),
-                _TemplateCard(
-                  icon: Icons.tune,
-                  title: 'Custom',
-                  subtitle: 'Start from scratch',
-                  onTap: () => Navigator.of(context).pop(ModeType.custom),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    if (template == null || !mounted) {
-      return;
-    }
-
-    Mode draft;
-    switch (template) {
-      case ModeType.preSleep:
-        draft = applyTemplate(ModeType.preSleep);
-        break;
-      case ModeType.focus:
-        draft = applyTemplate(ModeType.focus);
-        break;
-      case ModeType.custom:
-        draft = applyTemplate(ModeType.custom);
-        break;
-    }
+    // Navigate directly to Mode Settings with a custom mode draft
+    final draft = createCustomModeDraft();
 
     final result = await context.push<bool>(
       '/modes/edit',
@@ -599,12 +453,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
             builder: (context, modes, _) {
               final theme = Theme.of(context);
               final children = <Widget>[
-                _buildQuickStartSection(modes, sessionState),
-                const SizedBox(height: 24),
-                Text('Schedules', style: theme.textTheme.titleMedium),
+                Text('Modes', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  'Tap a mode to edit settings. Use the switch to turn its schedule on or off.',
+                  'Tap the Mode icon to start immediately.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -632,10 +484,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                       isActive:
                           sessionState.isActive &&
                           sessionState.active?.modeId == mode.id,
-                      onTap: () => _openMode(mode),
-                      onScheduleToggle: (enabled) =>
-                          _onScheduleToggle(mode, enabled),
+                      onTap: () => _onModeCardTap(mode),
+                      onIconTap: () => _onModeIconTap(mode),
                       onDelete: mode.isBuiltIn ? null : () => _deleteMode(mode),
+                      onReset: mode.isBuiltIn ? () => _resetMode(mode) : null,
                     ),
                   );
                   if (index != modes.length - 1) {
@@ -662,8 +514,9 @@ class _ModeListTile extends StatelessWidget {
     required this.scheduleEnabled,
     required this.isActive,
     required this.onTap,
-    required this.onScheduleToggle,
+    required this.onIconTap,
     this.onDelete,
+    this.onReset,
   });
 
   final Mode mode;
@@ -673,8 +526,9 @@ class _ModeListTile extends StatelessWidget {
   final bool scheduleEnabled;
   final bool isActive;
   final VoidCallback onTap;
-  final ValueChanged<bool> onScheduleToggle;
+  final VoidCallback onIconTap;
   final VoidCallback? onDelete;
+  final VoidCallback? onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -706,10 +560,17 @@ class _ModeListTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // LEFT: icon with "Active" badge underneath
+                  // LEFT: icon with "Active" badge underneath - tap to start mode
                   Column(
                     children: [
-                      CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
+                      InkWell(
+                        onTap: onIconTap,
+                        borderRadius: BorderRadius.circular(24),
+                        child: CircleAvatar(
+                          radius: 24,
+                          child: Icon(icon, size: 28),
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       if (isActive)
                         _ActiveBadge(color: theme.colorScheme.primary),
@@ -737,54 +598,60 @@ class _ModeListTile extends StatelessWidget {
                                   const SizedBox(height: 4),
                                   Text(
                                     subtitle, // e.g., "50 min • White noise"
-                                    style: theme.textTheme.bodyMedium,
+                                    style: theme.textTheme.bodySmall,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
                             ),
-                            if (onDelete != null)
-                              PopupMenuButton<String>(
-                                onSelected: (_) => onDelete?.call(),
-                                itemBuilder: (context) => const [
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Delete'),
-                                  ),
+                            // Three-dot menu for Delete (custom modes) or Reset (default modes)
+                            if (onDelete != null || onReset != null)
+                              OverflowMenuButton(
+                                items: [
+                                  if (onReset != null)
+                                    const OverflowMenuItem(
+                                      value: 'reset',
+                                      label: 'Reset',
+                                    ),
+                                  if (onDelete != null)
+                                    const OverflowMenuItem(
+                                      value: 'delete',
+                                      label: 'Delete',
+                                    ),
                                 ],
+                                onSelected: (value) {
+                                  if (value == 'delete') {
+                                    onDelete?.call();
+                                  } else if (value == 'reset') {
+                                    onReset?.call();
+                                  }
+                                },
                               ),
                           ],
                         ),
 
-                        // SCHEDULE ROW
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            if (showDaysIndicator) ...[
-                              _ScheduleDaysIndicator(
-                                schedule: mode.schedule,
-                                enabled: scheduleEnabled,
+                        // SCHEDULE ROW (no toggle, just display)
+                        if (showDaysIndicator || scheduleLabel.isNotEmpty)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              if (showDaysIndicator) ...[
+                                _ScheduleDaysIndicator(
+                                  schedule: mode.schedule,
+                                  enabled: scheduleEnabled,
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  scheduleLabel,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall,
+                                ),
                               ),
-                              const SizedBox(width: 12),
                             ],
-                            Expanded(
-                              child: Text(
-                                // This is already computed outside and passed in:
-                                // One of: "MTWTFSS • HH:MM", "Today • HH:MM",
-                                // "Tomorrow • HH:MM", "Schedule off"
-                                scheduleLabel,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Switch.adaptive(
-                              value: scheduleEnabled,
-                              onChanged: onScheduleToggle,
-                            ),
-                          ],
-                        ),
+                          ),
                       ],
                     ),
                   ),
@@ -864,63 +731,6 @@ class _ScheduleDaysIndicator extends StatelessWidget {
           ),
         );
       }),
-    );
-  }
-}
-
-class _TemplateCard extends StatelessWidget {
-  const _TemplateCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 32),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.arrow_forward_ios, size: 16),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

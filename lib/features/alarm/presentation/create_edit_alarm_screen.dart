@@ -25,6 +25,7 @@ import 'package:willup/shared/widgets/time_picker.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
+import 'package:willup/shared/widgets/discard_changes_dialog.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
 /// CreateEditAlarmScreen for creating or editing alarms
@@ -280,7 +281,14 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       final newMission = result['missionRequirement'] as MissionRequirement;
 
       // Check if this mission type already exists
+      // For selfie missions, allow both regular and mirror selfie
       final hasDuplicate = _selectedMissions.any((existing) {
+        // For selfie missions, check both type and requireMirror parameter
+        if (existing is SelfieMission && newMission is SelfieMission) {
+          return existing.requireMirror == newMission.requireMirror;
+        }
+
+        // For other mission types (shake, shape), just check the runtime type
         return existing.runtimeType == newMission.runtimeType;
       });
 
@@ -490,31 +498,10 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       return;
     }
 
-    final shouldDiscard = await _showDiscardDialog();
+    final shouldDiscard = await showDiscardChangesDialog(context);
     if (shouldDiscard == true && mounted) {
       context.pop();
     }
-  }
-
-  Future<bool?> _showDiscardDialog() {
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Discard Changes'),
-        content: const Text('Are you sure you want to discard all changes?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildTimeSelector() {

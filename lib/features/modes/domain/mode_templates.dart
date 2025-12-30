@@ -62,7 +62,7 @@ class ModeTemplateDefinition {
 
 final ModeTemplateDefinition preSleepTemplate = ModeTemplateDefinition(
   type: ModeType.preSleep,
-  defaultName: 'Pre-Sleep',
+  defaultName: 'Sleep',
   duration: Duration(minutes: 45),
   whiteNoise: true,
   appBlocker: AppBlockerSettings(
@@ -123,7 +123,7 @@ Mode applyTemplate(ModeType type, {Mode? base}) {
 String modeTypeDisplayName(ModeType type) {
   switch (type) {
     case ModeType.preSleep:
-      return 'Pre-Sleep';
+      return 'Sleep';
     case ModeType.focus:
       return 'Focus';
     case ModeType.custom:

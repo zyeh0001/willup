@@ -7,7 +7,7 @@
 
 **Core Features:**
 1. **Mission Alarms**: Alarms that require completing real-world tasks (mirror selfie, shake phone, draw perfect shape) before dismissal
-2. **Modes**: Pre-sleep, Focus, and custom modes with app blocking, white noise, and do-not-disturb capabilities
+2. **Modes**: Sleep, Focus, and custom modes with app blocking, white noise, and do-not-disturb capabilities
 
 **Current Status:** Active development - Phase 1 mission system COMPLETE (mirror photo mission fully integrated)
 
@@ -71,7 +71,7 @@
 - Edit/Create Alarm flows and mission selection
 - Alarm Ringing Screen with snooze/start mission buttons
 - Mission Execution screens for all three mission types
-- Modes List UI and quick start functionality
+- Modes List UI with tap-to-start cards and three-dot menus
 
 **Integration Tests:**
 - Full alarm lifecycle: schedule → trigger → pause → timeout → resume → completion
@@ -92,9 +92,9 @@
 ### Modes System Flow
 **Scheduled Mode:** `Time matches schedule → Notification fires → User clicks notification → In-mode screen shown → Mode runs with app blocking/white noise/DND → Timer ends → Mode exits`
 
-**Quick Start Mode:** `User selects mode from quick start section → In-mode screen shown immediately → Mode runs → Timer ends or user stops → Mode exits`
+**Tap-to-Start Mode:** `User taps mode card → Confirmation modal shows duration, end time, and warnings → User taps "Start" → In-mode screen shown immediately → Mode runs → Timer ends or user stops → Mode exits`
 
-**Note:** Scheduled modes can also be quick-started for one-time immediate activation without waiting for scheduled time.
+**Note:** Any mode can be started by tapping its card, regardless of whether it has a schedule configured. If a session is already active, tapping another card shows "A session is already active" snackbar.
 
 ### Mission Types (MVP)
 1. **Mirror Selfie Mission** - Front-facing camera capture, AI validation (stubbed with random success) - IMPLEMENTED
@@ -102,8 +102,8 @@
 3. **Shake Mission** - Accelerometer-based shake detection (configurable target, default 50) - IMPLEMENTED
 
 ### Mode Types
-1. **Pre-sleep Mode** - Name prefilled as "Pre-sleep"
-2. **Focus Mode** - Name prefilled as "Focus"
+1. **Sleep Mode** - Name prefilled as "Sleep" (read-only for default mode)
+2. **Focus Mode** - Name prefilled as "Focus" (read-only for default mode)
 3. **Custom Mode** - User-defined name
 
 **Mode Configuration:**

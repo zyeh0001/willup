@@ -151,9 +151,9 @@ class _ModeStartConfirmationScreenState
       return;
     }
     if (result.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.errorMessage!)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result.errorMessage!)));
     }
     _close();
   }
@@ -230,9 +230,7 @@ class _ModeStartConfirmationScreenState
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('We couldn\'t find that mode to start.'),
-      ),
+      const SnackBar(content: Text('We couldn\'t find that mode to start.')),
     );
     _close();
   }

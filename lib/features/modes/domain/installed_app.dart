@@ -42,10 +42,10 @@ class InstalledApp {
   }
 
   Map<String, dynamic> toJson() => {
-        'packageName': packageName,
-        'label': label,
-        'isSystemApp': isSystemApp,
-        if (iconBase64 != null) 'iconBase64': iconBase64,
-        if (lastUpdated != null) 'lastUpdated': lastUpdated!.toIso8601String(),
-      };
+    'packageName': packageName,
+    'label': label,
+    'isSystemApp': isSystemApp,
+    if (iconBase64 != null) 'iconBase64': iconBase64,
+    if (lastUpdated != null) 'lastUpdated': lastUpdated!.toIso8601String(),
+  };
 }

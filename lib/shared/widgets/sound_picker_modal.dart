@@ -45,6 +45,7 @@ class SoundPickerModal extends StatefulWidget {
     required this.initialSound,
     this.initialVolume = 0.8,
     this.type = SoundPickerType.alarm,
+    this.title,
     this.showExternalOption = false,
     this.onSelectExternal,
     this.initialExternalSelected = false,
@@ -61,6 +62,7 @@ class SoundPickerModal extends StatefulWidget {
   final AlarmSound initialSound;
   final double initialVolume;
   final SoundPickerType type;
+  final String? title;
   final bool showExternalOption;
   final VoidCallback? onSelectExternal;
   final bool initialExternalSelected;
@@ -82,6 +84,7 @@ class SoundPickerModal extends StatefulWidget {
     required AlarmSound initialSound,
     double initialVolume = 0.8,
     SoundPickerType type = SoundPickerType.alarm,
+    String? title,
     bool showExternalOption = false,
     VoidCallback? onSelectExternal,
     bool initialExternalSelected = false,
@@ -103,6 +106,7 @@ class SoundPickerModal extends StatefulWidget {
         initialSound: initialSound,
         initialVolume: initialVolume,
         type: type,
+        title: title,
         showExternalOption: showExternalOption,
         onSelectExternal: onSelectExternal,
         initialExternalSelected: initialExternalSelected,
@@ -138,6 +142,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
     _useExternalMusicSelected = widget.initialExternalSelected;
     if (_useExternalMusicSelected) {
       _selectedSound = null;
+      // If external music is selected, set the first extra option as selected
+      if (widget.extraOptions != null && widget.extraOptions!.isNotEmpty) {
+        _selectedExtraOptionIndex = 0;
+      }
     }
     if (widget.extraOptions != null && widget.extraOptions!.isNotEmpty) {
       final initialIndex = widget.extraOptions!.indexWhere(
@@ -448,7 +456,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           children: [
             // Title
             Text(
-              'Select Sound',
+              widget.title ?? 'Select Sound',
               style: theme.textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
@@ -514,26 +522,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Title
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () {
-                    setState(() {
-                      _showSoundList = false;
-                      _temporarySound = null;
-                    });
-                  },
-                ),
-                Expanded(
-                  child: Text(
-                    isWhiteNoise ? 'White Noise' : 'Alarm Tones',
-                    style: theme.textTheme.titleLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(width: 48),
-              ],
+            Text(
+              widget.title ?? (isWhiteNoise ? 'White Noise' : 'Alarm Tones'),
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
 
@@ -599,6 +591,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                               _useExternalMusicSelected = false;
                               _selectedSound = null;
                             });
+                            // In autoApply mode, immediately call the callback
+                            if (widget.autoApply && widget.onExtraOptionSaved != null) {
+                              widget.onExtraOptionSaved!(option);
+                            }
                           },
                         ),
                       );

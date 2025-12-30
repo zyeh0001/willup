@@ -25,7 +25,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **WillUp** is a mission-based alarm clock app designed to train willpower and help users own their morning. The app has two core features:
 1. **Mission Alarms**: Alarms that require completing real-world tasks (mirror selfie, shake phone, draw perfect shape) before dismissal
-2. **Modes**: Pre-sleep, Focus, and custom modes with app blocking, white noise, and do-not-disturb capabilities
+2. **Modes**: Sleep, Focus, and custom modes with app blocking, white noise, and do-not-disturb capabilities
 
 - **Tagline:** Train your will. Own your morning.
 - **Framework:** Flutter 3.35.5 (stable channel)
@@ -37,6 +37,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Recent Changes
 
+- **Modes UI Refresh (2025-12-19)**: Simplified modes list page with tap-to-start cards, three-dot menus for Edit/Delete, removed Quick Start section, removed schedule toggles, enhanced confirmation modal, and renamed "Pre-sleep" to "Sleep" mode.
 - Added a dedicated `WhiteNoisePlaybackController` (Riverpod + `just_audio`) to manage Mode session white noise with auto-start, manual Play/Pause, session-only overrides, and background-safe playback via `AudioSession`.
 - Mode Session UI now includes an inline White Noise control card with Play/Pause controls and a tap-through bottom sheet for swapping sounds without leaving the session.
 
@@ -122,7 +123,7 @@ lib/
 │   │   ├── providers/           # Mission state and progress tracking
 │   │   └── services/            # Mission validation (AI stub for selfie, shake counter, shape matching)
 │   ├── modes/
-│   │   ├── presentation/        # Modes list, create/edit mode, in-mode screen, quick start
+│   │   ├── presentation/        # Modes list, create/edit mode, in-mode screen
 │   │   ├── models/              # Mode model (name, schedule/timer, apps, white noise, DND, strict mode)
 │   │   ├── providers/           # Mode state management
 │   │   └── services/            # App blocking, white noise playback, DND control
@@ -171,9 +172,9 @@ WillUp has **two main features** with distinct user flows:
 #### 2. Modes System Flow
 **Scheduled Mode**: `Time matches schedule → Notification fires → User clicks notification → In-mode screen shown → Mode runs with app blocking/white noise/DND → Timer ends → Mode exits`
 
-**Quick Start Mode**: `User selects mode from quick start section → In-mode screen shown immediately → Mode runs → Timer ends or user stops → Mode exits`
+**Tap-to-Start Mode**: `User taps mode icon → Confirmation modal shows duration, end time, and warnings → User taps "Start" → In-mode screen shown immediately → Mode runs → Timer ends or user stops → Mode exits`
 
-**Note**: Scheduled modes can also be quick-started for one-time immediate activation without waiting for scheduled time.
+**Note**: Any mode can be started by tapping its card icon, regardless of whether it has a schedule configured.
 
 ### Key Components (Planned)
 
@@ -254,22 +255,32 @@ WillUp has **two main features** with distinct user flows:
 #### Modes Feature
 **Pages**:
 - **Modes List**: Shows mode cards with preview information:
-  - Next start time (for scheduled modes)
-  - Mode duration
-  - Toggle/radio button to turn on scheduled modes
-  - Quick Start section at TOP of page for immediate mode activation (allows starting any mode, including scheduled ones, without waiting)
+  - Mode icon, name, and duration with features (e.g., "90 min • White noise", "90 min • External music)
+  - Schedule days (MTWTFSS) and time (only shown when schedule is enabled)
+  - Three-dot menu icon for accessing Reset options for default mode, Delete option for custom mode.
+  - Active badge when mode session is running
   - Add button navigates to Create Mode
-  - Tapping mode card navigates to Edit Mode
-- **Create/Edit Mode**: Select type (Pre-sleep/Focus/Custom), then configure:
+  - **Tapping mode card** shows confirmation modal then starts the mode
+  - **Three-dot menu behavior**:
+    - Default modes (Sleep, Focus): Shows only "Reset" option
+    - Custom modes: Shows "Delete" and "Delete" options
+- **Mode Start Confirmation Modal**: Shown when user taps a mode card:
+  - Title: "Start <Mode Name>" (e.g., "Start Sleep Mode")
+  - Duration and end time on one line: "45 min • Ends at 10:30 PM"
+  - Strict mode warning (if applicable): Icon + red text "Strict mode — cannot be paused or stopped"
+  - "Start" button (primary) and "Cancel" button (secondary)
+  - Compact, calm design with reduced spacing
+  - Prevents starting if a session is already active (shows snackbar: "A session is already active")
+- **Create/Edit Mode**: User can edit a default mode, and create/edit a custom mode:
   1. Name - prefilled based on type selection:
-     - "Pre-sleep" for Pre-sleep mode
-     - "Focus" for Focus mode
+     - "Sleep" for Sleep mode (read-only for default mode)
+     - "Focus" for Focus mode (read-only for default mode)
      - User-defined for Custom mode
   2. Schedule: time + days of week OR timer-only (duration without schedule) - mutually exclusive options
      - Scheduled: mode starts at specific time on selected days (requires user to click notification)
      - Timer-only: mode requires manual activation via quick start, runs for specified duration
   3. App blocking: select apps to block during mode (requires accessibility permission)
-  4. White noise: select sound and volume level
+  4. Audio: select white noise/ external music sources and volume level
   5. Do Not Disturb: toggle to silence notifications during mode
   6. Strict mode: toggle to disable pause/stop buttons (mode cannot be exited early, persists through app termination)
 - **In-Mode Screen**: Full-screen UI showing:
@@ -282,8 +293,9 @@ WillUp has **two main features** with distinct user flows:
   - In strict mode: persists even if user terminates app in background, only timer completion exits mode
 
 **Mode Activation Flows**:
-- **Scheduled Mode Normal Flow**: Time matches schedule → notification fires → user clicks notification → in-mode screen appears
-- **Quick Start Flow**: User selects mode from quick start section → in-mode screen appears immediately
+- **Scheduled Mode Flow**: Time matches schedule → notification fires → user clicks notification → in-mode screen appears
+- **Manual Start Flow**: User taps mode card → confirmation modal appears → user confirms → in-mode screen appears immediately
+- **Active Session Conflict**: If session already active, tapping another mode card shows snackbar "A session is already active" (does not show confirmation modal)
 - **Using Phone During Mode**: User can still use phone, but blocked apps trigger in-mode screen overlay to prevent access
 
 **Models**:
@@ -326,17 +338,18 @@ WillUp has **two main features** with distinct user flows:
 - Test Edit/Create Alarm flows and mission selection
 - Test Alarm Ringing Screen with snooze/start mission buttons
 - Test Mission Execution screens for all three mission types
-- Test Modes List UI and quick start functionality
+- Test Modes List UI with tap-to-start cards and three-dot menus
 - Test Create/Edit Mode configuration forms
 - Test In-Mode Screen with pause/stop/mute buttons (strict mode variations)
 
 ### Integration Tests
 - Test full alarm lifecycle: schedule → trigger → pause on "Start Mission" → timeout → resume → retry → completion → dismiss
 - Test mode lifecycle: scheduled notification → activation → app blocking → white noise → timer completion
+- Test mode tap-to-start flow: card tap → confirmation → start → session
 - Test strict mode: app termination handling, persistent blocking, no exit options
+- Test active session conflict handling (snackbar display)
 - Ensure alarm handles backgrounding/resuming during mission pause
 - Verify wake lock during alarm ringing
-- Test quick start immediate mode activation
 
 ## Key Dependencies
 
@@ -385,18 +398,22 @@ WillUp has **two main features** with distinct user flows:
 10. **Add button placement** - Bottom-right corner of Alarms List screen
 
 ### Modes Feature Details
-11. **Modes support both scheduling and timer-only** - Scheduled modes fire notifications at set times, timer-only modes require manual quick start
-12. **Quick start at top of modes page** - Allows immediate activation of any mode, including scheduled modes (for one-time use without waiting)
-13. **Scheduled modes can be quick-started** - User can start a scheduled mode immediately without waiting for scheduled time
-14. **Strict mode persistence** - When strict mode enabled, in-mode screen persists even if app terminated; only timer completion exits mode
-15. **App blocking requires platform permissions** - Android uses Accessibility Service, iOS has limited support (consider guided access instructions)
-16. **In-mode screen overlays blocked apps** - When user tries to open blocked app, in-mode screen appears full-screen to prevent access
-17. **Mode card previews** - Show next start time, duration, and toggle for scheduled modes
-18. **Pause/Stop button visibility** - Hidden when strict mode enabled, visible otherwise
-19. **Mute button always visible** - White noise can always be muted, even in strict mode
-20. **White noise control card** - Mode Session screen shows Play/Pause buttons and a tap-to-open picker that reuses `SoundPickerModal`; changes made mid-session apply only to that session.
-21. **Name prefilling** - Pre-sleep mode prefills "Pre-sleep", Focus mode prefills "Focus", Custom requires user input
-22. **Schedule OR timer, not both** - Mutually exclusive: either scheduled (time + days) OR timer-only (duration without schedule)
+11. **Modes support both scheduling and timer-only** - Scheduled modes fire notifications at set times, timer-only modes can only be started manually via card tap
+12. **Tap-to-start mode cards** - Tapping any mode card shows confirmation modal then starts the mode; no Quick Start section needed
+13. **Confirmation modal design** - Compact, calm modal showing duration + end time on one line, soft red warning for strict mode, "Start" and "Cancel" buttons
+14. **Active session protection** - If a mode session is already active, tapping another card shows snackbar "A session is already active" instead of confirmation modal
+15. **Three-dot menu access** - Edit and Delete actions moved to PopupMenuButton on each card; default modes (Sleep, Focus) show only Edit, custom modes show Edit + Delete
+16. **Default mode name protection** - Sleep and Focus modes cannot have their names changed in settings (read-only field)
+17. **Schedule display logic** - MTWTFSS day indicators and time only shown when schedule is enabled; completely hidden when disabled
+18. **Strict mode persistence** - When strict mode enabled, in-mode screen persists even if app terminated; only timer completion exits mode
+19. **App blocking requires platform permissions** - Android uses Accessibility Service, iOS has limited support (consider guided access instructions)
+20. **In-mode screen overlays blocked apps** - When user tries to open blocked app, in-mode screen appears full-screen to prevent access
+21. **Pause/Stop button visibility** - Hidden when strict mode enabled, visible otherwise
+22. **Mute button always visible** - White noise can always be muted, even in strict mode
+23. **White noise control card** - Mode Session screen shows Play/Pause buttons and a tap-to-open picker that reuses `SoundPickerModal`; changes made mid-session apply only to that session
+24. **Name prefilling** - Sleep mode prefills "Sleep", Focus mode prefills "Focus", Custom requires user input
+25. **Schedule OR timer, not both** - Mutually exclusive: either scheduled (time + days) OR timer-only (duration without schedule)
+26. **Popup menu background** - Uses `surfaceContainerHighest` color for better visibility against card background
 
 ### Architecture & Development
 22. **Modular architecture** - Each feature (alarm, missions, modes) independently testable with own providers/services

@@ -14,8 +14,10 @@ String formatModeDuration(Duration duration) {
   return '$minutes min';
 }
 
-String buildModeConfirmationBody(Mode mode) =>
-    AppStrings.modeStartBody(formatModeDuration(mode.duration), mode.strictMode);
+String buildModeConfirmationBody(Mode mode) => AppStrings.modeStartBody(
+  formatModeDuration(mode.duration),
+  mode.strictMode,
+);
 
 String modeReminderTitle(Mode mode) =>
     mode.name.isEmpty ? AppStrings.modeReminderFallbackTitle : mode.name;

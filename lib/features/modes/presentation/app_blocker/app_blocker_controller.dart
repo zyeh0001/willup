@@ -198,8 +198,8 @@ class AppBlockerController extends Notifier<AppBlockerState> {
     final DateTime now = DateTime.now();
     final DateTime? cachedAt = await _store.lastCachedAppsAt();
     final bool hasCachedList = state.installedApps.isNotEmpty;
-    final bool cacheFresh = cachedAt != null &&
-        now.difference(cachedAt) < _appsCacheTtl;
+    final bool cacheFresh =
+        cachedAt != null && now.difference(cachedAt) < _appsCacheTtl;
     if (!hasCachedList || !cacheFresh) {
       unawaited(_refreshInstalledApps());
     }

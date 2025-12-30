@@ -44,16 +44,7 @@ const List<MissionDefinition> missionCatalog = [
     color: AppColors.missionSelfie,
     status: 'Available',
   ),
-  MissionDefinition(
-    kind: MissionKind.photo,
-    icon: Icons.camera_alt,
-    exampleIcon: Icons.photo_camera,
-    title: 'Photo',
-    modalTitle: 'Mirror Photo Challenge',
-    description: 'Take a photo in front of a mirror',
-    color: AppColors.missionPhoto,
-    status: 'Available',
-  ),
+  // Photo mission removed - will be added in future versions
   MissionDefinition(
     kind: MissionKind.shape,
     icon: Icons.gesture,

@@ -12,7 +12,8 @@ class AppBlockerPermissionStep {
   final bool optional;
 }
 
-const List<AppBlockerPermissionStep> defaultAppBlockerPermissionSteps = <AppBlockerPermissionStep>[
+const List<AppBlockerPermissionStep>
+defaultAppBlockerPermissionSteps = <AppBlockerPermissionStep>[
   AppBlockerPermissionStep(
     key: 'usage',
     title: 'Usage access',

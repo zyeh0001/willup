@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/block_attempt_log.dart';
@@ -48,6 +48,8 @@ class ModeSessionScreen extends ConsumerStatefulWidget {
 class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
   Timer? _ticker;
   AppLifecycleListener? _lifecycleListener;
+  bool? _previouslyActive;
+  String? _lastModeName;
 
   @override
   void initState() {
@@ -76,6 +78,23 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
     final Mode? mode = state.mode ?? widget.mode;
     final bool hasActiveSession = state.isActive && mode != null;
     final Duration remaining = state.remaining;
+
+    // Track mode name when active
+    if (mode != null) {
+      _lastModeName = mode.name;
+    }
+
+    // Detect when session ends naturally (was active, now inactive)
+    if (_previouslyActive == true && !hasActiveSession) {
+      // Session just ended - navigate back to modes and show notification
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final modeName = _lastModeName ?? 'Mode';
+        context.go('/modes');
+        await _showModeFinishedNotification(modeName);
+      });
+    }
+    _previouslyActive = hasActiveSession;
 
     return PopScope(
       canPop: false,
@@ -110,13 +129,7 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
                       _popOrGoHome();
                     },
                   )
-                : _InactiveSessionView(
-                    errorMessage: state.errorMessage,
-                    onRefresh: () async {
-                      await controller.refreshMode();
-                      await controller.ensureSessionActive();
-                    },
-                  ),
+                : const SizedBox.shrink(), // Will auto-navigate away, so just show nothing
           ),
         ),
       ),
@@ -157,39 +170,36 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         .read(whiteNoisePlaybackControllerProvider.notifier)
         .handleLifecycleChange(state);
   }
-}
 
-class _InactiveSessionView extends StatelessWidget {
-  const _InactiveSessionView({required this.onRefresh, this.errorMessage});
+  Future<void> _showModeFinishedNotification(String modeName) async {
+    final notifications = FlutterLocalNotificationsPlugin();
 
-  final Future<void> Function() onRefresh;
-  final String? errorMessage;
+    const androidDetails = AndroidNotificationDetails(
+      'mode_completion',
+      'Mode Completion',
+      channelDescription: 'Notifications for mode completion',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    );
 
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.timer_off, size: 48),
-          const SizedBox(height: 16),
-          Text(
-            'No active session',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            errorMessage ??
-                'Start a mode from the Modes screen to enable the App Blocker.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: () => onRefresh(),
-            child: const Text('Refresh'),
-          ),
-        ],
-      ),
+    const iosDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+    );
+
+    const notificationDetails = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+
+    await notifications.show(
+      modeName.hashCode, // unique notification id based on mode name
+      'Mode finished',
+      '$modeName finished',
+      notificationDetails,
     );
   }
 }
