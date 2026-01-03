@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/recurrence_rule.dart';
+import 'package:willup/shared/utils/date_time_utils.dart';
 import 'package:willup/shared/widgets/overflow_menu_button.dart';
 
 /// AlarmCard displays a single alarm with time, name, days, and controls
@@ -47,7 +48,7 @@ class AlarmCard extends StatelessWidget {
 
         if (days.length == 1) {
           // Single day: show full name
-          return _dayNameFull(days.first);
+          return DateTimeUtils.getDayName(days.first);
         }
 
         // Return empty string - will use custom widget instead
@@ -82,27 +83,6 @@ class AlarmCard extends StatelessWidget {
         );
       }),
     );
-  }
-
-  String _dayNameFull(int weekday) {
-    switch (weekday) {
-      case 0:
-        return 'Sunday';
-      case 1:
-        return 'Monday';
-      case 2:
-        return 'Tuesday';
-      case 3:
-        return 'Wednesday';
-      case 4:
-        return 'Thursday';
-      case 5:
-        return 'Friday';
-      case 6:
-        return 'Saturday';
-      default:
-        return '';
-    }
   }
 
   @override

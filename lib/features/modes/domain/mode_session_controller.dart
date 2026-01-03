@@ -11,6 +11,7 @@ import 'package:willup/features/modes/domain/block_attempt_log.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/permission_snapshot.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
+import 'package:willup/features/modes/services/mode_session_notification_service.dart';
 import 'package:willup/core/services/do_not_disturb_service.dart';
 import 'package:willup/features/sleep_timer/services/media_controller_service.dart';
 
@@ -203,8 +204,10 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
   }
 
-  Future<void> stop() async {
+  Future<void> stop({bool naturalEnd = false}) async {
     final ActiveModeSession? session = state.active;
+    final String? modeName = state.mode?.name;
+
     if (session != null) {
       try {
         await _sessionManager.stopSession(session.modeId);
@@ -231,6 +234,11 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     await _stopWhiteNoise();
     await _stopExternalMusic();
     state = const ModeSessionState(restoring: false);
+
+    // Show notification when session ends naturally (timer expired)
+    if (naturalEnd && modeName != null) {
+      await ModeSessionNotificationService.showCompletionNotification(modeName);
+    }
   }
 
   Future<void> refreshMode() async {
@@ -263,7 +271,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     await _syncWhiteNoise(mode);
     await _refreshDoNotDisturbState();
     if (session.isExpired) {
-      await stop();
+      await stop(naturalEnd: true);
       return;
     }
     _scheduleExpiration(session);
@@ -325,7 +333,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         return;
       }
       if (saved.isExpired) {
-        await stop();
+        await stop(naturalEnd: true);
         return;
       }
 
@@ -441,14 +449,14 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     _cancelExpirationTimer();
     final Duration remaining = session.remaining;
     if (remaining <= Duration.zero) {
-      unawaited(stop());
+      unawaited(stop(naturalEnd: true));
       return;
     }
     _expirationTimer = Timer(remaining, () async {
       if (state.active?.modeId != session.modeId) {
         return;
       }
-      await stop();
+      await stop(naturalEnd: true);
     });
   }
 

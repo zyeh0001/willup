@@ -39,7 +39,7 @@ The system SHALL allow users to start a mode by tapping the mode card, displayin
 #### Scenario: User taps mode card when session already active
 - **GIVEN** a mode session is currently active
 - **WHEN** the user taps any mode card
-- **THEN** the system must show a snackbar message "A session is already active"
+- **THEN** the system must show a snackbar message "An active session is already running. active"
 - **AND** the confirmation modal must NOT appear
 - **AND** the new mode must not start
 - **AND** the active session must continue running

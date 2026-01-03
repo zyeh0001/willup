@@ -14,6 +14,7 @@ import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/services/camera_service.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/features/missions/services/selfie_validator.dart';
+import 'package:willup/shared/widgets/confirmation_dialog.dart';
 
 /// Lifecycle observer to check timeout on app resume
 class _AppLifecycleObserver extends WidgetsBindingObserver {
@@ -50,7 +51,8 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
   final List<MissionRequirement>? missions; // List of MissionRequirement
   final int? missionIndex; // Current mission index (0-based)
   final int? totalMissions; // Total number of missions for progress indicator
-  final bool previewMode; // When true, runs in preview mode without alarm dismissal
+  final bool
+  previewMode; // When true, runs in preview mode without alarm dismissal
 
   @override
   ConsumerState<SelfieExecutionScreen> createState() =>
@@ -65,7 +67,8 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
   CameraController? _controller;
   bool _isInitializing = true;
   bool _isValidating = false;
-  bool _showingIntermediateSuccess = false; // Show brief success between missions
+  bool _showingIntermediateSuccess =
+      false; // Show brief success between missions
   bool _navigatingToNextMission = false;
   String? _errorMessage;
   String? _permissionError;
@@ -292,12 +295,14 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       // Restart progress timer
       _startProgressTimer();
 
-      debugPrint('✅ Idle timer reset - 30 seconds from now');
+      debugPrint('✅ Idle timer reset - 30 seconds');
     }
   }
 
   Future<void> _initializeCamera() async {
-    debugPrint('📸 Starting camera initialization (mission index: ${widget.missionIndex})...');
+    debugPrint(
+      '📸 Starting camera initialization (mission index: ${widget.missionIndex})...',
+    );
 
     setState(() {
       _isInitializing = true;
@@ -336,7 +341,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       // Mirror mode (requireMirror=true): Use REAR camera (phone faces mirror, rear camera captures reflection)
       // Selfie mode (requireMirror=false): Use FRONT camera (standard selfie)
       final useFrontCamera = !widget.requireMirror;
-      debugPrint('📸 Initializing camera controller (requireMirror: ${widget.requireMirror}, useFrontCamera: $useFrontCamera)...');
+      debugPrint(
+        '📸 Initializing camera controller (requireMirror: ${widget.requireMirror}, useFrontCamera: $useFrontCamera)...',
+      );
       _controller = await _cameraService.initializeCamera(useFrontCamera);
       debugPrint('📸 Camera controller initialized successfully');
 
@@ -474,9 +481,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     }
 
     if (!widget.previewMode) {
-      unawaited(
-        NativeAlarmService.clearMissionActive(alarmId: widget.alarmId),
-      );
+      unawaited(NativeAlarmService.clearMissionActive(alarmId: widget.alarmId));
     }
 
     super.dispose();
@@ -575,7 +580,8 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Mission Complete!',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
                           ),
@@ -649,98 +655,53 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     );
   }
 
-
   /// Show tips dialog with helpful hints
   void _showTipsDialog() {
     final tips = widget.requireMirror
         ? [
-            'Turn on lights or move to a brighter area',
-            'Hold phone at chest level',
-            'Face the mirror directly',
-            'Center yourself in frame',
-            'Ensure face is clearly visible',
+            '• Turn on lights or move to a brighter area',
+            '• Hold phone at chest level',
+            '• Face the mirror directly',
+            '• Center yourself in frame',
+            '• Ensure face is clearly visible',
           ]
         : [
-            'Turn on lights or move to a brighter area',
-            'Hold phone at arm\'s length',
-            'Look directly at the camera',
-            'Smile widely (show teeth!)',
-            'Ensure face is clearly visible',
+            '• Turn on lights or move to a brighter area',
+            '• Hold phone at arm\'s length',
+            '• Look directly at the camera',
+            '• Smile widely (show teeth!)',
+            '• Ensure face is clearly visible',
           ];
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surfaceA40,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Tips for Success',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
+    final tipItems = <Widget>[
+      const SizedBox(height: 12), // Space between title and first tip
+      ...tips.asMap().entries.map(
+        (entry) => Padding(
+          padding: EdgeInsets.only(
+            bottom: entry.key == tips.length - 1 ? 0 : 6,
+          ),
+          child: Text(
+            entry.value,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.2),
           ),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: tips
-              .map(
-                (tip) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          tip,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: AppColors.textSecondary,
-                                height: 1.3,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-              .toList(),
-        ),
-        actions: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryA10,
-                  foregroundColor: AppColors.textOnPrimary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: const Text('Got it!'),
-              ),
-            ],
-          ),
-        ],
       ),
+    ];
+
+    showConfirmationDialog(
+      context: context,
+      title: 'Tips for Success',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: tipItems,
+      ),
+      confirmText: 'Got it!',
+      showCancelButton: false,
     );
   }
-
 
   Widget _buildErrorMessage() {
     return Container(
@@ -805,36 +766,65 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     final missions = widget.missions;
     final currentIndex = widget.missionIndex;
 
+    debugPrint('🎯 Mission completion handler called:');
+    debugPrint('   - missions: ${missions?.length ?? "null"}');
+    debugPrint('   - currentIndex: $currentIndex');
+    debugPrint('   - showIntermediateSuccess: $showIntermediateSuccess');
+
     if (missions != null && currentIndex != null) {
       final isLastMission = _orchestrator.isLastMission(missions, currentIndex);
+      debugPrint('   - isLastMission: $isLastMission');
 
       if (!isLastMission) {
-        final nextMission = _orchestrator.getNextMission(missions, currentIndex);
+        final nextMission = _orchestrator.getNextMission(
+          missions,
+          currentIndex,
+        );
+        debugPrint(
+          '   - nextMission: ${nextMission != null ? "found" : "null"}',
+        );
 
         if (nextMission != null) {
           _navigatingToNextMission = true;
           if (showIntermediateSuccess) {
+            debugPrint('   - Showing intermediate success for 1.5s...');
             setState(() {
               _showingIntermediateSuccess = true;
             });
             await Future.delayed(const Duration(milliseconds: 1500));
 
             if (!mounted || _isDisposing) {
-              debugPrint('⏰ Widget disposed during success overlay, aborting navigation');
+              debugPrint(
+                '⏰ Widget disposed during success overlay, aborting navigation',
+              );
               return;
             }
           }
 
+          debugPrint(
+            '   - Navigating to next mission (index ${currentIndex + 1})',
+          );
           _navigateToNextMission(
             mission: nextMission,
             nextIndex: currentIndex + 1,
             missions: missions,
           );
           return;
+        } else {
+          debugPrint(
+            '   ⚠️ nextMission is null, falling through to success screen',
+          );
         }
+      } else {
+        debugPrint('   - Last mission reached, showing final success screen');
       }
+    } else {
+      debugPrint(
+        '   ⚠️ missions or currentIndex is null, showing success screen',
+      );
     }
 
+    debugPrint('   - Navigating to success screen');
     await _navigateToSuccessScreen();
   }
 
@@ -843,21 +833,41 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     required int nextIndex,
     required List<MissionRequirement> missions,
   }) {
-    if (!mounted || _isDisposing) return;
+    if (!mounted || _isDisposing) {
+      debugPrint('⚠️ Cannot navigate to next mission - widget disposed');
+      return;
+    }
 
     final route = _orchestrator.getMissionExecutionRoute(mission);
     final total = widget.totalMissions ?? missions.length;
 
-    context.pushReplacement(
-      route,
-      extra: {
-        'alarmId': widget.alarmId,
-        'missionRequirement': mission,
-        'missions': missions,
-        'missionIndex': nextIndex,
-        'totalMissions': total,
-      },
-    );
+    debugPrint('🚀 _navigateToNextMission called:');
+    debugPrint('   - route: $route');
+    debugPrint('   - nextIndex: $nextIndex');
+    debugPrint('   - total: $total');
+    debugPrint('   - mounted: $mounted');
+    debugPrint('   - _isDisposing: $_isDisposing');
+
+    // Use pushReplacement instead of push to replace current mission screen
+    // This prevents navigation stack accumulation and camera resource conflicts
+    // The query parameter ensures proper widget rebuild even for same route paths
+    try {
+      debugPrint('   - Calling context.pushReplacement...');
+      context.pushReplacement(
+        route,
+        extra: {
+          'alarmId': widget.alarmId,
+          'missionRequirement': mission,
+          'missions': missions,
+          'missionIndex': nextIndex,
+          'totalMissions': total,
+        },
+      );
+      debugPrint('   - context.pushReplacement completed');
+    } catch (e, stackTrace) {
+      debugPrint('❌ Error in pushReplacement: $e');
+      debugPrint('Stack trace: $stackTrace');
+    }
   }
 
   Future<void> _navigateToSuccessScreen() async {
@@ -934,58 +944,13 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
   /// Skip mission after 8 failed attempts
   Future<void> _skipMission() async {
     // Show confirmation dialog
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmationDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surfaceA40,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Skip Mission?',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: Text(
+      title: 'Skip Mission?',
+      message:
           'You\'ve made multiple attempts. Skip this mission to dismiss your alarm?',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text('Cancel'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.danger,
-                    foregroundColor: AppColors.onDanger,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: const Text('Skip'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      confirmText: 'Skip',
+      isDestructive: true,
     );
 
     if (confirmed == true) {

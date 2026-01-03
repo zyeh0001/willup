@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
-import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_start_service.dart';
@@ -13,8 +12,10 @@ import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/widgets/mode_start_confirmation_dialog.dart';
 import 'package:willup/features/modes/providers/modes_permissions_provider.dart';
-import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
+import 'package:willup/shared/utils/duration_formatter.dart';
+import 'package:willup/shared/permissions/helpers/permission_wizard_helper.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
+import 'package:willup/shared/widgets/confirmation_dialog.dart';
 import 'package:willup/shared/widgets/overflow_menu_button.dart';
 
 class ModesPage extends ConsumerStatefulWidget {
@@ -57,19 +58,8 @@ class _ModesPageState extends ConsumerState<ModesPage> {
   }
 
   String _subtitleForMode(Mode mode) {
-    final duration = mode.duration;
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
     final parts = <String>[];
-    if (hours > 0) {
-      final buffer = StringBuffer('${hours}h');
-      if (minutes > 0) {
-        buffer.write(' ${minutes}m');
-      }
-      parts.add(buffer.toString());
-    } else {
-      parts.add('$minutes min');
-    }
+    parts.add(DurationFormatter.formatDuration(mode.duration));
     if (mode.whiteNoise) {
       parts.add('White noise');
     }
@@ -104,16 +94,74 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     return '$dayLabel \u2022 $timeLabel';
   }
 
+  String _modeUpdateMessage(Mode mode) {
+    final scheduleMessage = _scheduledStartMessage(mode);
+    return scheduleMessage ?? 'Mode updated';
+  }
+
+  String? _scheduledStartMessage(Mode mode) {
+    final nextStart = _nextScheduledStart(mode);
+    if (nextStart == null) {
+      return null;
+    }
+
+    final now = DateTime.now();
+    final difference = nextStart.difference(now);
+    if (difference.isNegative) {
+      return null;
+    }
+
+    if (difference.inMinutes < 1) {
+      return 'Mode will start in less than a minute';
+    }
+
+    final timeUntil = DurationFormatter.formatTimeUntil(difference);
+    return 'Mode will start in $timeUntil';
+  }
+
+  DateTime? _nextScheduledStart(Mode mode) {
+    final schedule = mode.schedule;
+    if (!schedule.enabled) {
+      return null;
+    }
+
+    final now = DateTime.now();
+    final hour = schedule.time.hour24;
+    final minute = schedule.time.minute;
+    final baseDays = schedule.daily || schedule.days.isEmpty
+        ? List<int>.generate(7, (index) => index)
+        : schedule.days;
+
+    for (var offset = 0; offset < 7; offset++) {
+      final candidate = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        hour,
+        minute,
+      ).add(Duration(days: offset));
+
+      final weekday = candidate.weekday % 7; // Convert Sunday -> 0
+      if (!baseDays.contains(weekday)) {
+        continue;
+      }
+      if (candidate.isBefore(now)) {
+        continue;
+      }
+      return candidate;
+    }
+
+    return null;
+  }
+
   Future<void> _openMode(Mode mode) async {
     final result = await context.push<bool>(
       '/modes/edit',
       extra: ModeSettingScreenArgs(mode: mode),
     );
     if (result == true && mounted) {
-      showReplacingSnackBar(
-        context,
-        const SnackBar(content: Text('Mode updated')),
-      );
+      final updatedMode = _repository.getById(mode.id) ?? mode;
+      showSnackBar(context, _modeUpdateMessage(updatedMode));
     }
   }
 
@@ -121,33 +169,19 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     final bool isActiveMode =
         ref.read(modeSessionControllerProvider).active?.modeId == mode.id;
     if (isActiveMode) {
-      showReplacingSnackBar(
+      showSnackBar(
         context,
-        SnackBar(
-          content: Text(
-            'Stop the active session for ${mode.name} before deleting it.',
-          ),
-        ),
+        'Stop the active session for ${mode.name} before deleting it.',
       );
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete mode?'),
-        content: Text('Delete "${mode.name}"? This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete mode?',
+      message: 'Delete "${mode.name}"? This cannot be undone.',
+      confirmText: 'Delete',
+      isDestructive: true,
     );
 
     if (confirmed != true) {
@@ -159,15 +193,12 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       if (!mounted) {
         return;
       }
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('${mode.name} deleted')),
-      );
+      showSnackBar(context, '${mode.name} deleted');
     } on StateError catch (error) {
       if (!mounted) {
         return;
       }
-      showReplacingSnackBar(context, SnackBar(content: Text(error.message)));
+      showSnackBar(context, error.message);
     }
   }
 
@@ -175,35 +206,20 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     final bool isActiveMode =
         ref.read(modeSessionControllerProvider).active?.modeId == mode.id;
     if (isActiveMode) {
-      showReplacingSnackBar(
+      showSnackBar(
         context,
-        SnackBar(
-          content: Text(
-            'Stop the active session for ${mode.name} before resetting it.',
-          ),
-        ),
+        'Stop the active session for ${mode.name} before resetting it.',
       );
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset mode?'),
-        content: Text(
+      title: 'Reset mode?',
+      message:
           'Reset "${mode.name}" to its default settings? This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
+      confirmText: 'Reset',
+      isDestructive: true,
     );
 
     if (confirmed != true) {
@@ -217,18 +233,12 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       if (!mounted) {
         return;
       }
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('${mode.name} reset to default')),
-      );
+      showSnackBar(context, '${mode.name} reset to default');
     } catch (error) {
       if (!mounted) {
         return;
       }
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('Failed to reset ${mode.name}')),
-      );
+      showSnackBar(context, 'Failed to reset ${mode.name}');
     }
   }
 
@@ -246,10 +256,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
         ),
       );
     } else if (result.errorMessage != null) {
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text(result.errorMessage!)),
-      );
+      showSnackBar(context, result.errorMessage!);
     }
   }
 
@@ -274,13 +281,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
   // Tapping the mode icon starts the mode (with confirmation)
   Future<void> _onModeIconTap(Mode mode) async {
-    // Check if a session is already active
+    // Check if An active session is already running. active
     final sessionState = ref.read(modeSessionControllerProvider);
     if (sessionState.isActive) {
-      showReplacingSnackBar(
-        context,
-        const SnackBar(content: Text('A session is already active')),
-      );
+      showSnackBar(context, '');
       return;
     }
 
@@ -309,10 +313,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     );
 
     if (result == true && mounted) {
-      showReplacingSnackBar(
-        context,
-        const SnackBar(content: Text('Mode saved')),
-      );
+      showSnackBar(context, 'Mode saved');
     }
   }
 
@@ -411,37 +412,18 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
   /// Show permission wizard modal
   Future<void> _showPermissionModal(BuildContext context, WidgetRef ref) async {
-    final service = ref.read(permissionServiceProvider);
-    final initialSnapshot = await service.checkPermissions(
-      PermissionKeys.appBlockerPermissions,
-    );
-
-    if (!context.mounted) return;
-
-    final granted = await showPermissionWizard(
+    await showFeaturePermissionWizard(
       context: context,
-      steps: service.appBlockerPermissionSteps,
-      initialSnapshot: initialSnapshot,
-      requestPermissions: (keys) async {
-        return await service.requestPermissions(keys);
+      ref: ref,
+      permissionKeys: PermissionKeys.appBlockerPermissions,
+      featureName: 'appBlocker',
+      permissionStepsGetter: (service) => service.appBlockerPermissionSteps,
+      onPermissionGranted: (ref) {
+        ref.invalidate(hasAllModesPermissionsProvider);
+        ref.invalidate(modesPermissionOnboardingCompletedProvider);
+        ref.invalidate(modesPermissionsSnapshotProvider);
       },
-      loadPermissions: () async {
-        return await service.checkPermissions(
-          PermissionKeys.appBlockerPermissions,
-        );
-      },
-      onComplete: () async {
-        await service.setFeatureOnboarded('appBlocker');
-      },
-      dismissible: true,
     );
-
-    if (granted == true) {
-      // Refresh providers after successful completion
-      ref.invalidate(hasAllModesPermissionsProvider);
-      ref.invalidate(modesPermissionOnboardingCompletedProvider);
-      ref.invalidate(modesPermissionsSnapshotProvider);
-    }
   }
 
   /// Build modes list

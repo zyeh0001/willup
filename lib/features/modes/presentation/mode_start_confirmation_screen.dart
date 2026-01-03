@@ -9,6 +9,7 @@ import 'package:willup/features/modes/domain/mode_start_service.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/core/services/mode_schedule_native_service.dart';
 import 'package:willup/features/modes/presentation/widgets/mode_start_confirmation_dialog.dart';
+import 'package:willup/shared/utils/snackbar_utils.dart';
 
 enum ModeConflictType { none, nonStrict, strict }
 
@@ -151,9 +152,7 @@ class _ModeStartConfirmationScreenState
       return;
     }
     if (result.errorMessage != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(result.errorMessage!)));
+      showSnackBar(context, result.errorMessage!);
     }
     _close();
   }
@@ -229,9 +228,7 @@ class _ModeStartConfirmationScreenState
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('We couldn\'t find that mode to start.')),
-    );
+    showSnackBar(context, 'We couldn\'t find that mode to start.');
     _close();
   }
 

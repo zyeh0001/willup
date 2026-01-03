@@ -18,6 +18,8 @@ import 'package:willup/features/alarm/models/volume_ramp.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/widgets/mission_chip.dart';
 import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
+import 'package:willup/shared/utils/date_time_utils.dart';
+import 'package:willup/shared/utils/duration_formatter.dart';
 import 'package:willup/features/alarm/presentation/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_configuration_sheet.dart';
@@ -25,6 +27,7 @@ import 'package:willup/shared/widgets/time_picker.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
+import 'package:willup/shared/widgets/confirmation_dialog.dart';
 import 'package:willup/shared/widgets/discard_changes_dialog.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
@@ -70,8 +73,9 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     if (widget.alarm != null) {
       final alarm = widget.alarm!;
       final hour24 = alarm.timeLocal.hour;
-      _isAM = hour24 < 12;
-      _selectedHour = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
+      final time12 = DateTimeUtils.to12Hour(hour24);
+      _isAM = time12.isAM;
+      _selectedHour = time12.hour;
       _selectedMinute = alarm.timeLocal.minute;
 
       _selectedDays = alarm.recurrence.when(
@@ -161,21 +165,13 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       return;
     }
 
-    await showDialog<void>(
+    await showConfirmationDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Alarm In Progress'),
-        content: const Text(
+      title: 'Alarm In Progress',
+      message:
           'This alarm is currently active. Please dismiss it before editing.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
+      confirmText: 'OK',
+      showCancelButton: false,
     );
 
     if (mounted) {
@@ -293,13 +289,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       });
 
       if (hasDuplicate) {
-        showReplacingSnackBar(
-          context,
-          const SnackBar(
-            content: Text('This mission type is already in your list'),
-            duration: Duration(seconds: 2),
-          ),
-        );
+        showSnackBar(context, 'This mission type is already in your list');
         return;
       }
 
@@ -353,9 +343,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     }
 
     // Convert to 24-hour format
-    final hour24 = _isAM
-        ? (_selectedHour == 12 ? 0 : _selectedHour)
-        : (_selectedHour == 12 ? 12 : _selectedHour + 12);
+    final hour24 = DateTimeUtils.to24Hour(_selectedHour, _isAM);
 
     // Debug: Print sound before saving
     debugPrint('🎵 CreateEditAlarm: Saving alarm with sound: $_sound');
@@ -410,30 +398,22 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           : alarmTime;
 
       final difference = nextAlarmTime.difference(now);
-      final hours = difference.inHours;
-      final minutes = difference.inMinutes;
 
       final String message;
-      if (minutes < 1) {
+      if (difference.inMinutes < 1) {
         message = 'Alarm set to ring in less than a minute';
-      } else if (hours >= 1) {
-        message =
-            'Alarm set for $hours ${hours == 1 ? 'hour' : 'hours'} from now';
       } else {
-        message =
-            'Alarm set for $minutes ${minutes == 1 ? 'minute' : 'minutes'} from now';
+        final timeUntil = DurationFormatter.formatTimeUntil(difference);
+        message = 'Alarm will ring in $timeUntil';
       }
 
-      showReplacingSnackBar(context, SnackBar(content: Text(message)));
+      showSnackBar(context, message);
 
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
 
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('Error saving alarm: $error')),
-      );
+      showSnackBar(context, 'Error saving alarm: $error');
     }
   }
 

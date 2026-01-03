@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:willup/features/alarm/models/time_local.dart';
+import 'package:willup/shared/utils/date_time_utils.dart';
 import 'package:willup/shared/widgets/primary_button.dart';
 
 /// TimePickerModal bottom sheet for selecting time
@@ -42,8 +43,9 @@ class _TimePickerModalState extends State<TimePickerModal> {
     _selectedMinute = widget.initialTime.minute;
 
     // Convert 24-hour to 12-hour format
-    _isAM = hour24 < 12;
-    _selectedHour = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
+    final time12 = DateTimeUtils.to12Hour(hour24);
+    _isAM = time12.isAM;
+    _selectedHour = time12.hour;
 
     // Initialize scroll controllers with infinite scroll offset
     // Use a large offset to enable scrolling in both directions
@@ -68,12 +70,7 @@ class _TimePickerModalState extends State<TimePickerModal> {
 
   void _onSave() {
     // Convert 12-hour format back to 24-hour
-    int hour24 = _selectedHour;
-    if (_selectedHour == 12) {
-      hour24 = _isAM ? 0 : 12;
-    } else {
-      hour24 = _isAM ? _selectedHour : _selectedHour + 12;
-    }
+    final hour24 = DateTimeUtils.to24Hour(_selectedHour, _isAM);
 
     final timeLocal = TimeLocal(hour: hour24, minute: _selectedMinute);
     Navigator.of(context).pop(timeLocal);

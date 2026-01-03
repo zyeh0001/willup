@@ -170,6 +170,14 @@ GoRouter createRouter(WidgetRef ref) {
         ),
       ),
       GoRoute(
+        path: '/missions/execute/selfie-mirror',
+        builder: (context, state) => _buildMissionExecutionScreen(
+          context,
+          state,
+          previewMode: false,
+        ),
+      ),
+      GoRoute(
         path: '/missions/execute/shake',
         builder: (context, state) => _buildMissionExecutionScreen(
           context,

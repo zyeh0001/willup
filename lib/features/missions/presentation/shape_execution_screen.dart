@@ -13,6 +13,7 @@ import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/widgets/shape_drawing_canvas.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/features/missions/services/shape_validator.dart';
+import 'package:willup/shared/widgets/confirmation_dialog.dart';
 
 /// Lifecycle observer to check timeout on app resume
 class _AppLifecycleObserver extends WidgetsBindingObserver {
@@ -563,61 +564,12 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
   }
 
   Future<void> _skipMission() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surfaceA40,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Skip Mission?',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: Text(
-          "You've tried multiple times. Skip this drawing mission to move on?",
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
-            height: 1.4,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        actions: [
-          Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text('Cancel'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.danger,
-                    foregroundColor: AppColors.onDanger,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: const Text('Skip'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      title: 'Skip Mission?',
+      message: "You've tried multiple times. Skip this drawing mission to move on?",
+      confirmText: 'Skip',
+      isDestructive: true,
     );
 
     if (confirmed == true) {
@@ -679,6 +631,9 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
     final route = _orchestrator.getMissionExecutionRoute(mission);
     final total = widget.totalMissions ?? missions.length;
 
+    // Use pushReplacement instead of push to replace current mission screen
+    // This prevents navigation stack accumulation and camera resource conflicts
+    // The query parameter ensures proper widget rebuild even for same route paths
     context.pushReplacement(
       route,
       extra: {

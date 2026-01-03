@@ -40,6 +40,7 @@ class MissionDetailModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final maxConfigHeight = MediaQuery.of(context).size.height * 0.45;
     final effectiveIconColor = iconColor ?? theme.colorScheme.primary;
 
     return SafeArea(
@@ -77,11 +78,13 @@ class MissionDetailModal extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          // Scrollable content section - only this part scrolls
-          Flexible(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+          // Scrollable content section - capped height so tall configs scroll
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxConfigHeight),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.zero,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -144,7 +147,9 @@ class MissionDetailModal extends StatelessWidget {
                       )
                     else
                       _TryOutButton(
-                          color: effectiveIconColor, onPressed: onTryOut),
+                        color: effectiveIconColor,
+                        onPressed: onTryOut,
+                      ),
 
                     // Bottom padding for better spacing in modal
                     const SizedBox(height: 24),

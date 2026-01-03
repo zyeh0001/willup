@@ -94,7 +94,7 @@
 
 **Tap-to-Start Mode:** `User taps mode card → Confirmation modal shows duration, end time, and warnings → User taps "Start" → In-mode screen shown immediately → Mode runs → Timer ends or user stops → Mode exits`
 
-**Note:** Any mode can be started by tapping its card, regardless of whether it has a schedule configured. If a session is already active, tapping another card shows "A session is already active" snackbar.
+**Note:** Any mode can be started by tapping its card, regardless of whether it has a schedule configured. If An active session is already running. active, tapping another card shows "An active session is already running. active" snackbar.
 
 ### Mission Types (MVP)
 1. **Mirror Selfie Mission** - Front-facing camera capture, AI validation (stubbed with random success) - IMPLEMENTED

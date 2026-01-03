@@ -107,41 +107,38 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     );
 
     // Start shake detection
-    _shakeDetector.startListening(
-      (count) {
-        if (!mounted) return;
+    _shakeDetector.startListening((count) {
+      if (!mounted) return;
 
-        setState(() {
-          _currentShakeCount = count;
-        });
+      setState(() {
+        _currentShakeCount = count;
+      });
 
-        // Trigger haptic feedback on each shake (use native vibration pulse on Android)
-        if (Platform.isAndroid) {
-          VibrationService.triggerMissionVibration();
-        } else {
-          HapticFeedback.heavyImpact();
+      // Trigger haptic feedback on each shake (use native vibration pulse on Android)
+      if (Platform.isAndroid) {
+        VibrationService.triggerMissionVibration();
+      } else {
+        HapticFeedback.heavyImpact();
+      }
+
+      // Trigger shake animation
+      _shakeAnimationController.forward(from: 0.0).then((_) {
+        if (mounted) {
+          _shakeAnimationController.reverse();
         }
+      });
 
-        // Trigger shake animation
-        _shakeAnimationController.forward(from: 0.0).then((_) {
-          if (mounted) {
-            _shakeAnimationController.reverse();
-          }
-        });
+      debugPrint('📳 Shake detected! Count: $count / ${widget.targetCount}');
 
-        debugPrint('📳 Shake detected! Count: $count / ${widget.targetCount}');
-
-        // Check if target reached
-        if (count >= widget.targetCount) {
-          _onMissionComplete();
-        } else if (!widget.previewMode) {
-          // Reset idle timer and progress bar on each shake (non-preview mode only)
-          _resetIdleTimer();
-          _resetProgressTimer();
-        }
-      },
-      sensitivity: widget.sensitivity,
-    );
+      // Check if target reached
+      if (count >= widget.targetCount) {
+        _onMissionComplete();
+      } else if (!widget.previewMode) {
+        // Reset idle timer and progress bar on each shake (non-preview mode only)
+        _resetIdleTimer();
+        _resetProgressTimer();
+      }
+    }, sensitivity: widget.sensitivity);
 
     // Only pause alarm and set timeout in non-preview mode
     if (!widget.previewMode) {
@@ -195,7 +192,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
         alarmId: widget.alarmId,
         timeoutSeconds: 30,
       );
-      debugPrint('✅ Idle timer reset - 30 seconds from now');
+      debugPrint('✅ Idle timer reset - 30 seconds');
     } catch (e) {
       debugPrint('Failed to reset idle timer: $e');
     }
@@ -286,7 +283,9 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
 
   /// Handle mission completion
   Future<void> _onMissionComplete() async {
-    debugPrint('✅ Shake mission complete! Reached target: ${widget.targetCount}');
+    debugPrint(
+      '✅ Shake mission complete! Reached target: ${widget.targetCount}',
+    );
 
     // Stop shake detection
     _shakeDetector.stopListening();
@@ -331,9 +330,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     }
 
     if (!widget.previewMode) {
-      unawaited(
-        NativeAlarmService.clearMissionActive(alarmId: widget.alarmId),
-      );
+      unawaited(NativeAlarmService.clearMissionActive(alarmId: widget.alarmId));
     }
 
     super.dispose();
@@ -364,9 +361,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                 top: 0,
                 left: 0,
                 right: 0,
-                child: SafeArea(
-                  child: _buildTimeoutProgressBar(),
-                ),
+                child: SafeArea(child: _buildTimeoutProgressBar()),
               ),
 
             // Main content centered
@@ -399,7 +394,9 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                             height: 160,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppColors.missionShake.withValues(alpha: 0.15),
+                              color: AppColors.missionShake.withValues(
+                                alpha: 0.15,
+                              ),
                               border: Border.all(
                                 color: AppColors.missionShake,
                                 width: 3,
@@ -433,7 +430,9 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                       width: 250,
                       child: LinearProgressIndicator(
                         value: progress,
-                        backgroundColor: AppColors.missionShake.withValues(alpha: 0.2),
+                        backgroundColor: AppColors.missionShake.withValues(
+                          alpha: 0.2,
+                        ),
                         valueColor: AlwaysStoppedAnimation<Color>(
                           AppColors.missionShake,
                         ),
@@ -498,7 +497,10 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     if (missions != null && currentIndex != null) {
       final isLastMission = _orchestrator.isLastMission(missions, currentIndex);
       if (!isLastMission) {
-        final nextMission = _orchestrator.getNextMission(missions, currentIndex);
+        final nextMission = _orchestrator.getNextMission(
+          missions,
+          currentIndex,
+        );
         if (nextMission != null) {
           _navigatingToNextMission = true;
           if (showIntermediateSuccess) {
@@ -533,6 +535,9 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
     final route = _orchestrator.getMissionExecutionRoute(mission);
     final total = widget.totalMissions ?? missions.length;
 
+    // Use pushReplacement instead of push to replace current mission screen
+    // This prevents navigation stack accumulation and camera resource conflicts
+    // The query parameter ensures proper widget rebuild even for same route paths
     context.pushReplacement(
       route,
       extra: {

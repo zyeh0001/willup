@@ -3,13 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
-import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/core/services/full_screen_permission_service.dart';
+import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/presentation/widgets/alarm_card.dart';
 import 'package:willup/features/alarm/providers/alarm_permissions_provider.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
-import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
+import 'package:willup/shared/permissions/helpers/permission_wizard_helper.dart';
+import 'package:willup/shared/widgets/confirmation_dialog.dart';
+import 'package:willup/shared/widgets/empty_state_widget.dart';
 import 'package:willup/shared/widgets/full_screen_permission_banner.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
@@ -39,26 +41,14 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     Alarm alarm,
   ) async {
     final hasLabel = alarm.label.trim().isNotEmpty;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Alarm?'),
-        content: Text(
-          hasLabel
-              ? 'Delete "${alarm.label}"? This cannot be undone.'
-              : 'Delete alarm? This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete Alarm?',
+      message: hasLabel
+          ? 'Delete "${alarm.label}"? This cannot be undone.'
+          : 'Delete alarm? This cannot be undone.',
+      confirmText: 'Delete',
+      isDestructive: true,
     );
 
     if (confirmed != true) {
@@ -71,18 +61,12 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
         return;
       }
       final deletedName = hasLabel ? alarm.label : 'Alarm';
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('$deletedName deleted')),
-      );
+      showSnackBar(context, '$deletedName deleted');
     } catch (error) {
       if (!context.mounted) {
         return;
       }
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('Error deleting alarm: $error')),
-      );
+      showSnackBar(context, 'Error deleting alarm: $error');
     }
   }
 
@@ -104,18 +88,12 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
         return;
       }
 
-      showReplacingSnackBar(
-        context,
-        const SnackBar(content: Text('Alarm duplicated')),
-      );
+      showSnackBar(context, 'Alarm duplicated');
     } catch (error) {
       if (!context.mounted) {
         return;
       }
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('Error duplicating alarm: $error')),
-      );
+      showSnackBar(context, 'Error duplicating alarm: $error');
     }
   }
 
@@ -130,11 +108,40 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
       if (!context.mounted) {
         return;
       }
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('Error toggling alarm: $error')),
-      );
+      showSnackBar(context, 'Error toggling alarm: $error');
     }
+  }
+
+  Future<void> _onAlarmTap(BuildContext context, Alarm alarm) async {
+    final isInProgress = await _isAlarmInProgress(alarm);
+    if (!context.mounted) {
+      return;
+    }
+
+    if (isInProgress) {
+      await showConfirmationDialog(
+        context: context,
+        title: 'Alarm In Progress',
+        message:
+            'This alarm is currently active. Please dismiss it before editing.',
+        confirmText: 'OK',
+        showCancelButton: false,
+      );
+      return;
+    }
+
+    context.push('/alarms/edit/${alarm.id}');
+  }
+
+  Future<bool> _isAlarmInProgress(Alarm alarm) async {
+    final activeId = await NativeAlarmService.getActiveAlarmId();
+    final isActive = activeId != -1 && alarm.id.hashCode == activeId;
+    final isPendingSnooze =
+        alarm.currentSnoozeCount > 0 &&
+        alarm.nextTriggerAtLocal != null &&
+        alarm.nextTriggerAtLocal!.isAfter(DateTime.now());
+
+    return isActive || isPendingSnooze;
   }
 
   @override
@@ -207,40 +214,22 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     if (!hasAllPermissions) {
       if (!context.mounted) return;
 
-      // Load initial permission snapshot
-      final service = ref.read(permissionServiceProvider);
-      final initialSnapshot = await service.checkPermissions(
-        PermissionKeys.basicAlarmPermissions,
-      );
-
-      if (!context.mounted) return;
-
       // Show permission wizard before allowing alarm creation (FR-012)
-      final granted = await showPermissionWizard(
+      final granted = await showFeaturePermissionWizard(
         context: context,
-        steps: service.basicAlarmPermissionSteps,
-        initialSnapshot: initialSnapshot,
-        requestPermissions: (keys) async {
-          return await service.requestPermissions(keys);
+        ref: ref,
+        permissionKeys: PermissionKeys.basicAlarmPermissions,
+        featureName: 'alarm',
+        permissionStepsGetter: (service) => service.basicAlarmPermissionSteps,
+        onPermissionGranted: (ref) {
+          ref.invalidate(hasAllAlarmPermissionsProvider);
+          ref.invalidate(alarmPermissionsSnapshotProvider);
         },
-        loadPermissions: () async {
-          return await service.checkPermissions(
-            PermissionKeys.basicAlarmPermissions,
-          );
-        },
-        onComplete: () async {
-          await service.setFeatureOnboarded('alarm');
-        },
-        dismissible: true,
       );
 
       if (granted != true) {
         return; // User canceled
       }
-
-      // Refresh permission state
-      ref.invalidate(hasAllAlarmPermissionsProvider);
-      ref.invalidate(alarmPermissionsSnapshotProvider);
     }
 
     if (!context.mounted) return;
@@ -286,37 +275,19 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
 
   /// Show permission wizard modal
   Future<void> _showPermissionModal(BuildContext context) async {
-    final service = ref.read(permissionServiceProvider);
-    final initialSnapshot = await service.checkPermissions(
-      PermissionKeys.basicAlarmPermissions,
-    );
-
-    if (!context.mounted) return;
-
-    final granted = await showPermissionWizard(
+    await showFeaturePermissionWizard(
       context: context,
-      steps: service.basicAlarmPermissionSteps,
-      initialSnapshot: initialSnapshot,
-      requestPermissions: (keys) async {
-        return await service.requestPermissions(keys);
-      },
-      loadPermissions: () async {
-        return await service.checkPermissions(
-          PermissionKeys.basicAlarmPermissions,
-        );
-      },
-      onComplete: () async {
-        await service.setFeatureOnboarded('alarm');
+      ref: ref,
+      permissionKeys: PermissionKeys.basicAlarmPermissions,
+      featureName: 'alarm',
+      permissionStepsGetter: (service) => service.basicAlarmPermissionSteps,
+      onPermissionGranted: (ref) {
+        ref.invalidate(hasAllAlarmPermissionsProvider);
+        ref.invalidate(alarmPermissionOnboardingCompletedProvider);
+        ref.invalidate(alarmPermissionsSnapshotProvider);
       },
       dismissible: true, // Allow skip per FR-006
     );
-
-    if (granted == true) {
-      // Refresh providers after successful completion
-      ref.invalidate(hasAllAlarmPermissionsProvider);
-      ref.invalidate(alarmPermissionOnboardingCompletedProvider);
-      ref.invalidate(alarmPermissionsSnapshotProvider);
-    }
   }
 
   /// Build alarms list
@@ -353,10 +324,8 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
               // If no alarms and banner is showing, show minimal empty state
               if (children.isEmpty) {
                 return const Center(
-                  child: Text(
-                    'No alarms yet\nTap + to create your first alarm',
-                    style: TextStyle(fontSize: 18),
-                    textAlign: TextAlign.center,
+                  child: EmptyStateWidget(
+                    message: 'No alarms yet\nTap + to create your first alarm',
                   ),
                 );
               } else {
@@ -364,10 +333,8 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
                 children.add(
                   const Expanded(
                     child: Center(
-                      child: Text(
-                        'No alarms yet\nTap + to create your first alarm',
-                        style: TextStyle(fontSize: 18),
-                        textAlign: TextAlign.center,
+                      child: EmptyStateWidget(
+                        message: 'No alarms yet\nTap + to create your first alarm',
                       ),
                     ),
                   ),
@@ -385,7 +352,7 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
               children.add(
                 AlarmCard(
                   alarm: alarm,
-                  onTap: () => context.push('/alarms/edit/${alarm.id}'),
+                  onTap: () => _onAlarmTap(context, alarm),
                   onToggle: (enabled) =>
                       _toggleAlarm(context, alarm, enabled),
                   onDuplicate: () => _duplicateAlarm(context, alarm),

@@ -177,18 +177,12 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
   Future<void> handleTryOut(BuildContext sheetContext) async {
     final requirement = buildRequirement();
     if (requirement == null) {
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('${mission.title} preview not yet implemented')),
-      );
+      showSnackBar(context, '${mission.title} preview not yet implemented');
       return;
     }
 
     if (onTryOut == null) {
-      showReplacingSnackBar(
-        context,
-        const SnackBar(content: Text('Preview not available right now')),
-      );
+      showSnackBar(context, 'Preview not available right now');
       return;
     }
 
@@ -199,10 +193,7 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
   void handleSave(BuildContext sheetContext) {
     final requirement = buildRequirement();
     if (requirement == null) {
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('${mission.title} mission not yet available')),
-      );
+      showSnackBar(context, '${mission.title} mission not yet available');
       return;
     }
 

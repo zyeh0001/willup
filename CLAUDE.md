@@ -270,7 +270,7 @@ WillUp has **two main features** with distinct user flows:
   - Strict mode warning (if applicable): Icon + red text "Strict mode — cannot be paused or stopped"
   - "Start" button (primary) and "Cancel" button (secondary)
   - Compact, calm design with reduced spacing
-  - Prevents starting if a session is already active (shows snackbar: "A session is already active")
+  - Prevents starting if An active session is already running. active (shows snackbar: "An active session is already running. active")
 - **Create/Edit Mode**: User can edit a default mode, and create/edit a custom mode:
   1. Name - prefilled based on type selection:
      - "Sleep" for Sleep mode (read-only for default mode)
@@ -295,7 +295,7 @@ WillUp has **two main features** with distinct user flows:
 **Mode Activation Flows**:
 - **Scheduled Mode Flow**: Time matches schedule → notification fires → user clicks notification → in-mode screen appears
 - **Manual Start Flow**: User taps mode card → confirmation modal appears → user confirms → in-mode screen appears immediately
-- **Active Session Conflict**: If session already active, tapping another mode card shows snackbar "A session is already active" (does not show confirmation modal)
+- **Active Session Conflict**: If session already active, tapping another mode card shows snackbar "An active session is already running. active" (does not show confirmation modal)
 - **Using Phone During Mode**: User can still use phone, but blocked apps trigger in-mode screen overlay to prevent access
 
 **Models**:
@@ -401,7 +401,7 @@ WillUp has **two main features** with distinct user flows:
 11. **Modes support both scheduling and timer-only** - Scheduled modes fire notifications at set times, timer-only modes can only be started manually via card tap
 12. **Tap-to-start mode cards** - Tapping any mode card shows confirmation modal then starts the mode; no Quick Start section needed
 13. **Confirmation modal design** - Compact, calm modal showing duration + end time on one line, soft red warning for strict mode, "Start" and "Cancel" buttons
-14. **Active session protection** - If a mode session is already active, tapping another card shows snackbar "A session is already active" instead of confirmation modal
+14. **Active session protection** - If a mode session is already active, tapping another card shows snackbar "An active session is already running. active" instead of confirmation modal
 15. **Three-dot menu access** - Edit and Delete actions moved to PopupMenuButton on each card; default modes (Sleep, Focus) show only Edit, custom modes show Edit + Delete
 16. **Default mode name protection** - Sleep and Focus modes cannot have their names changed in settings (read-only field)
 17. **Schedule display logic** - MTWTFSS day indicators and time only shown when schedule is enabled; completely hidden when disabled

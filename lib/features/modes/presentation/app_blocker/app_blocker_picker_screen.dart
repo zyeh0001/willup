@@ -335,12 +335,7 @@ class _AppBlockerPickerScreenState
     AppBlockerController controller,
   ) async {
     if (state.settings.enabled && state.settings.blockedTargets.isEmpty) {
-      showReplacingSnackBar(
-        context,
-        const SnackBar(
-          content: Text('Add at least one app or website before saving.'),
-        ),
-      );
+      showSnackBar(context, 'Add at least one app or website before saving.');
       return;
     }
     await controller.save();

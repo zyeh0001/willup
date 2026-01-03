@@ -446,14 +446,19 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
   // Main selection screen: Alarm tone / Your Music (only for alarm type)
   Widget _buildMainSelection(BuildContext context) {
     final theme = Theme.of(context);
+    final screenHeight = MediaQuery.of(context).size.height;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: screenHeight * 0.6, // Limit to 60% of screen height
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // Title
             Text(
               widget.title ?? 'Select Sound',
@@ -506,6 +511,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -513,14 +519,19 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
   Widget _buildSoundList(BuildContext context) {
     final theme = Theme.of(context);
     final isWhiteNoise = widget.type == SoundPickerType.whiteNoise;
+    final screenHeight = MediaQuery.of(context).size.height;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: screenHeight * 0.6, // Limit to 60% of screen height
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // Title
             Text(
               widget.title ?? (isWhiteNoise ? 'White Noise' : 'Alarm Tones'),
@@ -707,6 +718,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           ],
         ),
       ),
+    ),
     );
   }
 }

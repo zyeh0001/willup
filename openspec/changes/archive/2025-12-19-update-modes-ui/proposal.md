@@ -87,7 +87,7 @@ This change does NOT affect:
 
 ### Active Session Conflict Behavior
 When a mode session is already active and user taps another mode card:
-- Show snackbar: "A session is already active"
+- Show snackbar: "An active session is already running. active"
 - Prevent starting new mode
 - Keep current behavior unchanged
 

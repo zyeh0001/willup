@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_display_formatter.dart';
 import 'package:willup/shared/app_strings.dart';
+import 'package:willup/shared/widgets/confirmation_dialog.dart';
 
 enum ModeConfirmationVariant {
   quickStart,
@@ -10,47 +11,27 @@ enum ModeConfirmationVariant {
   conflictStrict,
 }
 
-class ModeStartConfirmationDialog extends StatelessWidget {
-  const ModeStartConfirmationDialog({
-    super.key,
-    required this.mode,
-    required this.variant,
-    this.activeModeName,
-  });
-
-  final Mode mode;
-  final ModeConfirmationVariant variant;
-  final String? activeModeName;
-
+/// Helper class for showing mode start confirmation dialogs
+/// Now uses the shared confirmation dialog underneath
+class ModeStartConfirmationDialog {
   static Future<bool?> show({
     required BuildContext context,
     required Mode mode,
     required ModeConfirmationVariant variant,
     String? activeModeName,
   }) {
-    return showDialog<bool>(
-      context: context,
-      builder: (_) => ModeStartConfirmationDialog(
-        mode: mode,
-        variant: variant,
-        activeModeName: activeModeName,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
     final bool conflictNonStrict =
         variant == ModeConfirmationVariant.conflictNonStrict;
     final bool conflictStrict =
         variant == ModeConfirmationVariant.conflictStrict;
 
     final durationText = formatModeDuration(mode.duration);
-    final title = _title(conflictNonStrict, conflictStrict);
+    final title = _getTitle(mode, conflictNonStrict, conflictStrict);
 
-    // For quick start, build enhanced content with duration and end time
-    final Widget content;
+    // Build content based on variant
+    final dynamic content;
     if (variant == ModeConfirmationVariant.quickStart) {
+      // Build custom widget for quick start with duration, end time, and strict mode warning
       final now = DateTime.now();
       final endTime = now.add(mode.duration);
       final endTimeText = _formatEndTime(endTime);
@@ -64,15 +45,15 @@ class ModeStartConfirmationDialog extends StatelessWidget {
             '$durationText \u2022 Ends at $endTimeText',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
-          // Simplified strict mode warning (icon + softer colored text, no background)
+          // Simplified strict mode warning (icon + softer colored text)
           if (mode.strictMode) ...[
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
+                const Icon(
                   Icons.warning_rounded,
-                  color: const Color(0xFFE57373), // Softer red
+                  color: Color(0xFFE57373), // Softer red
                   size: 16,
                 ),
                 const SizedBox(width: 6),
@@ -92,31 +73,28 @@ class ModeStartConfirmationDialog extends StatelessWidget {
         ],
       );
     } else {
-      final body = _body(durationText, conflictNonStrict, conflictStrict);
-      content = Text(body);
+      // Use simple text message for other variants
+      content = _getBody(
+        mode,
+        durationText,
+        conflictNonStrict,
+        conflictStrict,
+        activeModeName,
+      );
     }
 
-    return AlertDialog(
-      title: Text(title),
-      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-      contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-      content: content,
-      actions: [
-        if (!conflictStrict)
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(_secondaryLabel(conflictNonStrict)),
-          ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(_primaryLabel(conflictNonStrict, conflictStrict)),
-        ),
-      ],
+    return showConfirmationDialog(
+      context: context,
+      title: title,
+      content: content is Widget ? content : null,
+      message: content is String ? content : null,
+      confirmText: _getPrimaryLabel(conflictNonStrict, conflictStrict),
+      cancelText: _getSecondaryLabel(variant, conflictNonStrict),
+      showCancelButton: !conflictStrict,
     );
   }
 
-  String _formatEndTime(DateTime dateTime) {
+  static String _formatEndTime(DateTime dateTime) {
     final hour = dateTime.hour;
     final minute = dateTime.minute;
     final period = hour >= 12 ? 'PM' : 'AM';
@@ -125,7 +103,11 @@ class ModeStartConfirmationDialog extends StatelessWidget {
     return '$hour12:$minuteStr $period';
   }
 
-  String _title(bool conflictNonStrict, bool conflictStrict) {
+  static String _getTitle(
+    Mode mode,
+    bool conflictNonStrict,
+    bool conflictStrict,
+  ) {
     if (conflictStrict) {
       return AppStrings.conflictStrictTitle;
     }
@@ -135,10 +117,12 @@ class ModeStartConfirmationDialog extends StatelessWidget {
     return AppStrings.modeStartTitle(mode.name);
   }
 
-  String _body(
+  static String _getBody(
+    Mode mode,
     String durationText,
     bool conflictNonStrict,
     bool conflictStrict,
+    String? activeModeName,
   ) {
     if (conflictStrict) {
       return AppStrings.conflictStrictBody;
@@ -152,7 +136,7 @@ class ModeStartConfirmationDialog extends StatelessWidget {
     return AppStrings.modeStartBody(durationText, mode.strictMode);
   }
 
-  String _primaryLabel(bool conflictNonStrict, bool conflictStrict) {
+  static String _getPrimaryLabel(bool conflictNonStrict, bool conflictStrict) {
     if (conflictStrict) {
       return AppStrings.ok;
     }
@@ -162,7 +146,10 @@ class ModeStartConfirmationDialog extends StatelessWidget {
     return AppStrings.start;
   }
 
-  String _secondaryLabel(bool conflictNonStrict) {
+  static String _getSecondaryLabel(
+    ModeConfirmationVariant variant,
+    bool conflictNonStrict,
+  ) {
     if (variant == ModeConfirmationVariant.quickStart) {
       return AppStrings.cancel;
     }

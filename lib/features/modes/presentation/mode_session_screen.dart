@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/block_attempt_log.dart';
@@ -11,6 +10,7 @@ import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
 import 'package:willup/features/modes/presentation/widgets/white_noise_control_card.dart';
+import 'package:willup/shared/utils/duration_formatter.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
@@ -49,7 +49,6 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
   Timer? _ticker;
   AppLifecycleListener? _lifecycleListener;
   bool? _previouslyActive;
-  String? _lastModeName;
 
   @override
   void initState() {
@@ -79,19 +78,13 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
     final bool hasActiveSession = state.isActive && mode != null;
     final Duration remaining = state.remaining;
 
-    // Track mode name when active
-    if (mode != null) {
-      _lastModeName = mode.name;
-    }
-
     // Detect when session ends naturally (was active, now inactive)
     if (_previouslyActive == true && !hasActiveSession) {
-      // Session just ended - navigate back to modes and show notification
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Session just ended - navigate back to modes
+      // (notification is sent by ModeSessionController)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final modeName = _lastModeName ?? 'Mode';
         context.go('/modes');
-        await _showModeFinishedNotification(modeName);
       });
     }
     _previouslyActive = hasActiveSession;
@@ -170,38 +163,6 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         .read(whiteNoisePlaybackControllerProvider.notifier)
         .handleLifecycleChange(state);
   }
-
-  Future<void> _showModeFinishedNotification(String modeName) async {
-    final notifications = FlutterLocalNotificationsPlugin();
-
-    const androidDetails = AndroidNotificationDetails(
-      'mode_completion',
-      'Mode Completion',
-      channelDescription: 'Notifications for mode completion',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    const notificationDetails = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    await notifications.show(
-      modeName.hashCode, // unique notification id based on mode name
-      'Mode finished',
-      '$modeName finished',
-      notificationDetails,
-    );
-  }
 }
 
 class _ActiveSessionView extends ConsumerWidget {
@@ -270,7 +231,7 @@ class _ActiveSessionView extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      _formatDuration(remaining),
+                      DurationFormatter.formatTimer(remaining),
                       style: theme.textTheme.displaySmall?.copyWith(
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -334,42 +295,26 @@ class _ActiveSessionView extends ConsumerWidget {
                   final result = await notifier.toggleDoNotDisturb();
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
                   if (result == null) {
-                    showReplacingSnackBar(
+                    showSnackBar(
                       context,
-                      const SnackBar(
-                        content: Text(
-                          'Do Not Disturb not supported on this device.',
-                        ),
-                        duration: Duration(seconds: 2),
-                      ),
+                      'Do Not Disturb not supported on this device.',
                     );
                     return;
                   }
                   if (!result.accessGranted) {
-                    showReplacingSnackBar(
+                    showSnackBar(
                       context,
-                      SnackBar(
-                        content: const Text(
-                          'Grant Do Not Disturb access to manage this mode.',
-                        ),
-                        action: SnackBarAction(
-                          label: 'Settings',
-                          onPressed: () => notifier.openDoNotDisturbSettings(),
-                        ),
-                      ),
+                      'Grant Do Not Disturb access to manage this mode.',
+                      action: 'Settings',
+                      onActionPressed: () => notifier.openDoNotDisturbSettings(),
                     );
                     return;
                   }
-                  showReplacingSnackBar(
+                  showSnackBar(
                     context,
-                    SnackBar(
-                      content: Text(
-                        result.enabled
-                            ? 'Do Not Disturb enabled'
-                            : 'Do Not Disturb disabled',
-                      ),
-                      duration: const Duration(seconds: 2),
-                    ),
+                    result.enabled
+                        ? 'Do Not Disturb enabled'
+                        : 'Do Not Disturb disabled',
                   );
                 },
               ),
@@ -427,17 +372,6 @@ class _ActiveSessionView extends ConsumerWidget {
           ),
       ],
     );
-  }
-
-  String _formatDuration(Duration duration) {
-    final Duration target = duration.isNegative ? Duration.zero : duration;
-    final int hours = target.inHours;
-    final int minutes = target.inMinutes.remainder(60);
-    final int seconds = target.inSeconds.remainder(60);
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openWhiteNoisePicker({

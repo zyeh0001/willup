@@ -45,8 +45,8 @@
 
 - [x] Add card tap handler in `ModesPage`
   - [x] Create `_onModeCardTap(Mode mode)` method
-  - [x] Check if a session is already active using `modeSessionControllerProvider`
-  - [x] If session active: show snackbar "A session is already active" and return early
+  - [x] Check if An active session is already running. active using `modeSessionControllerProvider`
+  - [x] If session active: show snackbar "An active session is already running. active" and return early
   - [x] If no session: show `ModeStartConfirmationDialog` with `quickStart` variant
   - [x] Handle confirmation result (true = start, false = cancel)
   - [x] Reuse existing `_startMode()` logic on confirmation

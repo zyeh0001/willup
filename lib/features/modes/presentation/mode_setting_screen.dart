@@ -13,6 +13,8 @@ import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_picker_screen.dart';
 import 'package:willup/features/modes/presentation/mode_schedule_screen.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
+import 'package:willup/shared/utils/date_time_utils.dart';
+import 'package:willup/shared/utils/duration_formatter.dart';
 import 'package:willup/shared/widgets/option_card.dart';
 import 'package:willup/shared/widgets/name_field.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
@@ -23,6 +25,7 @@ import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/permissions/permission_provider.dart';
 import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
+import 'package:willup/features/modes/models/mode_permission_steps.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
@@ -84,12 +87,58 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       extra: ModeScheduleScreenArgs(schedule: _draft.schedule),
     );
     if (updated != null && mounted) {
+      // Request notification permission before enabling schedule
+      final granted = await _requestNotificationPermission();
+      if (!granted) {
+        if (mounted) {
+          showSnackBar(
+            context,
+            'Notification permission required for scheduled modes',
+          );
+        }
+        return;
+      }
       setState(() {
         _hasEdited = true;
         // Auto-enable schedule when user clicks "Save" (not back)
         _draft = _draft.copyWith(schedule: updated.copyWith(enabled: true));
       });
     }
+  }
+
+  /// Request notification permission for scheduled modes
+  /// Returns true if permission granted, false otherwise
+  Future<bool> _requestNotificationPermission() async {
+    final service = ref.read(permissionServiceProvider);
+
+    // Check if notification permission is already granted
+    final snapshot = await service.checkPermissions(
+      [PermissionKeys.alarmNotification],
+    );
+
+    if (snapshot.granted[PermissionKeys.alarmNotification] == true) {
+      return true;
+    }
+
+    if (!mounted) return false;
+
+    // Show permission wizard to request notification permission
+    final granted = await showPermissionWizard(
+      context: context,
+      steps: scheduledModePermissionSteps,
+      initialSnapshot: snapshot,
+      requestPermissions: (keys) async {
+        return await service.requestPermissions(keys);
+      },
+      loadPermissions: () async {
+        return await service.checkPermissions(
+          [PermissionKeys.alarmNotification],
+        );
+      },
+      dismissible: true,
+    );
+
+    return granted == true;
   }
 
   Future<void> _selectDuration() async {
@@ -117,7 +166,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     ),
                     child: Text(
                       'Duration',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: Theme.of(context).textTheme.titleLarge,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                   Expanded(
@@ -294,12 +344,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       return;
     }
     if (!granted) {
-      showReplacingSnackBar(
-        context,
-        const SnackBar(
-          content: Text('Grant App Blocker permissions before enabling.'),
-        ),
-      );
+      showSnackBar(context, 'Grant App Blocker permissions before enabling.');
       return;
     }
     setState(() {
@@ -417,16 +462,17 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       return;
     }
 
+    // Validate duration is not zero
+    if (_draft.duration.inMinutes <= 0) {
+      setState(() {
+        _errorMessage = 'Duration must be greater than zero.';
+      });
+      return;
+    }
+
     final allModes = await ModesRepository.instance.getAll();
 
     if (_draft.schedule.enabled) {
-      if (_draft.duration.inMinutes <= 0) {
-        setState(() {
-          _errorMessage =
-              'Duration must be greater than zero when schedule is enabled.';
-        });
-        return;
-      }
       final candidate = _draft.copyWith(name: trimmedName).toMode();
       if (_hasScheduleConflict(allModes, candidate)) {
         setState(() {
@@ -501,18 +547,6 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     return candidate;
   }
 
-  String _durationLabel(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    if (hours > 0) {
-      if (minutes == 0) {
-        return '${hours}h';
-      }
-      return '${hours}h ${minutes}m';
-    }
-    return '$minutes min';
-  }
-
   String _scheduleSubtitle() {
     if (!_draft.schedule.enabled) {
       return 'Disabled';
@@ -534,32 +568,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
       return '$dayLabel \u2022 $timeLabel';
     }
-    final dayLabels = schedule.days.map((day) => _dayLabel(day)).join(', ');
+    final dayLabels = schedule.days.map((day) => DateTimeUtils.getDayName(day, abbreviated: true)).join(', ');
     if (dayLabels.isEmpty) {
       return timeLabel;
     }
     return '$dayLabels \u2022 $timeLabel';
-  }
-
-  String _dayLabel(int day) {
-    switch (day) {
-      case 0:
-        return 'Sun';
-      case 1:
-        return 'Mon';
-      case 2:
-        return 'Tue';
-      case 3:
-        return 'Wed';
-      case 4:
-        return 'Thu';
-      case 5:
-        return 'Fri';
-      case 6:
-        return 'Sat';
-      default:
-        return 'Day';
-    }
   }
 
   /// Shows combined audio picker (white noise + external music) - matches sleep timer pattern
@@ -737,8 +750,18 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       title: 'Schedule',
                       subtitle: _scheduleSubtitle(),
                       onTap: () async {
-                        // If disabled, enable it; if already enabled, open editor
+                        // If disabled, request permission before enabling
                         if (!_draft.schedule.enabled) {
+                          final granted = await _requestNotificationPermission();
+                          if (!granted) {
+                            if (mounted) {
+                              showSnackBar(
+                                context,
+                                'Notification permission required for scheduled modes',
+                              );
+                            }
+                            return;
+                          }
                           setState(() {
                             _hasEdited = true;
                             _draft = _draft.copyWith(
@@ -755,6 +778,19 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           if (!mounted) {
                             return;
                           }
+                          // Request permission when enabling schedule
+                          if (value) {
+                            final granted = await _requestNotificationPermission();
+                            if (!granted) {
+                              if (mounted) {
+                                showSnackBar(
+                                  context,
+                                  'Notification permission required for scheduled modes',
+                                );
+                              }
+                              return;
+                            }
+                          }
                           setState(() {
                             _hasEdited = true;
                             _draft = _draft.copyWith(
@@ -769,7 +805,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     const SizedBox(height: 16),
                     OptionCard(
                       title: 'Duration',
-                      subtitle: _durationLabel(_draft.duration),
+                      subtitle: DurationFormatter.formatDuration(_draft.duration),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: _selectDuration,
                     ),

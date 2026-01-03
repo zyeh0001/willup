@@ -21,7 +21,7 @@ class _TestModeSessionController extends ModeSessionController {
   ModeSessionState build() => _initial;
 
   @override
-  Future<void> stop() async {
+  Future<void> stop({bool naturalEnd = false}) async {
     stopCalled = true;
   }
 }

@@ -46,21 +46,7 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (widget.selectionMode) {
-              Navigator.pop(context);
-            } else {
-              context.go('/alarms');
-            }
-          },
-        ),
-        title: Text(
-          widget.selectionMode ? 'Select a mission' : 'Choose a mission',
-        ),
-      ),
+      appBar: AppBar(title: Text('Missions')),
       body: SafeArea(child: _buildMissionsList(context)),
     );
   }
@@ -116,10 +102,7 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
     if (widget.selectionMode) {
       Navigator.pop(context, result);
     } else {
-      showReplacingSnackBar(
-        context,
-        SnackBar(content: Text('${mission.title} mission saved!')),
-      );
+      showSnackBar(context, '${mission.title} mission saved!');
     }
   }
 }

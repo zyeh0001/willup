@@ -56,9 +56,13 @@ class MissionOrchestrator {
   }
 
   /// Get the appropriate execution route for a given mission type
+  /// Returns different routes based on mission configuration to ensure unique paths
   String getMissionExecutionRoute(MissionRequirement mission) {
     return mission.when(
-      selfie: (_, _, _) => '/missions/execute/selfie',
+      selfie: (requireMirror, _, _) =>
+          requireMirror
+              ? '/missions/execute/selfie-mirror'
+              : '/missions/execute/selfie',
       shape: (_, _, _) => '/missions/execute/shape',
       shake: (_, _, _) => '/missions/execute/shake',
     );

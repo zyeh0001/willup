@@ -24,6 +24,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   late String _currentTime;
   Alarm? _cachedAlarm;
   bool _isResolvingAlarm = false;
+  bool _isNavigating = false;
 
   static const _alarmLoadTimeout = Duration(seconds: 2);
 
@@ -86,52 +87,71 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   // This enforces the mission-based alarm flow
 
   Future<void> _goToMissions() async {
-    final ringingAlarm = await _resolveCurrentAlarm();
-    if (!mounted) return;
+    // Prevent concurrent alarm resolution or navigation
+    if (_isResolvingAlarm || _isNavigating) {
+      debugPrint(
+        '⚠️ Alarm resolution or navigation already in progress, ignoring button press',
+      );
+      return;
+    }
 
-    if (ringingAlarm == null) {
-      if (mounted) {
-        showReplacingSnackBar(
-          context,
-          const SnackBar(
-            content: Text('Alarm data still loading, please try again.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
+    _isNavigating = true;
+    try {
+      final ringingAlarm = await _resolveCurrentAlarm();
+      if (!mounted) return;
+
+      if (ringingAlarm == null) {
+        if (mounted) {
+          showSnackBar(context, 'Alarm data still loading, please try again.');
+        }
+        return;
       }
-      return;
-    }
 
-    if (ringingAlarm.missions.isEmpty) {
+      if (ringingAlarm.missions.isEmpty) {
+        await _stopAlarmServiceSafely();
+        context.go('/missions');
+        return;
+      }
+
+      final orchestrator = MissionOrchestrator();
+      final firstMission = ringingAlarm.missions.first;
+      final missionRoute = orchestrator.getMissionExecutionRoute(firstMission);
+
+      _cachedAlarm = ringingAlarm;
       await _stopAlarmServiceSafely();
-      context.go('/missions');
-      return;
+
+      context.go(
+        missionRoute,
+        extra: {
+          'alarmId': ringingAlarm.id,
+          'missionRequirement': firstMission,
+          'missions': ringingAlarm.missions,
+          'missionIndex': 0,
+          'totalMissions': ringingAlarm.missions.length,
+        },
+      );
+    } finally {
+      if (mounted) {
+        _isNavigating = false;
+      }
     }
-
-    final orchestrator = MissionOrchestrator();
-    final firstMission = ringingAlarm.missions.first;
-    final missionRoute = orchestrator.getMissionExecutionRoute(firstMission);
-
-    _cachedAlarm = ringingAlarm;
-    await _stopAlarmServiceSafely();
-
-    context.go(
-      missionRoute,
-      extra: {
-        'alarmId': ringingAlarm.id,
-        'missionRequirement': firstMission,
-        'missions': ringingAlarm.missions,
-        'missionIndex': 0,
-        'totalMissions': ringingAlarm.missions.length,
-      },
-    );
   }
 
   Future<void> _snooze() async {
-    final ringingAlarm = await _resolveCurrentAlarm();
-    if (ringingAlarm == null || !ringingAlarm.snooze.enabled) {
+    // Prevent concurrent alarm resolution or navigation
+    if (_isResolvingAlarm || _isNavigating) {
+      debugPrint(
+        '⚠️ Alarm resolution or navigation already in progress, ignoring snooze',
+      );
       return;
     }
+
+    _isNavigating = true;
+    try {
+      final ringingAlarm = await _resolveCurrentAlarm();
+      if (ringingAlarm == null || !ringingAlarm.snooze.enabled) {
+        return;
+      }
 
     final remainingSnoozes =
         ringingAlarm.snooze.maxCount - ringingAlarm.currentSnoozeCount;
@@ -153,13 +173,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     context.go('/alarms');
 
     if (mounted) {
-      showReplacingSnackBar(
-        context,
-        SnackBar(
-          content: Text('Snoozed for $snoozeIntervalMinutes minutes'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      showSnackBar(context, 'Snoozed for $snoozeIntervalMinutes minutes');
     }
 
     final snoozeTime = DateTime.now().add(
@@ -196,42 +210,56 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       soundLoop = true;
     }
 
-    await NativeAlarmService.scheduleAlarm(
-      id: alarmId.hashCode,
-      dateTime: snoozeTime,
-      title: alarmLabel.isEmpty ? 'WillUp Alarm' : alarmLabel,
-      soundType: soundType,
-      soundUri: soundUri,
-      soundLoop: soundLoop,
-      extraLoud: extraLoud,
-      vibrationEnabled: vibrationEnabled,
-    );
+      await NativeAlarmService.scheduleAlarm(
+        id: alarmId.hashCode,
+        dateTime: snoozeTime,
+        title: alarmLabel.isEmpty ? 'WillUp Alarm' : alarmLabel,
+        soundType: soundType,
+        soundUri: soundUri,
+        soundLoop: soundLoop,
+        extraLoud: extraLoud,
+        vibrationEnabled: vibrationEnabled,
+      );
+    } finally {
+      if (mounted) {
+        _isNavigating = false;
+      }
+    }
   }
 
   Future<void> _dismissAlarmWithoutMissions() async {
-    final alarm = await _resolveCurrentAlarm();
-    if (alarm == null) return;
-
-    _cachedAlarm = null;
-    await _stopAlarmServiceSafely();
-
-    final updatedAlarm = alarm.copyWith(currentSnoozeCount: 0);
-    try {
-      await ref.read(alarmsProvider.notifier).upsert(updatedAlarm);
-    } catch (e) {
-      debugPrint('Failed to reschedule alarm after dismiss: $e');
+    // Prevent concurrent alarm resolution or navigation
+    if (_isResolvingAlarm || _isNavigating) {
+      debugPrint(
+        '⚠️ Alarm resolution or navigation already in progress, ignoring dismiss',
+      );
+      return;
     }
 
-    if (!mounted) return;
+    _isNavigating = true;
+    try {
+      final alarm = await _resolveCurrentAlarm();
+      if (alarm == null) return;
 
-    showReplacingSnackBar(
-      context,
-      const SnackBar(
-        content: Text('Alarm dismissed'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-    context.go('/alarms');
+      _cachedAlarm = null;
+      await _stopAlarmServiceSafely();
+
+      final updatedAlarm = alarm.copyWith(currentSnoozeCount: 0);
+      try {
+        await ref.read(alarmsProvider.notifier).upsert(updatedAlarm);
+      } catch (e) {
+        debugPrint('Failed to reschedule alarm after dismiss: $e');
+      }
+
+      if (!mounted) return;
+
+      showSnackBar(context, 'Alarm dismissed');
+      context.go('/alarms');
+    } finally {
+      if (mounted) {
+        _isNavigating = false;
+      }
+    }
   }
 
   Future<Alarm?> _resolveCurrentAlarm() async {
@@ -257,13 +285,32 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   Future<List<Alarm>> _loadAlarmsSnapshot() async {
     var asyncValue = ref.read(alarmsProvider);
     if (!asyncValue.hasValue || asyncValue.isLoading) {
-      await ref.read(alarmsProvider.notifier).refresh();
-      final deadline = DateTime.now().add(_alarmLoadTimeout);
-      while (ref.read(alarmsProvider).isLoading &&
-          DateTime.now().isBefore(deadline)) {
-        await Future.delayed(const Duration(milliseconds: 50));
+      try {
+        await ref.read(alarmsProvider.notifier).refresh();
+        final deadline = DateTime.now().add(_alarmLoadTimeout);
+        int attempts = 0;
+        const maxAttempts = 40; // 2 seconds / 50ms = 40 attempts
+
+        while (ref.read(alarmsProvider).isLoading &&
+            DateTime.now().isBefore(deadline) &&
+            attempts < maxAttempts) {
+          await Future.delayed(const Duration(milliseconds: 50));
+          attempts++;
+        }
+
+        if (attempts >= maxAttempts) {
+          debugPrint(
+            '⚠️ Alarms provider timeout after $attempts attempts (${_alarmLoadTimeout.inSeconds}s)',
+          );
+        }
+
+        asyncValue = ref.read(alarmsProvider);
+      } catch (e, stackTrace) {
+        debugPrint('❌ Error loading alarms snapshot: $e');
+        debugPrint('Stack trace: $stackTrace');
+        // Return current value even if refresh failed
+        asyncValue = ref.read(alarmsProvider);
       }
-      asyncValue = ref.read(alarmsProvider);
     }
 
     return asyncValue.value ?? const [];
@@ -287,13 +334,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     if (match == null) {
       await _stopAlarmServiceSafely();
       if (!mounted) return;
-      showReplacingSnackBar(
-        context,
-        const SnackBar(
-          content: Text('Alarm ended, returning to alarms.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      showSnackBar(context, 'Alarm ended, returning to alarms.');
       context.go('/alarms');
       return;
     }
@@ -364,177 +405,199 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                 horizontal: 32.0,
                 vertical: 24.0,
               ),
-              child: Column(
-                children: [
-                  const SizedBox(height: 20),
-
-                  // Alarm Ringing Icon - Animated
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.0, end: 1.0),
-                    duration: const Duration(milliseconds: 800),
-                    builder: (context, value, child) {
-                      return Transform.scale(
-                        scale: 0.8 + (value * 0.2),
-                        child: Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colorScheme.primary.withValues(alpha: 0.2),
-                          ),
-                          child: Icon(
-                            Icons.alarm,
-                            size: 64,
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  // Funny / Motivational Quote - Larger and more prominent
-                  Text(
-                    _selectedQuote,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: colorScheme.onSurface.withValues(alpha: 0.85),
-                      fontSize: 22,
-                      fontStyle: FontStyle.italic,
-                      fontWeight: FontWeight.w500,
-                      height: 1.4,
-                    ),
-                  ),
-
-                  const Spacer(flex: 2),
-
-                  // Current Time - Large and centered with smaller AM/PM
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _currentTime.substring(
-                          0,
-                          _currentTime.length - 3,
-                        ), // Time without AM/PM
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontSize: 96,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 2,
-                          height: 1.0,
-                        ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
                       ),
-                      const SizedBox(width: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _currentTime.substring(
-                            _currentTime.length - 2,
-                          ), // AM/PM
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: colorScheme.onSurface.withValues(alpha: 0.8),
-                            fontSize: 24,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 20),
 
-                  // Weather - Small icon and temperature
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text('☁️', style: TextStyle(fontSize: 20)),
-                      const SizedBox(width: 8),
-                      Text(
-                        '21°C', // TODO: Get actual weather data
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurface.withValues(alpha: 0.6),
-                          fontSize: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const Spacer(flex: 2),
-
-                  // Action Buttons - Mission and optional Snooze
-                  Row(
-                    children: [
-                      // Mission Button (Success color)
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: _isResolvingAlarm
-                              ? null
-                              : hasMissions
-                                  ? _goToMissions
-                                  : _dismissAlarmWithoutMissions,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(
-                              0xFF22946E,
-                            ), // AppColors.success
-                            foregroundColor:
-                                Colors.white, // AppColors.onSuccess
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            textStyle: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          child: _isResolvingAlarm
-                              ? Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: const [
-                                    SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
+                            // Alarm Ringing Icon - Animated
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0.0, end: 1.0),
+                              duration: const Duration(milliseconds: 800),
+                              builder: (context, value, child) {
+                                return Transform.scale(
+                                  scale: 0.8 + (value * 0.2),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(20),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: colorScheme.primary.withValues(
+                                        alpha: 0.2,
                                       ),
                                     ),
-                                    SizedBox(width: 12),
-                                    Text('Loading...'),
-                                  ],
-                                )
-                              : Text(missionButtonLabel),
-                        ),
-                      ),
+                                    child: Icon(
+                                      Icons.alarm,
+                                      size: 64,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
 
-                      // Snooze Button (only if enabled and not max count)
-                      if (snoozeEnabled && canSnooze) ...[
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _snooze,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF575757),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                            const SizedBox(height: 32),
+
+                            // Funny / Motivational Quote - Larger and more prominent
+                            Text(
+                              _selectedQuote,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color:
+                                    colorScheme.onSurface.withValues(alpha: 0.85),
+                                fontSize: 22,
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
                               ),
                             ),
-                            label: const Text('Snooze'),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
 
-                  const SizedBox(height: 24),
-                ],
+                            const Spacer(flex: 2),
+
+                            // Current Time - Large and centered with smaller AM/PM
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _currentTime.substring(
+                                    0,
+                                    _currentTime.length - 3,
+                                  ), // Time without AM/PM
+                                  style: theme.textTheme.displayLarge?.copyWith(
+                                    color: colorScheme.onSurface,
+                                    fontSize: 96,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 2,
+                                    height: 1.0,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    _currentTime.substring(
+                                      _currentTime.length - 2,
+                                    ), // AM/PM
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      color: colorScheme.onSurface
+                                          .withValues(alpha: 0.8),
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Weather - Small icon and temperature
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text('☁️', style: TextStyle(fontSize: 20)),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '21°C', // TODO: Get actual weather data
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colorScheme.onSurface
+                                        .withValues(alpha: 0.6),
+                                    fontSize: 18,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const Spacer(flex: 2),
+
+                            // Action Buttons - Mission and optional Snooze
+                            Row(
+                              children: [
+                                // Mission Button (Success color)
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: _isResolvingAlarm
+                                        ? null
+                                        : hasMissions
+                                            ? _goToMissions
+                                            : _dismissAlarmWithoutMissions,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(
+                                        0xFF22946E,
+                                      ), // AppColors.success
+                                      foregroundColor:
+                                          Colors.white, // AppColors.onSuccess
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 16,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      textStyle: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    child: _isResolvingAlarm
+                                        ? Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: const [
+                                              SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              SizedBox(width: 12),
+                                              Text('Loading...'),
+                                            ],
+                                          )
+                                        : Text(missionButtonLabel),
+                                  ),
+                                ),
+
+                                // Snooze Button (only if enabled and not max count)
+                                if (snoozeEnabled && canSnooze) ...[
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: _snooze,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF575757),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        textStyle: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      label: const Text('Snooze'),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+
+                            const SizedBox(height: 24),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
