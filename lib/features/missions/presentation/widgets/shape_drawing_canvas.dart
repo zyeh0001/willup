@@ -180,19 +180,35 @@ class _StrokePainter extends CustomPainter {
     }
   }
 
-  void _drawCircleGuide(Canvas canvas, Offset center, double scale, Paint paint) {
+  void _drawCircleGuide(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Paint paint,
+  ) {
     // Circle with radius 0.5 in normalized space
     final radius = scale * 0.5;
     canvas.drawCircle(center, radius, paint);
   }
 
-  void _drawTriangleGuide(Canvas canvas, Offset center, double scale, Paint paint) {
+  void _drawTriangleGuide(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Paint paint,
+  ) {
     // Equilateral triangle vertices (matching validator)
     const radius = 0.5;
     final vertices = [
       Offset(0, radius), // Top
-      Offset(-radius * sin(pi * 2 / 3), radius * cos(pi * 2 / 3)), // Bottom left
-      Offset(radius * sin(pi * 2 / 3), radius * cos(pi * 2 / 3)), // Bottom right
+      Offset(
+        -radius * sin(pi * 2 / 3),
+        radius * cos(pi * 2 / 3),
+      ), // Bottom left
+      Offset(
+        radius * sin(pi * 2 / 3),
+        radius * cos(pi * 2 / 3),
+      ), // Bottom right
     ];
 
     // Scale and translate to canvas space
@@ -213,7 +229,12 @@ class _StrokePainter extends CustomPainter {
     canvas.drawPath(path, paint);
   }
 
-  void _drawSquareGuide(Canvas canvas, Offset center, double scale, Paint paint) {
+  void _drawSquareGuide(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Paint paint,
+  ) {
     // Square vertices (matching validator) - inscribed in circle of radius 0.5
     const halfSize = 0.354; // 0.5 / sqrt(2)
     final vertices = [
@@ -244,7 +265,11 @@ class _StrokePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _StrokePainter oldDelegate) {
-    // Always repaint to ensure real-time drawing feedback
-    return true;
+    // Repaint only if points, colors, or target shape changed
+    return points != oldDelegate.points ||
+        strokeColor != oldDelegate.strokeColor ||
+        guideColor != oldDelegate.guideColor ||
+        targetShape != oldDelegate.targetShape ||
+        strokeWidth != oldDelegate.strokeWidth;
   }
 }
