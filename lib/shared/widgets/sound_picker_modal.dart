@@ -498,9 +498,8 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                 if (_selectedSound != null) {
                   if (widget.autoApply) {
                     widget.onChanged?.call(_resultForSound(_selectedSound!));
-                    if (mounted) {
-                      Navigator.of(context).pop();
-                    }
+                    if (!context.mounted) return;
+                    Navigator.of(context).pop();
                   } else {
                     _onSave();
                   }

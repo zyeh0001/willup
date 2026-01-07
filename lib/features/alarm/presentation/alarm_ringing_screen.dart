@@ -109,6 +109,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
       if (ringingAlarm.missions.isEmpty) {
         await _stopAlarmServiceSafely();
+        if (!mounted) return;
         context.go('/missions');
         return;
       }
@@ -119,6 +120,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
       _cachedAlarm = ringingAlarm;
       await _stopAlarmServiceSafely();
+      if (!mounted) return;
 
       context.go(
         missionRoute,

@@ -293,6 +293,7 @@ class _ActiveSessionView extends ConsumerWidget {
                     modeSessionControllerProvider.notifier,
                   );
                   final result = await notifier.toggleDoNotDisturb();
+                  if (!context.mounted) return;
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
                   if (result == null) {
                     showSnackBar(

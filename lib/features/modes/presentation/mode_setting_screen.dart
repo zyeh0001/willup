@@ -754,12 +754,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         if (!_draft.schedule.enabled) {
                           final granted = await _requestNotificationPermission();
                           if (!granted) {
-                            if (mounted) {
-                              showSnackBar(
-                                context,
-                                'Notification permission required for scheduled modes',
-                              );
-                            }
+                            if (!context.mounted) return;
+                            showSnackBar(
+                              context,
+                              'Notification permission required for scheduled modes',
+                            );
                             return;
                           }
                           setState(() {
@@ -782,12 +781,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           if (value) {
                             final granted = await _requestNotificationPermission();
                             if (!granted) {
-                              if (mounted) {
-                                showSnackBar(
-                                  context,
-                                  'Notification permission required for scheduled modes',
-                                );
-                              }
+                              if (!context.mounted) return;
+                              showSnackBar(
+                                context,
+                                'Notification permission required for scheduled modes',
+                              );
                               return;
                             }
                           }

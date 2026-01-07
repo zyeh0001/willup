@@ -279,6 +279,7 @@ class SleepTimerPage extends ConsumerWidget {
 
     final hasPermission = await mediaController.hasNotificationPermission();
     if (hasPermission) return;
+    if (!context.mounted) return;
 
     await showDialog<void>(
       context: context,
