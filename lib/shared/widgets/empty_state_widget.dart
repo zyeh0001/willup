@@ -22,11 +22,7 @@ class EmptyStateWidget extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[
-            Icon(
-              icon,
-              size: iconSize,
-              color: Colors.grey,
-            ),
+            Icon(icon, size: iconSize, color: Colors.grey),
             const SizedBox(height: 16),
           ],
           Text(

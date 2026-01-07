@@ -50,14 +50,14 @@ class _TimePickerModalState extends State<TimePickerModal> {
     // Initialize scroll controllers with infinite scroll offset
     // Use a large offset to enable scrolling in both directions
     _hourController = FixedExtentScrollController(
-      initialItem: _selectedHour - 1 + 1200, // Add offset for bidirectional scrolling
+      initialItem:
+          _selectedHour - 1 + 1200, // Add offset for bidirectional scrolling
     );
     _minuteController = FixedExtentScrollController(
-      initialItem: _selectedMinute + 1200, // Add offset for bidirectional scrolling
+      initialItem:
+          _selectedMinute + 1200, // Add offset for bidirectional scrolling
     );
-    _amPmController = FixedExtentScrollController(
-      initialItem: _isAM ? 0 : 1,
-    );
+    _amPmController = FixedExtentScrollController(initialItem: _isAM ? 0 : 1);
   }
 
   @override

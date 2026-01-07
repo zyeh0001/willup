@@ -35,8 +35,7 @@ class SleepTimerPersistenceService {
       return null;
     }
     try {
-      final Map<String, dynamic> data =
-          jsonDecode(raw) as Map<String, dynamic>;
+      final Map<String, dynamic> data = jsonDecode(raw) as Map<String, dynamic>;
       return SleepTimer.fromJson(data);
     } catch (_) {
       await clear();

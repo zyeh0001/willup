@@ -36,10 +36,7 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     });
   }
 
-  Future<void> _deleteAlarm(
-    BuildContext context,
-    Alarm alarm,
-  ) async {
+  Future<void> _deleteAlarm(BuildContext context, Alarm alarm) async {
     final hasLabel = alarm.label.trim().isNotEmpty;
     final confirmed = await showConfirmationDialog(
       context: context,
@@ -70,10 +67,7 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     }
   }
 
-  Future<void> _duplicateAlarm(
-    BuildContext context,
-    Alarm alarm,
-  ) async {
+  Future<void> _duplicateAlarm(BuildContext context, Alarm alarm) async {
     try {
       // Create a duplicate with a new ID and current timestamps
       final duplicatedAlarm = alarm.copyWith(
@@ -148,8 +142,9 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
   Widget build(BuildContext context) {
     final alarmsAsync = ref.watch(alarmsProvider);
     final permissionsAsync = ref.watch(hasAllAlarmPermissionsProvider);
-    final onboardingCompletedAsync =
-        ref.watch(alarmPermissionOnboardingCompletedProvider);
+    final onboardingCompletedAsync = ref.watch(
+      alarmPermissionOnboardingCompletedProvider,
+    );
     final hasFullScreenPermission = ref.watch(hasFullScreenPermissionProvider);
 
     // Determine if we should show FAB (only when showing alarms list)
@@ -159,9 +154,7 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alarms'),
-      ),
+      appBar: AppBar(title: const Text('Alarms')),
       body: SafeArea(
         child: permissionsAsync.when(
           data: (hasAllPermissions) {
@@ -208,8 +201,9 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
   Future<void> _onCreateAlarmTap(BuildContext context) async {
     if (!context.mounted) return;
 
-    final hasAllPermissions =
-        await ref.read(hasAllAlarmPermissionsProvider.future);
+    final hasAllPermissions = await ref.read(
+      hasAllAlarmPermissionsProvider.future,
+    );
 
     if (!hasAllPermissions) {
       if (!context.mounted) return;
@@ -297,103 +291,102 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     bool hasFullScreenPermission,
   ) {
     return alarmsAsync.when(
-          data: (alarms) {
-            // Build the list of widgets
-            final List<Widget> children = [];
+      data: (alarms) {
+        // Build the list of widgets
+        final List<Widget> children = [];
 
-            // Add permission banner if missing (TODO: Remove when onboarding implemented)
-            if (!hasFullScreenPermission) {
-              children.add(
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: FullScreenPermissionBanner(
-                    onRequestPermission: () async {
-                      final service = ref.read(fullScreenPermissionServiceProvider);
-                      await service.requestFullScreenPermission();
-                      // Re-check permission after returning from settings
-                      final hasPermission = await service.checkFullScreenPermission();
-                      ref.read(hasFullScreenPermissionProvider.notifier).update(hasPermission);
-                    },
-                  ),
-                ),
-              );
-            }
+        // Add permission banner if missing (TODO: Remove when onboarding implemented)
+        if (!hasFullScreenPermission) {
+          children.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: FullScreenPermissionBanner(
+                onRequestPermission: () async {
+                  final service = ref.read(fullScreenPermissionServiceProvider);
+                  await service.requestFullScreenPermission();
+                  // Re-check permission after returning from settings
+                  final hasPermission = await service
+                      .checkFullScreenPermission();
+                  ref
+                      .read(hasFullScreenPermissionProvider.notifier)
+                      .update(hasPermission);
+                },
+              ),
+            ),
+          );
+        }
 
-            // Add alarm cards
-            if (alarms.isEmpty) {
-              // If no alarms and banner is showing, show minimal empty state
-              if (children.isEmpty) {
-                return const Center(
+        // Add alarm cards
+        if (alarms.isEmpty) {
+          // If no alarms and banner is showing, show minimal empty state
+          if (children.isEmpty) {
+            return const Center(
+              child: EmptyStateWidget(
+                message: 'No alarms yet\nTap + to create your first alarm',
+              ),
+            );
+          } else {
+            // Banner is showing, add empty state below it
+            children.add(
+              const Expanded(
+                child: Center(
                   child: EmptyStateWidget(
                     message: 'No alarms yet\nTap + to create your first alarm',
                   ),
-                );
-              } else {
-                // Banner is showing, add empty state below it
-                children.add(
-                  const Expanded(
-                    child: Center(
-                      child: EmptyStateWidget(
-                        message: 'No alarms yet\nTap + to create your first alarm',
-                      ),
-                    ),
-                  ),
-                );
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: children),
-                );
-              }
-            }
-
-            // Add alarm cards to children
-            for (var i = 0; i < alarms.length; i++) {
-              final alarm = alarms[i];
-              children.add(
-                AlarmCard(
-                  alarm: alarm,
-                  onTap: () => _onAlarmTap(context, alarm),
-                  onToggle: (enabled) =>
-                      _toggleAlarm(context, alarm, enabled),
-                  onDuplicate: () => _duplicateAlarm(context, alarm),
-                  onDelete: () => _deleteAlarm(context, alarm),
                 ),
-              );
-              if (i < alarms.length - 1) {
-                children.add(const SizedBox(height: 12));
-              }
-            }
-
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: children,
+              ),
             );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) => Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                const SizedBox(height: 16),
-                Text(
-                  'Error loading alarms',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  error.toString(),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => ref.read(alarmsProvider.notifier).refresh(),
-                  child: const Text('Retry'),
-                ),
-              ],
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(children: children),
+            );
+          }
+        }
+
+        // Add alarm cards to children
+        for (var i = 0; i < alarms.length; i++) {
+          final alarm = alarms[i];
+          children.add(
+            AlarmCard(
+              alarm: alarm,
+              onTap: () => _onAlarmTap(context, alarm),
+              onToggle: (enabled) => _toggleAlarm(context, alarm, enabled),
+              onDuplicate: () => _duplicateAlarm(context, alarm),
+              onDelete: () => _deleteAlarm(context, alarm),
             ),
-          ),
-        );
+          );
+          if (i < alarms.length - 1) {
+            children.add(const SizedBox(height: 12));
+          }
+        }
+
+        return ListView(padding: const EdgeInsets.all(16), children: children);
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) => Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: Colors.red),
+            const SizedBox(height: 16),
+            Text(
+              'Error loading alarms',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error.toString(),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => ref.read(alarmsProvider.notifier).refresh(),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

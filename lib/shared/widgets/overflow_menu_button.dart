@@ -33,13 +33,11 @@ class OverflowMenuButton extends StatelessWidget {
 
     return PopupMenuButton<String>(
       onSelected: onSelected,
-      color: backgroundColor ??
-          Theme.of(context).colorScheme.surfaceContainerHigh,
+      color:
+          backgroundColor ?? Theme.of(context).colorScheme.surfaceContainerHigh,
       elevation: 8,
       padding: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       itemBuilder: (context) => items.map((item) {
         return PopupMenuItem<String>(
           value: item.value,

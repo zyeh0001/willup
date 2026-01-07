@@ -567,7 +567,8 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
     final confirmed = await showConfirmationDialog(
       context: context,
       title: 'Skip Mission?',
-      message: "You've tried multiple times. Skip this drawing mission to move on?",
+      message:
+          "You've tried multiple times. Skip this drawing mission to move on?",
       confirmText: 'Skip',
       isDestructive: true,
     );

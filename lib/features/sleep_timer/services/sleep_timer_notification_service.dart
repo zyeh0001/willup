@@ -8,7 +8,8 @@ class SleepTimerNotificationService {
 
   static const String _channelId = 'sleep_timer_completion';
   static const String _channelName = 'Sleep Timer';
-  static const String _channelDescription = 'Notifications for sleep timer completion';
+  static const String _channelDescription =
+      'Notifications for sleep timer completion';
 
   static bool _initialized = false;
   static Future<void> Function(String route)? _navigationHandler;
@@ -17,7 +18,9 @@ class SleepTimerNotificationService {
   static Future<void> initialize() async {
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -91,14 +94,12 @@ class SleepTimerNotificationService {
 
     final bool? granted = await _notifications
         .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin>()
-        ?.requestPermissions(
-          alert: true,
-          badge: true,
-          sound: true,
-        );
+          IOSFlutterLocalNotificationsPlugin
+        >()
+        ?.requestPermissions(alert: true, badge: true, sound: true);
 
-    return granted ?? true; // Android doesn't need runtime permission for notifications
+    return granted ??
+        true; // Android doesn't need runtime permission for notifications
   }
 
   /// Registers a navigation handler to route on notification taps

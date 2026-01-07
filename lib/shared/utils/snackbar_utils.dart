@@ -16,10 +16,7 @@ SnackBar createSnackBar(
     content: Text(message),
     duration: duration,
     action: action != null && onActionPressed != null
-        ? SnackBarAction(
-            label: action,
-            onPressed: onActionPressed,
-          )
+        ? SnackBarAction(label: action, onPressed: onActionPressed)
         : null,
   );
 }

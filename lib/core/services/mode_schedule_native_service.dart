@@ -44,9 +44,8 @@ class ModeScheduleNativeService {
     if (!Platform.isAndroid) {
       return;
     }
-    await _channel.invokeMethod(
-      'dismissConfirmationNotification',
-      {'modeId': modeId},
-    );
+    await _channel.invokeMethod('dismissConfirmationNotification', {
+      'modeId': modeId,
+    });
   }
 }

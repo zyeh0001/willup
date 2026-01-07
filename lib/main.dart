@@ -199,34 +199,33 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<ModeSessionState>(
-      modeSessionControllerProvider,
-      (previous, next) {
-        final bool wasActive = previous?.isActive ?? false;
-        final bool isActive = next.isActive;
-        if (isActive && !wasActive) {
-          if (_pendingNavigations.any(
-            (nav) => nav.route.startsWith('/modes/confirm-start'),
-          )) {
-            return;
-          }
-          final String? current = _currentLocation();
-          if (current != null &&
-              current.startsWith('/modes/confirm-start')) {
-            return;
-          }
-          final String modeId = next.active!.modeId;
-          final uri = Uri(
-            path: '/modes/session',
-            queryParameters: <String, String>{
-              'modeId': modeId,
-              'source': 'resume',
-            },
-          );
-          _navigateToRoute(uri.toString());
+    ref.listen<ModeSessionState>(modeSessionControllerProvider, (
+      previous,
+      next,
+    ) {
+      final bool wasActive = previous?.isActive ?? false;
+      final bool isActive = next.isActive;
+      if (isActive && !wasActive) {
+        if (_pendingNavigations.any(
+          (nav) => nav.route.startsWith('/modes/confirm-start'),
+        )) {
+          return;
         }
-      },
-    );
+        final String? current = _currentLocation();
+        if (current != null && current.startsWith('/modes/confirm-start')) {
+          return;
+        }
+        final String modeId = next.active!.modeId;
+        final uri = Uri(
+          path: '/modes/session',
+          queryParameters: <String, String>{
+            'modeId': modeId,
+            'source': 'resume',
+          },
+        );
+        _navigateToRoute(uri.toString());
+      }
+    });
 
     return MaterialApp.router(
       title: 'WillUp',
@@ -250,16 +249,12 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   void _registerSleepTimerNotificationRouting() {
     if (_sleepTimerNotificationRegistered || !_routerReady) return;
 
-    SleepTimerNotificationService.registerNavigationHandler(
-      (route) async {
-        _navigateToRoute(route);
-      },
-    );
-    SleepTimerNotificationService.handleNotificationLaunch(
-      (route) async {
-        _navigateToRoute(route);
-      },
-    );
+    SleepTimerNotificationService.registerNavigationHandler((route) async {
+      _navigateToRoute(route);
+    });
+    SleepTimerNotificationService.handleNotificationLaunch((route) async {
+      _navigateToRoute(route);
+    });
     _sleepTimerNotificationRegistered = true;
   }
 
@@ -285,8 +280,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       if (!_routerReady || _pendingNavigations.isEmpty) {
         return;
       }
-      final List<_PendingNavigation> pending =
-          List<_PendingNavigation>.from(_pendingNavigations);
+      final List<_PendingNavigation> pending = List<_PendingNavigation>.from(
+        _pendingNavigations,
+      );
       _pendingNavigations.clear();
       for (final _PendingNavigation nav in pending) {
         _performNavigation(nav.route, nav.extra);

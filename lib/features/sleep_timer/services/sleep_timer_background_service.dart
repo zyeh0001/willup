@@ -12,23 +12,28 @@ import 'package:timezone/timezone.dart' as tz;
 class SleepTimerBackgroundService {
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
-  static const MethodChannel _androidChannel =
-      MethodChannel('com.willup.app/sleep_timer_background');
+  static const MethodChannel _androidChannel = MethodChannel(
+    'com.willup.app/sleep_timer_background',
+  );
 
   static const String _channelId = 'sleep_timer_background';
   static const String _channelName = 'Sleep Timer Background';
   static const String _channelDescription =
       'Silent background completion for sleep timer';
-  static const int _notificationId = 999; // Unique ID for sleep timer completion
+  static const int _notificationId =
+      999; // Unique ID for sleep timer completion
 
   static bool _initialized = false;
-  static bool _androidScheduled = false; // Best-effort flag when platform checks fail
+  static bool _androidScheduled =
+      false; // Best-effort flag when platform checks fail
 
   /// Initialize the background service
   static Future<void> initialize() async {
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false, // Silent notification
       requestBadgePermission: false,
@@ -53,10 +58,9 @@ class SleepTimerBackgroundService {
   static Future<void> scheduleCompletion(DateTime endTime) async {
     if (Platform.isAndroid) {
       try {
-        await _androidChannel.invokeMethod<void>(
-          'scheduleCompletion',
-          {'endTimeMillis': endTime.millisecondsSinceEpoch},
-        );
+        await _androidChannel.invokeMethod<void>('scheduleCompletion', {
+          'endTimeMillis': endTime.millisecondsSinceEpoch,
+        });
         _androidScheduled = true;
         return;
       } catch (e) {
@@ -147,9 +151,10 @@ class SleepTimerBackgroundService {
     }
 
     await initialize();
-    final pendingNotifications =
-        await _notifications.pendingNotificationRequests();
-    return pendingNotifications
-        .any((notification) => notification.id == _notificationId);
+    final pendingNotifications = await _notifications
+        .pendingNotificationRequests();
+    return pendingNotifications.any(
+      (notification) => notification.id == _notificationId,
+    );
   }
 }

@@ -307,7 +307,8 @@ class _ActiveSessionView extends ConsumerWidget {
                       context,
                       'Grant Do Not Disturb access to manage this mode.',
                       action: 'Settings',
-                      onActionPressed: () => notifier.openDoNotDisturbSettings(),
+                      onActionPressed: () =>
+                          notifier.openDoNotDisturbSettings(),
                     );
                     return;
                   }

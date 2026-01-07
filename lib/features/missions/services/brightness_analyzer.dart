@@ -44,7 +44,9 @@ class BrightnessAnalyzer {
       final averageBrightness = totalBrightness / pixelCount;
 
       // Debug output
-      debugPrint('🔆 Brightness calculated: $averageBrightness (threshold: 0.35)');
+      debugPrint(
+        '🔆 Brightness calculated: $averageBrightness (threshold: 0.35)',
+      );
 
       return averageBrightness;
     } catch (e) {

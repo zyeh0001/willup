@@ -87,16 +87,16 @@ class PermissionKeys {
 
   /// Get all basic alarm permissions (required for core alarm functionality)
   static List<String> get basicAlarmPermissions => [
-        alarmNotification,
-        exactAlarm,
-      ];
+    alarmNotification,
+    exactAlarm,
+  ];
 
   /// Get all app blocker permissions
   static List<String> get appBlockerPermissions => [
-        usageAccess,
-        notificationListener,
-        accessibility,
-      ];
+    usageAccess,
+    notificationListener,
+    accessibility,
+  ];
 
   /// Get camera permission (for mission)
   static List<String> get cameraPermissions => [camera];
@@ -106,10 +106,10 @@ class PermissionKeys {
 
   /// Get all alarm-related permissions (basic + missions)
   static List<String> get allAlarmPermissions => [
-        ...basicAlarmPermissions,
-        ...cameraPermissions,
-        ...microphonePermissions,
-      ];
+    ...basicAlarmPermissions,
+    ...cameraPermissions,
+    ...microphonePermissions,
+  ];
 
   /// Check if a permission key belongs to alarm feature
   static bool isAlarmPermission(String key) => key.startsWith('alarm.');

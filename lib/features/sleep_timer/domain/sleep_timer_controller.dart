@@ -158,7 +158,9 @@ class SleepTimerController extends Notifier<SleepTimer> {
     try {
       final endTime = now.add(state.duration);
       await SleepTimerBackgroundService.scheduleCompletion(endTime);
-      debugPrint('Background completion scheduled for ${endTime.toIso8601String()}');
+      debugPrint(
+        'Background completion scheduled for ${endTime.toIso8601String()}',
+      );
     } catch (e) {
       debugPrint('Failed to schedule background completion: $e');
     }

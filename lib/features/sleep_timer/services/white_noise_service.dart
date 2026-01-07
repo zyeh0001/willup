@@ -18,25 +18,24 @@ class WhiteNoiseService {
   /// Starts playing white noise
   ///
   /// Configures audio session, loads sound, and starts looping playback
-  Future<void> play({
-    required AlarmSound sound,
-    double volume = 0.8,
-  }) async {
+  Future<void> play({required AlarmSound sound, double volume = 0.8}) async {
     try {
       // Initialize player if needed
       _player ??= AudioPlayer();
 
       // Configure audio session for background playback
       final session = await AudioSession.instance;
-      await session.configure(const AudioSessionConfiguration(
-        avAudioSessionCategory: AVAudioSessionCategory.playback,
-        avAudioSessionMode: AVAudioSessionMode.defaultMode,
-        androidAudioAttributes: AndroidAudioAttributes(
-          contentType: AndroidAudioContentType.music,
-          usage: AndroidAudioUsage.media,
+      await session.configure(
+        const AudioSessionConfiguration(
+          avAudioSessionCategory: AVAudioSessionCategory.playback,
+          avAudioSessionMode: AVAudioSessionMode.defaultMode,
+          androidAudioAttributes: AndroidAudioAttributes(
+            contentType: AndroidAudioContentType.music,
+            usage: AndroidAudioUsage.media,
+          ),
+          androidWillPauseWhenDucked: true,
         ),
-        androidWillPauseWhenDucked: true,
-      ));
+      );
 
       // Load and play the sound
       await _loadSound(sound);

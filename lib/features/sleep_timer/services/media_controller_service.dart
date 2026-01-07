@@ -65,8 +65,9 @@ class _AndroidMediaControllerService implements MediaControllerService {
   @override
   Future<bool> hasNotificationPermission() async {
     try {
-      final result =
-          await _channel.invokeMethod<bool>('hasNotificationListenerPermission');
+      final result = await _channel.invokeMethod<bool>(
+        'hasNotificationListenerPermission',
+      );
       return result ?? false;
     } catch (e) {
       debugPrint('Error checking notification listener permission: $e');

@@ -14,13 +14,11 @@ import 'package:go_router/go_router.dart';
 class ScaffoldWithNavBar extends StatelessWidget {
   /// The navigation shell provided by StatefulShellRoute
   final StatefulNavigationShell navigationShell;
-  static const MethodChannel _platformChannel =
-      MethodChannel('com.example.willup/alarm');
+  static const MethodChannel _platformChannel = MethodChannel(
+    'com.example.willup/alarm',
+  );
 
-  const ScaffoldWithNavBar({
-    super.key,
-    required this.navigationShell,
-  });
+  const ScaffoldWithNavBar({super.key, required this.navigationShell});
 
   /// Navigate to a specific tab by index
   void _goBranch(int index) {
@@ -76,8 +74,9 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 theme.scaffoldBackgroundColor, // Theme-based background
             selectedItemColor:
                 theme.colorScheme.primary, // Active tab from theme
-            unselectedItemColor:
-                theme.colorScheme.onSurface.withValues(alpha: 0.6), // Theme-based muted
+            unselectedItemColor: theme.colorScheme.onSurface.withValues(
+              alpha: 0.6,
+            ), // Theme-based muted
             selectedFontSize: 12,
             unselectedFontSize: 12,
             elevation: 0, // Flat design, no shadow
@@ -85,10 +84,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
             currentIndex: navigationShell.currentIndex,
             onTap: _goBranch,
             items: const [
-              BottomNavigationBarItem(
-                icon: Icon(Icons.alarm),
-                label: 'Alarms',
-              ),
+              BottomNavigationBarItem(icon: Icon(Icons.alarm), label: 'Alarms'),
               BottomNavigationBarItem(
                 icon: Icon(Icons.flag),
                 label: 'Missions',
@@ -97,10 +93,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 icon: Icon(Icons.bedtime),
                 label: 'Sleep',
               ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.tune),
-                label: 'Modes',
-              ),
+              BottomNavigationBarItem(icon: Icon(Icons.tune), label: 'Modes'),
               BottomNavigationBarItem(
                 icon: Icon(Icons.settings),
                 label: 'Settings',

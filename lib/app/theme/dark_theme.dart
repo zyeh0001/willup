@@ -34,7 +34,9 @@ class AppColors {
   // ===== Mission Colors =====
   static const missionSelfie = Color(0xFF42A5F5); // Blue
   static const missionPhoto = Color(0xFF26A69A); // Teal
-  static const missionShape = Color(0xFFAB47BC); // Purple - for Perfect Shape mission
+  static const missionShape = Color(
+    0xFFAB47BC,
+  ); // Purple - for Perfect Shape mission
   static const missionShake = Color(0xFFFF9800); // Orange
 
   // ===== Text Colors =====

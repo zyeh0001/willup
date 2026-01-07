@@ -26,8 +26,7 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double verticalPadding =
-        size == PrimaryButtonSize.compact ? 12 : 16;
+    final double verticalPadding = size == PrimaryButtonSize.compact ? 12 : 16;
     final TextStyle textStyle = TextStyle(
       fontSize: size == PrimaryButtonSize.compact ? 16 : 18,
       fontWeight: FontWeight.bold,
@@ -82,9 +81,6 @@ class PrimaryButton extends StatelessWidget {
       return button;
     }
 
-    return SizedBox(
-      width: double.infinity,
-      child: button,
-    );
+    return SizedBox(width: double.infinity, child: button);
   }
 }

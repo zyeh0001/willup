@@ -17,7 +17,8 @@ const List<PermissionStep> scheduledModePermissionSteps = [
   PermissionStep(
     key: PermissionKeys.alarmNotification,
     title: 'Notifications',
-    description: 'Allow WillUp to notify you when scheduled modes are ready to start.',
+    description:
+        'Allow WillUp to notify you when scheduled modes are ready to start.',
     type: PermissionType.runtime,
   ),
 ];

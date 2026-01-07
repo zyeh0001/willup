@@ -155,43 +155,28 @@ GoRouter createRouter(WidgetRef ref) {
       // Mission execution routes (full-screen, no bottom nav)
       GoRoute(
         path: '/missions/execute',
-        builder: (context, state) => _buildMissionExecutionScreen(
-          context,
-          state,
-          previewMode: false,
-        ),
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: false),
       ),
       GoRoute(
         path: '/missions/execute/selfie',
-        builder: (context, state) => _buildMissionExecutionScreen(
-          context,
-          state,
-          previewMode: false,
-        ),
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: false),
       ),
       GoRoute(
         path: '/missions/execute/selfie-mirror',
-        builder: (context, state) => _buildMissionExecutionScreen(
-          context,
-          state,
-          previewMode: false,
-        ),
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: false),
       ),
       GoRoute(
         path: '/missions/execute/shake',
-        builder: (context, state) => _buildMissionExecutionScreen(
-          context,
-          state,
-          previewMode: false,
-        ),
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: false),
       ),
       GoRoute(
         path: '/missions/execute/shape',
-        builder: (context, state) => _buildMissionExecutionScreen(
-          context,
-          state,
-          previewMode: false,
-        ),
+        builder: (context, state) =>
+            _buildMissionExecutionScreen(context, state, previewMode: false),
       ),
       // Mission preview routes for testing (full-screen, no bottom nav)
       GoRoute(

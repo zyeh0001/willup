@@ -34,7 +34,8 @@ class HourPicker extends StatelessWidget {
         diameterRatio: diameterRatio,
         physics: const FixedExtentScrollPhysics(),
         controller: FixedExtentScrollController(
-          initialItem: initialHour - 1 + 60, // Add offset for bidirectional scrolling
+          initialItem:
+              initialHour - 1 + 60, // Add offset for bidirectional scrolling
         ),
         onSelectedItemChanged: (index) {
           final hour = (index % 12) + 1;

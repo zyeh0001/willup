@@ -63,10 +63,7 @@ class NameField extends StatelessWidget {
               )
             : null,
         suffixIcon: suffixIcon != null && onSuffixIconTap != null
-            ? IconButton(
-                icon: suffixIcon!,
-                onPressed: onSuffixIconTap,
-              )
+            ? IconButton(icon: suffixIcon!, onPressed: onSuffixIconTap)
             : suffixIcon,
       ),
       onChanged: onChanged,

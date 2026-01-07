@@ -11,10 +11,7 @@ class ValidationResult {
   final bool success;
   final String? errorMessage;
 
-  ValidationResult({
-    required this.success,
-    this.errorMessage,
-  });
+  ValidationResult({required this.success, this.errorMessage});
 }
 
 /// Selfie validator using ML Kit face detection and brightness analysis
@@ -34,8 +31,7 @@ class SelfieValidator {
       if (brightness <= 0.35) {
         return ValidationResult(
           success: false,
-          errorMessage:
-              'Please turn on the light or move to a brighter area',
+          errorMessage: 'Please turn on the light or move to a brighter area',
         );
       }
 
@@ -135,7 +131,9 @@ class SelfieValidator {
 
     // Fallback: If metadata dimensions are invalid, decode the image to get actual size
     if (imageWidth == 0 || imageHeight == 0) {
-      debugPrint('⚠️ InputImage metadata has invalid dimensions, decoding image file...');
+      debugPrint(
+        '⚠️ InputImage metadata has invalid dimensions, decoding image file...',
+      );
       try {
         final bytes = await File(photo.path).readAsBytes();
         final image = img.decodeImage(bytes);
@@ -153,7 +151,9 @@ class SelfieValidator {
 
     // If we still couldn't get valid dimensions, skip size check
     if (imageArea == 0) {
-      debugPrint('⚠️ Unable to determine image dimensions, skipping face size check');
+      debugPrint(
+        '⚠️ Unable to determine image dimensions, skipping face size check',
+      );
       return ValidationResult(success: true);
     }
 
@@ -166,7 +166,9 @@ class SelfieValidator {
     final facePercentage = (faceArea / imageArea) * 100;
 
     debugPrint('🎯 Mirror validation - Face size check:');
-    debugPrint('   - Image size: ${imageWidth}x$imageHeight (area: $imageArea)');
+    debugPrint(
+      '   - Image size: ${imageWidth}x$imageHeight (area: $imageArea)',
+    );
     debugPrint('   - Face bounding box: ${face.boundingBox}');
     debugPrint('   - Face area: $faceArea');
     debugPrint('   - Face percentage: ${facePercentage.toStringAsFixed(1)}%');
@@ -174,7 +176,9 @@ class SelfieValidator {
     // Check if face is too small (< 1.5% of image area)
     // Extremely lenient - only prevents completely empty frames or camera pointing at wrong place
     if (facePercentage < 1.5) {
-      debugPrint('   ❌ Face too small (${facePercentage.toStringAsFixed(1)}% < 1.5%)');
+      debugPrint(
+        '   ❌ Face too small (${facePercentage.toStringAsFixed(1)}% < 1.5%)',
+      );
       return ValidationResult(
         success: false,
         errorMessage: 'Stand closer to the mirror - your face is too small',
@@ -185,14 +189,18 @@ class SelfieValidator {
     // This prevents extreme close-ups where face fills entire frame
     // Very lenient threshold - allows most natural mirror selfie compositions
     if (facePercentage > 80.0) {
-      debugPrint('   ❌ Face too large (${facePercentage.toStringAsFixed(1)}% > 80%)');
+      debugPrint(
+        '   ❌ Face too large (${facePercentage.toStringAsFixed(1)}% > 80%)',
+      );
       return ValidationResult(
         success: false,
         errorMessage: 'Step back a bit - you are too close to the mirror',
       );
     }
 
-    debugPrint('   ✅ Face size validated (${facePercentage.toStringAsFixed(1)}% is within 1.5-80% range)');
+    debugPrint(
+      '   ✅ Face size validated (${facePercentage.toStringAsFixed(1)}% is within 1.5-80% range)',
+    );
     return ValidationResult(success: true);
   }
 }

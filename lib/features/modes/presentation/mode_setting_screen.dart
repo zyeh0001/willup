@@ -112,9 +112,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     final service = ref.read(permissionServiceProvider);
 
     // Check if notification permission is already granted
-    final snapshot = await service.checkPermissions(
-      [PermissionKeys.alarmNotification],
-    );
+    final snapshot = await service.checkPermissions([
+      PermissionKeys.alarmNotification,
+    ]);
 
     if (snapshot.granted[PermissionKeys.alarmNotification] == true) {
       return true;
@@ -131,9 +131,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
         return await service.requestPermissions(keys);
       },
       loadPermissions: () async {
-        return await service.checkPermissions(
-          [PermissionKeys.alarmNotification],
-        );
+        return await service.checkPermissions([
+          PermissionKeys.alarmNotification,
+        ]);
       },
       dismissible: true,
     );
@@ -568,7 +568,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       final dayLabel = todayOccurrence.isBefore(now) ? 'Tomorrow' : 'Today';
       return '$dayLabel \u2022 $timeLabel';
     }
-    final dayLabels = schedule.days.map((day) => DateTimeUtils.getDayName(day, abbreviated: true)).join(', ');
+    final dayLabels = schedule.days
+        .map((day) => DateTimeUtils.getDayName(day, abbreviated: true))
+        .join(', ');
     if (dayLabels.isEmpty) {
       return timeLabel;
     }
@@ -752,7 +754,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       onTap: () async {
                         // If disabled, request permission before enabling
                         if (!_draft.schedule.enabled) {
-                          final granted = await _requestNotificationPermission();
+                          final granted =
+                              await _requestNotificationPermission();
                           if (!granted) {
                             if (!context.mounted) return;
                             showSnackBar(
@@ -779,7 +782,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           }
                           // Request permission when enabling schedule
                           if (value) {
-                            final granted = await _requestNotificationPermission();
+                            final granted =
+                                await _requestNotificationPermission();
                             if (!granted) {
                               if (!context.mounted) return;
                               showSnackBar(
@@ -803,7 +807,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     const SizedBox(height: 16),
                     OptionCard(
                       title: 'Duration',
-                      subtitle: DurationFormatter.formatDuration(_draft.duration),
+                      subtitle: DurationFormatter.formatDuration(
+                        _draft.duration,
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: _selectDuration,
                     ),

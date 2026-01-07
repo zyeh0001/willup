@@ -47,10 +47,7 @@ class AppAssetSoundService {
 
 /// Represents a bundled app asset sound (alarm or white noise)
 class AppAssetSound {
-  const AppAssetSound({
-    required this.assetPath,
-    required this.title,
-  });
+  const AppAssetSound({required this.assetPath, required this.title});
 
   final String assetPath;
   final String title;

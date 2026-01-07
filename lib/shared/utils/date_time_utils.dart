@@ -26,15 +26,7 @@ class DateTimeUtils {
     'Sat',
   ];
 
-  static const List<String> _dayLetters = [
-    'S',
-    'M',
-    'T',
-    'W',
-    'T',
-    'F',
-    'S',
-  ];
+  static const List<String> _dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
   /// Get day name for a given weekday index
   ///

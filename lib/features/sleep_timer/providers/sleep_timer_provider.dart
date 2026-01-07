@@ -19,7 +19,6 @@ import 'package:willup/features/sleep_timer/domain/sleep_timer_controller.dart';
 /// ref.read(sleepTimerProvider.notifier).stopTimer();
 /// ref.read(sleepTimerProvider.notifier).setDuration(Duration(minutes: 45));
 /// ```
-final sleepTimerProvider =
-    NotifierProvider<SleepTimerController, SleepTimer>(
+final sleepTimerProvider = NotifierProvider<SleepTimerController, SleepTimer>(
   SleepTimerController.new,
 );
