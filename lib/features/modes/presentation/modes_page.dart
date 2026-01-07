@@ -284,7 +284,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     // Check if An active session is already running. active
     final sessionState = ref.read(modeSessionControllerProvider);
     if (sessionState.isActive) {
-      showSnackBar(context, '');
+      showSnackBar(context, 'An active session is already running.');
       return;
     }
 
