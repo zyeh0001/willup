@@ -133,9 +133,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
         },
       );
     } finally {
-      if (mounted) {
-        _isNavigating = false;
-      }
+      _isNavigating = false;
     }
   }
 
@@ -223,9 +221,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
         vibrationEnabled: vibrationEnabled,
       );
     } finally {
-      if (mounted) {
-        _isNavigating = false;
-      }
+      _isNavigating = false;
     }
   }
 
@@ -258,9 +254,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       showSnackBar(context, 'Alarm dismissed');
       context.go('/alarms');
     } finally {
-      if (mounted) {
-        _isNavigating = false;
-      }
+      _isNavigating = false;
     }
   }
 
