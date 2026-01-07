@@ -155,62 +155,62 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
         return;
       }
 
-    final remainingSnoozes =
-        ringingAlarm.snooze.maxCount - ringingAlarm.currentSnoozeCount;
-    if (remainingSnoozes <= 0) {
-      return;
-    }
+      final remainingSnoozes =
+          ringingAlarm.snooze.maxCount - ringingAlarm.currentSnoozeCount;
+      if (remainingSnoozes <= 0) {
+        return;
+      }
 
-    final snoozeIntervalMinutes = ringingAlarm.snooze.intervalMinutes;
-    final alarmId = ringingAlarm.id;
-    final alarmLabel = ringingAlarm.label;
-    final alarmSound = ringingAlarm.sound;
-    final extraLoud = ringingAlarm.volumeRamp.enabled;
-    final vibrationEnabled = ringingAlarm.vibration.enabled;
+      final snoozeIntervalMinutes = ringingAlarm.snooze.intervalMinutes;
+      final alarmId = ringingAlarm.id;
+      final alarmLabel = ringingAlarm.label;
+      final alarmSound = ringingAlarm.sound;
+      final extraLoud = ringingAlarm.volumeRamp.enabled;
+      final vibrationEnabled = ringingAlarm.vibration.enabled;
 
-    await _stopAlarmServiceSafely();
-    _cachedAlarm = null;
+      await _stopAlarmServiceSafely();
+      _cachedAlarm = null;
 
-    if (!mounted) return;
-    context.go('/alarms');
+      if (!mounted) return;
+      context.go('/alarms');
 
-    if (mounted) {
-      showSnackBar(context, 'Snoozed for $snoozeIntervalMinutes minutes');
-    }
+      if (mounted) {
+        showSnackBar(context, 'Snoozed for $snoozeIntervalMinutes minutes');
+      }
 
-    final snoozeTime = DateTime.now().add(
-      Duration(minutes: snoozeIntervalMinutes),
-    );
+      final snoozeTime = DateTime.now().add(
+        Duration(minutes: snoozeIntervalMinutes),
+      );
 
-    final canSnooze = await ref
-        .read(alarmsProvider.notifier)
-        .incrementSnoozeCount(alarmId, snoozeTime);
+      final canSnooze = await ref
+          .read(alarmsProvider.notifier)
+          .incrementSnoozeCount(alarmId, snoozeTime);
 
-    if (!canSnooze) {
-      return;
-    }
+      if (!canSnooze) {
+        return;
+      }
 
-    String soundType;
-    String soundUri;
-    bool soundLoop;
+      String soundType;
+      String soundUri;
+      bool soundLoop;
 
-    if (alarmSound is SystemRingtone) {
-      soundType = 'systemRingtone';
-      soundUri = alarmSound.ringtoneId;
-      soundLoop = alarmSound.loop;
-    } else if (alarmSound is AppAsset) {
-      soundType = 'appAsset';
-      soundUri = alarmSound.assetPath;
-      soundLoop = alarmSound.loop;
-    } else if (alarmSound is FileUri) {
-      soundType = 'fileUri';
-      soundUri = alarmSound.uri;
-      soundLoop = alarmSound.loop;
-    } else {
-      soundType = 'systemRingtone';
-      soundUri = 'default';
-      soundLoop = true;
-    }
+      if (alarmSound is SystemRingtone) {
+        soundType = 'systemRingtone';
+        soundUri = alarmSound.ringtoneId;
+        soundLoop = alarmSound.loop;
+      } else if (alarmSound is AppAsset) {
+        soundType = 'appAsset';
+        soundUri = alarmSound.assetPath;
+        soundLoop = alarmSound.loop;
+      } else if (alarmSound is FileUri) {
+        soundType = 'fileUri';
+        soundUri = alarmSound.uri;
+        soundLoop = alarmSound.loop;
+      } else {
+        soundType = 'systemRingtone';
+        soundUri = 'default';
+        soundLoop = true;
+      }
 
       await NativeAlarmService.scheduleAlarm(
         id: alarmId.hashCode,
@@ -451,8 +451,9 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                               _selectedQuote,
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                color:
-                                    colorScheme.onSurface.withValues(alpha: 0.85),
+                                color: colorScheme.onSurface.withValues(
+                                  alpha: 0.85,
+                                ),
                                 fontSize: 22,
                                 fontStyle: FontStyle.italic,
                                 fontWeight: FontWeight.w500,
@@ -488,8 +489,9 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                                       _currentTime.length - 2,
                                     ), // AM/PM
                                     style: theme.textTheme.bodyLarge?.copyWith(
-                                      color: colorScheme.onSurface
-                                          .withValues(alpha: 0.8),
+                                      color: colorScheme.onSurface.withValues(
+                                        alpha: 0.8,
+                                      ),
                                       fontSize: 24,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -503,13 +505,17 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Text('☁️', style: TextStyle(fontSize: 20)),
+                                const Text(
+                                  '☁️',
+                                  style: TextStyle(fontSize: 20),
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   '21°C', // TODO: Get actual weather data
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.onSurface
-                                        .withValues(alpha: 0.6),
+                                    color: colorScheme.onSurface.withValues(
+                                      alpha: 0.6,
+                                    ),
                                     fontSize: 18,
                                   ),
                                 ),
@@ -527,8 +533,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                                     onPressed: _isResolvingAlarm
                                         ? null
                                         : hasMissions
-                                            ? _goToMissions
-                                            : _dismissAlarmWithoutMissions,
+                                        ? _goToMissions
+                                        : _dismissAlarmWithoutMissions,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(
                                         0xFF22946E,
@@ -547,16 +553,18 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                                       ),
                                     ),
                                     child: _isResolvingAlarm
-                                        ? Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: const [
+                                        ? const Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
                                               SizedBox(
                                                 width: 18,
                                                 height: 18,
-                                                child: CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  color: Colors.white,
-                                                ),
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
                                               ),
                                               SizedBox(width: 12),
                                               Text('Loading...'),
@@ -573,13 +581,17 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                                     child: ElevatedButton.icon(
                                       onPressed: _snooze,
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF575757),
+                                        backgroundColor: const Color(
+                                          0xFF575757,
+                                        ),
                                         foregroundColor: Colors.white,
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 16,
                                         ),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                         ),
                                         textStyle: const TextStyle(
                                           fontSize: 18,
