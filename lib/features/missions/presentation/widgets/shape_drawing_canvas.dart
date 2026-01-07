@@ -265,11 +265,7 @@ class _StrokePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _StrokePainter oldDelegate) {
-    // Repaint only if points, colors, or target shape changed
-    return points != oldDelegate.points ||
-        strokeColor != oldDelegate.strokeColor ||
-        guideColor != oldDelegate.guideColor ||
-        targetShape != oldDelegate.targetShape ||
-        strokeWidth != oldDelegate.strokeWidth;
+    // Always repaint to ensure real-time drawing feedback
+    return true;
   }
 }
