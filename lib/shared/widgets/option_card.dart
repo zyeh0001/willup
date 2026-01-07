@@ -7,6 +7,7 @@ import 'package:willup/app/theme/dark_theme.dart';
 /// 2. Icon + title + subtitle only (no trailing)
 /// 3. Title + subtitle + custom trailing (no icon)
 /// 4. Custom subtitle color (e.g., AppColors.surfaceA60)
+/// 5. Error state with red border decoration
 class OptionCard extends StatelessWidget {
   const OptionCard({
     super.key,
@@ -19,6 +20,7 @@ class OptionCard extends StatelessWidget {
     this.margin,
     this.iconSize,
     this.backgroundColor,
+    this.hasError = false,
   });
 
   final IconData? icon;
@@ -30,6 +32,7 @@ class OptionCard extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final double? iconSize;
   final Color? backgroundColor;
+  final bool hasError;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +40,15 @@ class OptionCard extends StatelessWidget {
     return Card(
       color: backgroundColor ?? theme.cardColor,
       margin: margin ?? const EdgeInsets.all(4),
+      shape: hasError
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: theme.colorScheme.error,
+                width: 2,
+              ),
+            )
+          : null,
       child: ListTile(
         leading: icon != null ? Icon(icon, size: iconSize) : null,
         title: Text(title),

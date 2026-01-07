@@ -50,11 +50,16 @@ class ModeSettingScreen extends ConsumerStatefulWidget {
 class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   late ModeDraft _draft;
   late TextEditingController _nameController;
-  String? _errorMessage;
   bool _saving = false;
 
   // Track if user has made any edits (to prevent auto-save of empty modes)
   bool _hasEdited = false;
+
+  // Individual validation error flags
+  bool _nameInvalid = false;
+  bool _durationInvalid = false;
+  bool _scheduleInvalid = false;
+  bool _appBlockerInvalid = false;
 
   AudioMode get _currentAudioMode {
     if (_draft.externalMusicSource != null) {
@@ -454,10 +459,18 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   }
 
   Future<void> _save({bool startNow = false}) async {
+    // Clear all validation errors first
+    setState(() {
+      _nameInvalid = false;
+      _durationInvalid = false;
+      _scheduleInvalid = false;
+      _appBlockerInvalid = false;
+    });
+
     final trimmedName = _nameController.text.trim();
     if (trimmedName.isEmpty) {
       setState(() {
-        _errorMessage = 'Mode name is required';
+        _nameInvalid = true;
       });
       return;
     }
@@ -465,7 +478,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     // Validate duration is not zero
     if (_draft.duration.inMinutes <= 0) {
       setState(() {
-        _errorMessage = 'Duration must be greater than zero.';
+        _durationInvalid = true;
       });
       return;
     }
@@ -476,7 +489,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       final candidate = _draft.copyWith(name: trimmedName).toMode();
       if (_hasScheduleConflict(allModes, candidate)) {
         setState(() {
-          _errorMessage = 'This schedule overlaps with another active mode.';
+          _scheduleInvalid = true;
         });
         return;
       }
@@ -486,15 +499,13 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
 
     if (_draft.appBlocker.enabled && _draft.appBlocker.blockedTargets.isEmpty) {
       setState(() {
-        _errorMessage =
-            'Add at least one app or website when App Blocker is enabled.';
+        _appBlockerInvalid = true;
       });
       return;
     }
 
     setState(() {
       _saving = true;
-      _errorMessage = null;
       _draft = _draft.copyWith(name: uniqueName);
     });
 
@@ -728,9 +739,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       labelText: 'Mode name',
                       hintText: 'Please fill in the mode name',
                       suffixIcon: const Icon(Icons.clear),
-                      errorText: _errorMessage == 'Mode name is required'
-                          ? _errorMessage
-                          : null,
+                      errorText: _nameInvalid ? 'Mode name is required' : null,
                       onSuffixIconTap: () {
                         setState(() {
                           _nameController.clear();
@@ -741,8 +750,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       onChanged: (value) {
                         setState(() {
                           _hasEdited = true;
-                          if (_errorMessage != null) {
-                            _errorMessage = null;
+                          if (_nameInvalid) {
+                            _nameInvalid = false;
                           }
                         });
                       },
@@ -751,7 +760,14 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     OptionCard(
                       title: 'Schedule',
                       subtitle: _scheduleSubtitle(),
+                      hasError: _scheduleInvalid,
                       onTap: () async {
+                        // Clear error when user interacts
+                        if (_scheduleInvalid) {
+                          setState(() {
+                            _scheduleInvalid = false;
+                          });
+                        }
                         // If disabled, request permission before enabling
                         if (!_draft.schedule.enabled) {
                           final granted =
@@ -779,6 +795,12 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         onChanged: (value) async {
                           if (!mounted) {
                             return;
+                          }
+                          // Clear error when user interacts
+                          if (_scheduleInvalid) {
+                            setState(() {
+                              _scheduleInvalid = false;
+                            });
                           }
                           // Request permission when enabling schedule
                           if (value) {
@@ -811,7 +833,16 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         _draft.duration,
                       ),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: _selectDuration,
+                      hasError: _durationInvalid,
+                      onTap: () async {
+                        // Clear error when user interacts
+                        if (_durationInvalid) {
+                          setState(() {
+                            _durationInvalid = false;
+                          });
+                        }
+                        await _selectDuration();
+                      },
                     ),
                     const SizedBox(height: 16),
                     // Audio section - matches sleep timer pattern
@@ -886,7 +917,14 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         icon: Icons.block,
                         title: 'App Blocker',
                         subtitle: _appBlockerSubtitle(),
+                        hasError: _appBlockerInvalid,
                         onTap: () async {
+                          // Clear error when user interacts
+                          if (_appBlockerInvalid) {
+                            setState(() {
+                              _appBlockerInvalid = false;
+                            });
+                          }
                           // If disabled, enable it; if already enabled, open settings
                           if (!_draft.appBlocker.enabled) {
                             await _onAppBlockerToggle(true);
@@ -896,7 +934,15 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         },
                         trailing: Switch.adaptive(
                           value: _draft.appBlocker.enabled,
-                          onChanged: (value) => _onAppBlockerToggle(value),
+                          onChanged: (value) async {
+                            // Clear error when user interacts
+                            if (_appBlockerInvalid) {
+                              setState(() {
+                                _appBlockerInvalid = false;
+                              });
+                            }
+                            await _onAppBlockerToggle(value);
+                          },
                         ),
                       ),
                       if (_draft.appBlocker.enabled &&
@@ -961,18 +1007,6 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         });
                       },
                     ),
-                    const SizedBox(height: 24),
-                    if (_errorMessage != null &&
-                        _errorMessage != 'Mode name is required')
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Text(
-                          _errorMessage!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
                     const SizedBox(height: 80), // Space for fixed button
                   ],
                 ),
