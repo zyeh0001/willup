@@ -358,9 +358,6 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
         appBlocker: _draft.appBlocker.copyWith(enabled: true),
       );
     });
-    if (_draft.appBlocker.blockedTargets.isEmpty) {
-      _openAppBlockerSettings();
-    }
   }
 
   Future<bool> _ensureAppBlockerPermissions() async {
