@@ -459,50 +459,44 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   }
 
   Future<void> _save({bool startNow = false}) async {
-    // Clear all validation errors first
-    setState(() {
-      _nameInvalid = false;
-      _durationInvalid = false;
-      _scheduleInvalid = false;
-      _appBlockerInvalid = false;
-    });
-
+    // Validate all fields and collect errors
+    bool hasErrors = false;
     final trimmedName = _nameController.text.trim();
-    if (trimmedName.isEmpty) {
-      setState(() {
-        _nameInvalid = true;
-      });
-      return;
-    }
 
-    // Validate duration is not zero
-    if (_draft.duration.inMinutes <= 0) {
-      setState(() {
-        _durationInvalid = true;
-      });
-      return;
-    }
+    // Check name
+    final nameIsEmpty = trimmedName.isEmpty;
 
+    // Check duration
+    final durationIsInvalid = _draft.duration.inMinutes <= 0;
+
+    // Check schedule conflict
     final allModes = await ModesRepository.instance.getAll();
-
+    bool scheduleHasConflict = false;
     if (_draft.schedule.enabled) {
       final candidate = _draft.copyWith(name: trimmedName).toMode();
-      if (_hasScheduleConflict(allModes, candidate)) {
-        setState(() {
-          _scheduleInvalid = true;
-        });
-        return;
-      }
+      scheduleHasConflict = _hasScheduleConflict(allModes, candidate);
+    }
+
+    // Check app blocker
+    final appBlockerIsInvalid = _draft.appBlocker.enabled &&
+        _draft.appBlocker.blockedTargets.isEmpty;
+
+    // Update all error states at once
+    setState(() {
+      _nameInvalid = nameIsEmpty;
+      _durationInvalid = durationIsInvalid;
+      _scheduleInvalid = scheduleHasConflict;
+      _appBlockerInvalid = appBlockerIsInvalid;
+    });
+
+    // If any validation failed, don't proceed
+    hasErrors = nameIsEmpty || durationIsInvalid ||
+                scheduleHasConflict || appBlockerIsInvalid;
+    if (hasErrors) {
+      return;
     }
 
     final uniqueName = _resolveUniqueName(trimmedName, allModes);
-
-    if (_draft.appBlocker.enabled && _draft.appBlocker.blockedTargets.isEmpty) {
-      setState(() {
-        _appBlockerInvalid = true;
-      });
-      return;
-    }
 
     setState(() {
       _saving = true;
@@ -761,6 +755,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       title: 'Schedule',
                       subtitle: _scheduleSubtitle(),
                       hasError: _scheduleInvalid,
+                      errorText: _scheduleInvalid
+                          ? 'This schedule overlaps with another active mode'
+                          : null,
                       onTap: () async {
                         // Clear error when user interacts
                         if (_scheduleInvalid) {
@@ -834,6 +831,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       hasError: _durationInvalid,
+                      errorText: _durationInvalid
+                          ? 'Duration must be greater than zero'
+                          : null,
                       onTap: () async {
                         // Clear error when user interacts
                         if (_durationInvalid) {
@@ -918,6 +918,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         title: 'App Blocker',
                         subtitle: _appBlockerSubtitle(),
                         hasError: _appBlockerInvalid,
+                        errorText: _appBlockerInvalid
+                            ? 'Add at least one app or website when App Blocker is enabled'
+                            : null,
                         onTap: () async {
                           // Clear error when user interacts
                           if (_appBlockerInvalid) {
