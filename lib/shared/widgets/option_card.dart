@@ -52,8 +52,19 @@ class OptionCard extends StatelessWidget {
             )
           : null,
       child: ListTile(
-        leading: icon != null ? Icon(icon, size: iconSize) : null,
-        title: Text(title),
+        leading: icon != null
+            ? Icon(
+                icon,
+                size: iconSize,
+                color: hasError ? theme.colorScheme.error : null,
+              )
+            : null,
+        title: Text(
+          title,
+          style: hasError
+              ? TextStyle(color: theme.colorScheme.error)
+              : null,
+        ),
         subtitle: subtitle != null
             ? Text(
                 subtitle!,
