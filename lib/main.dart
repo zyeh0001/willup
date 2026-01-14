@@ -19,6 +19,13 @@ import 'package:willup/features/sleep_timer/providers/sleep_timer_provider.dart'
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Lock orientation to portrait for the entire app
+  // Individual screens can override this if needed (e.g., mode session screen)
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+
   // Initialize Hive for local storage
   await Hive.initFlutter();
 

@@ -17,6 +17,12 @@ abstract class MediaControllerService {
   /// Returns false if no media sessions found, command failed, or platform unsupported
   Future<bool> stopAllMedia();
 
+  /// Attempts to pause external media playback without fully stopping the session.
+  Future<bool> pauseAllMedia();
+
+  /// Attempts to resume/play external media that was paused via [pauseAllMedia].
+  Future<bool> resumeAllMedia();
+
   /// Checks if media control is available on this platform
   ///
   /// Returns true on Android and iOS
@@ -58,6 +64,34 @@ class _AndroidMediaControllerService implements MediaControllerService {
       return false;
     } catch (e) {
       debugPrint('Unexpected error stopping external media: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> pauseAllMedia() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('pauseAllMedia');
+      return result ?? false;
+    } on PlatformException catch (e) {
+      debugPrint('Failed to pause external media on Android: ${e.message}');
+      return false;
+    } catch (e) {
+      debugPrint('Unexpected error pausing external media: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> resumeAllMedia() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('resumeAllMedia');
+      return result ?? false;
+    } on PlatformException catch (e) {
+      debugPrint('Failed to resume external media on Android: ${e.message}');
+      return false;
+    } catch (e) {
+      debugPrint('Unexpected error resuming external media: $e');
       return false;
     }
   }
@@ -107,6 +141,34 @@ class _IOSMediaControllerService implements MediaControllerService {
   }
 
   @override
+  Future<bool> pauseAllMedia() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('pauseAllMedia');
+      return result ?? false;
+    } on PlatformException catch (e) {
+      debugPrint('Failed to pause external media on iOS: ${e.message}');
+      return false;
+    } catch (e) {
+      debugPrint('Unexpected error pausing external media: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> resumeAllMedia() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('resumeAllMedia');
+      return result ?? false;
+    } on PlatformException catch (e) {
+      debugPrint('Failed to resume external media on iOS: ${e.message}');
+      return false;
+    } catch (e) {
+      debugPrint('Unexpected error resuming external media: $e');
+      return false;
+    }
+  }
+
+  @override
   Future<bool> hasNotificationPermission() async => true;
 
   @override
@@ -123,6 +185,12 @@ class _UnsupportedMediaControllerService implements MediaControllerService {
     debugPrint('Media control is not supported on this platform');
     return false;
   }
+
+  @override
+  Future<bool> pauseAllMedia() async => false;
+
+  @override
+  Future<bool> resumeAllMedia() async => false;
 
   @override
   Future<bool> hasNotificationPermission() async => false;

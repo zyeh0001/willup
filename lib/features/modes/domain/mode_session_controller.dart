@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/data/mode_session_store.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/active_mode_session.dart';
@@ -23,8 +24,10 @@ class ModeSessionState {
     this.recentBlocks = const <BlockAttemptLog>[],
     this.errorMessage,
     this.restoring = false,
+    this.isPaused = false,
     this.doNotDisturbActive,
     this.doNotDisturbAccessGranted,
+    this.externalAudioPaused = false,
   });
 
   static const Object _unset = Object();
@@ -35,8 +38,10 @@ class ModeSessionState {
   final List<BlockAttemptLog> recentBlocks;
   final String? errorMessage;
   final bool restoring;
+  final bool isPaused;
   final bool? doNotDisturbActive;
   final bool? doNotDisturbAccessGranted;
+  final bool externalAudioPaused;
 
   bool get isActive => active != null && mode != null;
 
@@ -54,8 +59,10 @@ class ModeSessionState {
     List<BlockAttemptLog>? recentBlocks,
     Object? errorMessage = _unset,
     bool? restoring,
+    bool? isPaused,
     bool? doNotDisturbActive,
     bool? doNotDisturbAccessGranted,
+    bool? externalAudioPaused,
   }) {
     return ModeSessionState(
       active: active ?? this.active,
@@ -66,9 +73,11 @@ class ModeSessionState {
           ? this.errorMessage
           : errorMessage as String?,
       restoring: restoring ?? this.restoring,
+      isPaused: isPaused ?? this.isPaused,
       doNotDisturbActive: doNotDisturbActive ?? this.doNotDisturbActive,
       doNotDisturbAccessGranted:
           doNotDisturbAccessGranted ?? this.doNotDisturbAccessGranted,
+      externalAudioPaused: externalAudioPaused ?? this.externalAudioPaused,
     );
   }
 
@@ -151,6 +160,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
             errorMessage:
                 'Grant usage, notification, and accessibility permissions to start the session.',
             restoring: false,
+            externalAudioPaused: state.externalAudioPaused,
+            isPaused: false,
           );
           await _sessionManager.stopSession(mode.id);
           return;
@@ -191,6 +202,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
         restoring: false,
         doNotDisturbActive: state.doNotDisturbActive,
         doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
+        externalAudioPaused: false,
+        isPaused: false,
       );
       _scheduleExpiration(session);
       unawaited(_primeWhiteNoise(mode));
@@ -251,7 +264,10 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
       return;
     }
-    state = state.copyWith(mode: mode);
+    state = state.copyWith(
+      mode: mode,
+      isPaused: session.isPaused,
+    );
     await _syncWhiteNoise(mode);
     await _refreshDoNotDisturbState();
     _scheduleExpiration(session);
@@ -267,7 +283,10 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
       return;
     }
-    state = state.copyWith(mode: mode);
+    state = state.copyWith(
+      mode: mode,
+      isPaused: session.isPaused,
+    );
     await _syncWhiteNoise(mode);
     await _refreshDoNotDisturbState();
     if (session.isExpired) {
@@ -355,6 +374,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           restoring: false,
           doNotDisturbActive: state.doNotDisturbActive,
           doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
+          externalAudioPaused: state.externalAudioPaused,
+          isPaused: saved.isPaused,
         );
         _scheduleExpiration(saved);
         unawaited(_primeWhiteNoise(mode));
@@ -378,6 +399,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
               'Permissions were revoked. Open the session to finish setup.',
           doNotDisturbActive: state.doNotDisturbActive,
           doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
+          externalAudioPaused: state.externalAudioPaused,
+          isPaused: saved.isPaused,
         );
         _scheduleExpiration(saved);
       } else {
@@ -389,6 +412,8 @@ class ModeSessionController extends Notifier<ModeSessionState> {
           restoring: false,
           doNotDisturbActive: state.doNotDisturbActive,
           doNotDisturbAccessGranted: state.doNotDisturbAccessGranted,
+          externalAudioPaused: state.externalAudioPaused,
+          isPaused: saved.isPaused,
         );
         _scheduleExpiration(saved);
         _listenToBlockEvents();
@@ -447,6 +472,9 @@ class ModeSessionController extends Notifier<ModeSessionState> {
 
   void _scheduleExpiration(ActiveModeSession session) {
     _cancelExpirationTimer();
+    if (session.isPaused) {
+      return;
+    }
     final Duration remaining = session.remaining;
     if (remaining <= Duration.zero) {
       unawaited(stop(naturalEnd: true));
@@ -614,6 +642,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       debugPrint('ModeSessionController: external music stop failed $error');
       debugPrintStack(stackTrace: stackTrace);
     }
+    state = state.copyWith(externalAudioPaused: false);
   }
 
   Future<DoNotDisturbState?> toggleDoNotDisturb() async {
@@ -651,5 +680,192 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       return;
     }
     await _doNotDisturb.openSettings();
+  }
+
+  /// Pause the current session.
+  ///
+  /// Pauses the session timer and white noise playback.
+  Future<void> pause() async {
+    final session = state.active;
+    if (session == null || state.isPaused || session.isPaused) {
+      return;
+    }
+
+    // Calculate remaining time at pause
+    final remainingTime = session.remaining;
+
+    // Update session with pause info
+    final pausedSession = session.copyWith(
+      pausedAt: DateTime.now(),
+      pausedRemaining: remainingTime,
+    );
+
+    // Save to store
+    await _store.save(pausedSession);
+
+    // Update state
+    state = state.copyWith(
+      active: pausedSession,
+      isPaused: true,
+    );
+    _cancelExpirationTimer();
+
+    // Pause white noise if playing
+    try {
+      await _whiteNoise.pauseForSession();
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: white noise pause failed $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    debugPrint('Session paused with ${remainingTime.inSeconds}s remaining');
+  }
+
+  /// Resume the current session.
+  ///
+  /// Resumes the session timer and white noise playback.
+  Future<void> resume() async {
+    final session = state.active;
+    if (session == null || !state.isPaused || !session.isPaused) {
+      return;
+    }
+
+    // Calculate new startedAt so timer resumes from paused point
+    final pausedRemaining = session.pausedRemaining ?? Duration.zero;
+    final newStartedAt = DateTime.now().subtract(
+      session.duration - pausedRemaining,
+    );
+
+    // Update session to resume
+    // NOTE: We construct a new session instead of using copyWith because
+    // copyWith can't set nullable fields to null due to ?? operator
+    final resumedSession = ActiveModeSession(
+      modeId: session.modeId,
+      startedAt: newStartedAt,
+      duration: session.duration,
+      strictMode: session.strictMode,
+      doNotDisturbFilter: session.doNotDisturbFilter,
+      pausedAt: null, // Clear pause state
+      pausedRemaining: null, // Clear pause state
+    );
+
+    // Save to store
+    await _store.save(resumedSession);
+
+    // Update state
+    state = state.copyWith(
+      active: resumedSession,
+      isPaused: false,
+    );
+
+    // Resume white noise if it was paused by the session
+    try {
+      await _whiteNoise.resumeFromSessionPause();
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: white noise resume failed $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    // Reschedule expiration timer
+    _scheduleExpiration(resumedSession);
+
+    debugPrint('Session resumed with ${pausedRemaining.inSeconds}s remaining');
+  }
+
+  /// Toggle pause state of the current session.
+  Future<void> togglePause() async {
+    if (state.isPaused) {
+      await resume();
+    } else {
+      await pause();
+    }
+  }
+
+  /// Mutes/unmutes the active audio source (white noise or external music).
+  Future<void> toggleSessionAudio() async {
+    final mode = state.mode;
+    if (mode == null) {
+      return;
+    }
+    if (mode.whiteNoise) {
+      await _whiteNoise.togglePlayback();
+      return;
+    }
+    if (mode.externalMusicSource == null) {
+      return;
+    }
+    final bool currentlyPaused = state.externalAudioPaused;
+    try {
+      final bool succeeded = currentlyPaused
+          ? await _mediaController.resumeAllMedia()
+          : await _mediaController.pauseAllMedia();
+      if (succeeded) {
+        state = state.copyWith(externalAudioPaused: !currentlyPaused);
+      }
+    } catch (error, stackTrace) {
+      debugPrint('ModeSessionController: external audio toggle failed $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  /// Toggle white noise on/off for the current session.
+  ///
+  /// Updates the mode settings and starts/stops white noise playback.
+  Future<void> toggleWhiteNoise() async {
+    final mode = state.mode;
+    if (mode == null) {
+      return;
+    }
+
+    final newWhiteNoiseState = !(mode.whiteNoise);
+
+    // Update mode in repository
+    final updatedMode = mode.copyWith(whiteNoise: newWhiteNoiseState);
+    await ModesRepository.instance.upsert(updatedMode);
+
+    // Update state
+    state = state.copyWith(mode: updatedMode);
+
+    // Start or stop white noise playback
+    if (newWhiteNoiseState) {
+      // Start white noise playback
+      await _whiteNoise.togglePlayback();
+    } else {
+      // Stop white noise playback
+      final playbackState = ref.read(whiteNoisePlaybackControllerProvider);
+      if (playbackState.isPlaying) {
+        await _whiteNoise.togglePlayback();
+      }
+    }
+
+    debugPrint('White noise toggled to: $newWhiteNoiseState');
+  }
+
+  Future<void> updateAudioSettings({
+    bool? whiteNoise,
+    AlarmSound? whiteNoiseSound,
+    double? whiteNoiseVolume,
+    bool clearWhiteNoiseSound = false,
+    AlarmSound? externalMusicSource,
+    bool clearExternalMusicSource = false,
+  }) async {
+    final Mode? mode = state.mode;
+    if (mode == null) {
+      return;
+    }
+    final Mode updatedMode = mode.copyWith(
+      whiteNoise: whiteNoise,
+      whiteNoiseSound: whiteNoiseSound,
+      whiteNoiseVolume: whiteNoiseVolume,
+      clearWhiteNoiseSound: clearWhiteNoiseSound,
+      externalMusicSource: externalMusicSource,
+      clearExternalMusicSource: clearExternalMusicSource,
+    );
+    await ModesRepository.instance.upsert(updatedMode);
+    state = state.copyWith(
+      mode: updatedMode,
+      externalAudioPaused: false,
+    );
+    await _syncWhiteNoise(updatedMode);
   }
 }

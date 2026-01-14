@@ -61,6 +61,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   bool _scheduleInvalid = false;
   bool _appBlockerInvalid = false;
 
+  // Loading state for app blocker (permission check + navigation)
+  bool _appBlockerLoading = false;
+
   AudioMode get _currentAudioMode {
     if (_draft.externalMusicSource != null) {
       return AudioMode.externalMusic;
@@ -344,20 +347,31 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       return;
     }
 
-    final bool granted = await _ensureAppBlockerPermissions();
-    if (!mounted) {
-      return;
-    }
-    if (!granted) {
-      showSnackBar(context, 'Grant App Blocker permissions before enabling.');
-      return;
-    }
     setState(() {
-      _hasEdited = true;
-      _draft = _draft.copyWith(
-        appBlocker: _draft.appBlocker.copyWith(enabled: true),
-      );
+      _appBlockerLoading = true;
     });
+    try {
+      final bool granted = await _ensureAppBlockerPermissions();
+      if (!mounted) {
+        return;
+      }
+      if (!granted) {
+        showSnackBar(context, 'Grant App Blocker permissions before enabling.');
+        return;
+      }
+      setState(() {
+        _hasEdited = true;
+        _draft = _draft.copyWith(
+          appBlocker: _draft.appBlocker.copyWith(enabled: true),
+        );
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _appBlockerLoading = false;
+        });
+      }
+    }
   }
 
   Future<bool> _ensureAppBlockerPermissions() async {
@@ -913,37 +927,47 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       OptionCard(
                         icon: Icons.block,
                         title: 'App Blocker',
-                        subtitle: _appBlockerSubtitle(),
+                        subtitle: _appBlockerLoading
+                            ? 'Loading...'
+                            : _appBlockerSubtitle(),
                         hasError: _appBlockerInvalid,
                         errorText: _appBlockerInvalid
                             ? 'Add at least one app or website when App Blocker is enabled'
                             : null,
-                        onTap: () async {
-                          // Clear error when user interacts
-                          if (_appBlockerInvalid) {
-                            setState(() {
-                              _appBlockerInvalid = false;
-                            });
-                          }
-                          // If disabled, enable it; if already enabled, open settings
-                          if (!_draft.appBlocker.enabled) {
-                            await _onAppBlockerToggle(true);
-                          } else {
-                            await _openAppBlockerSettings();
-                          }
-                        },
-                        trailing: Switch.adaptive(
-                          value: _draft.appBlocker.enabled,
-                          onChanged: (value) async {
-                            // Clear error when user interacts
-                            if (_appBlockerInvalid) {
-                              setState(() {
-                                _appBlockerInvalid = false;
-                              });
-                            }
-                            await _onAppBlockerToggle(value);
-                          },
-                        ),
+                        onTap: _appBlockerLoading
+                            ? null
+                            : () async {
+                                // Clear error when user interacts
+                                if (_appBlockerInvalid) {
+                                  setState(() {
+                                    _appBlockerInvalid = false;
+                                  });
+                                }
+                                // If disabled, enable it; if already enabled, open settings
+                                if (!_draft.appBlocker.enabled) {
+                                  await _onAppBlockerToggle(true);
+                                } else {
+                                  await _openAppBlockerSettings();
+                                }
+                              },
+                        trailing: _appBlockerLoading
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Switch.adaptive(
+                                value: _draft.appBlocker.enabled,
+                                onChanged: (value) async {
+                                  // Clear error when user interacts
+                                  if (_appBlockerInvalid) {
+                                    setState(() {
+                                      _appBlockerInvalid = false;
+                                    });
+                                  }
+                                  await _onAppBlockerToggle(value);
+                                },
+                              ),
                       ),
                       if (_draft.appBlocker.enabled &&
                           _draft.appBlocker.blockedTargets.isEmpty)

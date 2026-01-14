@@ -149,6 +149,7 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
   Mode? _mode;
   AlarmSound? _currentSound;
   double _volume = 0.8;
+  bool _pausedBySession = false;
 
   @override
   WhiteNoisePlaybackState build() {
@@ -157,6 +158,7 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
       await _audio?.dispose();
       _audio = null;
     });
+    _pausedBySession = false;
     return const WhiteNoisePlaybackState();
   }
 
@@ -167,6 +169,7 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
     _mode = mode;
     _volume = mode.whiteNoiseVolume;
     _currentSound = mode.whiteNoiseSound ?? _defaultSound();
+    _pausedBySession = false;
 
     final bool hasSound = _currentSound != null;
     final bool shouldStart = mode.whiteNoise && startImmediately && hasSound;
@@ -222,6 +225,7 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
         status: WhiteNoiseStatus.paused,
         wasManuallyPaused: true,
       );
+      _pausedBySession = false;
       return;
     }
     try {
@@ -233,6 +237,7 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
         wasManuallyPaused: false,
         errorMessage: null,
       );
+      _pausedBySession = false;
       playFuture?.catchError((Object error, StackTrace stackTrace) {
         _handleAudioError(error, stackTrace, context: 'toggle');
       });
@@ -282,6 +287,7 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
         available: false,
         errorMessage: null,
       );
+      _pausedBySession = false;
       return;
     }
     if (mode.whiteNoise && (!state.canControl || state.modeId != mode.id)) {
@@ -295,11 +301,11 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
       }
       return;
     }
-    if (!state.sessionOverride && mode.whiteNoiseSound != null) {
-      final bool soundChanged = mode.whiteNoiseSound != previousSound;
-      final bool volumeChanged = (previousVolume - _volume).abs() > 0.0001;
-      if (soundChanged) {
-        _currentSound = mode.whiteNoiseSound;
+      if (!state.sessionOverride && mode.whiteNoiseSound != null) {
+        final bool soundChanged = mode.whiteNoiseSound != previousSound;
+        final bool volumeChanged = (previousVolume - _volume).abs() > 0.0001;
+        if (soundChanged) {
+          _currentSound = mode.whiteNoiseSound;
       }
       if (state.status == WhiteNoiseStatus.playing &&
           _currentSound != null &&
@@ -329,7 +335,48 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
     await _audio?.stop();
     _mode = null;
     _currentSound = null;
+    _pausedBySession = false;
     state = const WhiteNoisePlaybackState();
+  }
+
+  Future<void> pauseForSession() async {
+    if (!state.canControl ||
+        state.status != WhiteNoiseStatus.playing ||
+        state.wasManuallyPaused) {
+      _pausedBySession = false;
+      return;
+    }
+    try {
+      await _audio?.pause();
+      _pausedBySession = true;
+      state = state.copyWith(status: WhiteNoiseStatus.paused);
+    } catch (error, stackTrace) {
+      _pausedBySession = false;
+      _handleAudioError(error, stackTrace, context: 'session_pause');
+    }
+  }
+
+  Future<void> resumeFromSessionPause() async {
+    if (!_pausedBySession || state.wasManuallyPaused || !state.canControl) {
+      _pausedBySession = false;
+      return;
+    }
+    try {
+      await _ensureConfigured();
+      await _ensureSoundLoaded();
+      final Future<void>? playFuture = _audio?.play();
+      state = state.copyWith(
+        status: WhiteNoiseStatus.playing,
+        errorMessage: null,
+      );
+      _pausedBySession = false;
+      playFuture?.catchError((Object error, StackTrace stackTrace) {
+        _handleAudioError(error, stackTrace, context: 'session_resume');
+      });
+    } catch (error, stackTrace) {
+      _pausedBySession = false;
+      _handleAudioError(error, stackTrace, context: 'session_resume');
+    }
   }
 
   Future<void> _ensureConfigured() async {

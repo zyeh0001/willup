@@ -24,6 +24,25 @@ class AppBlockerForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+
+        // CRITICAL: Call startForeground() immediately to avoid crash
+        // We'll update the notification later in onStartCommand with actual details
+        val tempNotification = buildNotification(
+            modeId = null,
+            modeName = "Starting session...",
+            title = "Session active",
+            strictMode = false
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startForeground(
+                NOTIFICATION_ID,
+                tempNotification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, tempNotification)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

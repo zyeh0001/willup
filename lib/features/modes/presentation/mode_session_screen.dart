@@ -1,19 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:willup/core/services/app_asset_sound_service.dart';
-import 'package:willup/features/alarm/models/alarm_sound.dart';
-import 'package:willup/features/modes/domain/block_attempt_log.dart';
-import 'package:willup/features/modes/domain/blocked_target.dart';
+import 'package:willup/app/theme/dark_theme.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
-import 'package:willup/features/modes/presentation/widgets/white_noise_control_card.dart';
-import 'package:willup/shared/utils/duration_formatter.dart';
-import 'package:willup/shared/utils/snackbar_utils.dart';
-import 'package:willup/shared/widgets/option_card.dart';
-import 'package:willup/shared/widgets/sound_picker_modal.dart';
+import 'package:willup/features/modes/presentation/widgets/animated_timer_display.dart';
+import 'package:willup/features/modes/presentation/widgets/session_control_bar.dart';
+import 'package:willup/features/modes/presentation/widgets/session_settings_overlay.dart';
 
 enum ModeSessionEntry { quickStart, intercept, resume }
 
@@ -53,6 +49,15 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
   @override
   void initState() {
     super.initState();
+
+    // Allow rotation on this screen only
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {});
@@ -65,6 +70,12 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
 
   @override
   void dispose() {
+    // Restore portrait-only orientation when leaving this screen
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+
     _ticker?.cancel();
     _lifecycleListener?.dispose();
     super.dispose();
@@ -98,32 +109,22 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         await _attemptPopOrRedirect();
       },
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: Text(mode?.name ?? 'Active Session'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: _attemptPopOrRedirect,
-          ),
-        ),
+        backgroundColor: AppColors.surfaceA10, // Dark background
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: hasActiveSession
-                ? _ActiveSessionView(
-                    mode: mode,
-                    state: state,
-                    remaining: remaining,
-                    onStop: () async {
-                      await controller.stop();
-                      if (!mounted || !widget.popOnStop) {
-                        return;
-                      }
-                      _popOrGoHome();
-                    },
-                  )
-                : const SizedBox.shrink(), // Will auto-navigate away, so just show nothing
-          ),
+          child: !hasActiveSession
+              ? const SizedBox.shrink() // Will auto-navigate away, so just show nothing
+              : _ActiveSessionView(
+                  mode: mode,
+                  state: state,
+                  remaining: remaining,
+                  onStop: () async {
+                    await controller.stop();
+                    if (!mounted || !widget.popOnStop) {
+                      return;
+                    }
+                    _popOrGoHome();
+                  },
+                ),
         ),
       ),
     );
@@ -180,307 +181,176 @@ class _ActiveSessionView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final appBlockerSettings = mode.appBlocker;
-    final bool doNotDisturbEnabled =
-        state.doNotDisturbActive ?? mode.doNotDisturb;
-    final bool? doNotDisturbAccessGranted = state.doNotDisturbAccessGranted;
-    final bool doNotDisturbPermissionRequired =
-        doNotDisturbAccessGranted == false;
     final bool strictModeEnabled = state.active?.strictMode ?? mode.strictMode;
-    final int appCount = appBlockerSettings.blockedTargets
-        .where((BlockedTarget target) => target.type == BlockedTargetType.app)
-        .length;
-    final int websiteCount = appBlockerSettings.blockedTargets
-        .where(
-          (BlockedTarget target) => target.type == BlockedTargetType.website,
-        )
-        .length;
-    final String subtitle = <String>[
-      if (appCount > 0) '$appCount app${appCount == 1 ? '' : 's'}',
-      if (websiteCount > 0)
-        '$websiteCount website${websiteCount == 1 ? '' : 's'}',
-    ].join(', ');
-
-    final Color enabledColor = theme.colorScheme.primary;
-    final Color disabledColor = theme.disabledColor;
-
     final bool canStopSessionEarly =
         !strictModeEnabled || remaining <= Duration.zero;
-    final playbackState = ref.watch(whiteNoisePlaybackControllerProvider);
-    final playbackController = ref.read(
-      whiteNoisePlaybackControllerProvider.notifier,
-    );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final playbackState = ref.watch(whiteNoisePlaybackControllerProvider);
+    final controller = ref.read(modeSessionControllerProvider.notifier);
+
+    final bool usesExternalAudio =
+        !mode.whiteNoise && mode.externalMusicSource != null;
+    final bool showAudioControl = mode.whiteNoise || usesExternalAudio;
+    final bool isAudioMuted = mode.whiteNoise
+        ? !playbackState.isPlaying
+        : state.externalAudioPaused;
+    final String muteLabel = usesExternalAudio ? 'Pause Music' : 'Mute';
+    final String unmuteLabel = usesExternalAudio ? 'Resume Music' : 'Unmute';
+
+    return Stack(
       children: [
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              const SizedBox(height: 16),
-              Center(
-                child: Column(
-                  children: [
-                    Text(
-                      remaining == Duration.zero
-                          ? 'Session Complete'
-                          : 'Session Active',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      DurationFormatter.formatTimer(remaining),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.shield_moon_outlined),
-                  title: const Text('App Blocker'),
-                  subtitle: Text(
-                    appBlockerSettings.enabled
-                        ? (subtitle.isEmpty ? 'Enabled' : 'Enabled · $subtitle')
-                        : 'Disabled',
-                  ),
-                  trailing: Icon(
-                    appBlockerSettings.enabled
-                        ? Icons.check_circle
-                        : Icons.cancel,
-                    color: appBlockerSettings.enabled
-                        ? Colors.green
-                        : Colors.grey,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              WhiteNoiseControlCard(
-                state: playbackState,
-                onPlayPause: () async {
-                  if (!playbackState.canControl) {
-                    return;
-                  }
-                  await playbackController.togglePlayback();
-                },
-                onOpenPicker: () => _openWhiteNoisePicker(
-                  context: context,
-                  mode: mode,
-                  playbackState: playbackState,
-                  controller: playbackController,
-                ),
-              ),
-              const SizedBox(height: 12),
-              OptionCard(
-                icon: Icons.notifications_off,
-                title: 'Do Not Disturb',
-                subtitle: doNotDisturbPermissionRequired
-                    ? 'Permission required'
-                    : (doNotDisturbEnabled ? 'Enabled' : 'Disabled'),
-                trailing: Icon(
-                  doNotDisturbEnabled ? Icons.check_circle : Icons.cancel,
-                  color: doNotDisturbPermissionRequired
-                      ? theme.colorScheme.error
-                      : (doNotDisturbEnabled ? enabledColor : disabledColor),
-                ),
-                onTap: () async {
-                  final notifier = ref.read(
-                    modeSessionControllerProvider.notifier,
+        // Base layer: Timer + Control Bar
+        OrientationBuilder(
+          builder: (context, orientation) {
+            return orientation == Orientation.portrait
+                ? _PortraitLayout(
+                    remaining: remaining,
+                    isPaused: state.isPaused,
+                    strictMode: strictModeEnabled,
+                    canStopSessionEarly: canStopSessionEarly,
+                    showMute: showAudioControl,
+                    isMuted: isAudioMuted,
+                    onPause: () => controller.togglePause(),
+                    onStop: onStop,
+                    onMute: () => controller.toggleSessionAudio(),
+                    muteLabel: muteLabel,
+                    unmuteLabel: unmuteLabel,
+                  )
+                : _LandscapeLayout(
+                    remaining: remaining,
+                    isPaused: state.isPaused,
+                    strictMode: strictModeEnabled,
+                    canStopSessionEarly: canStopSessionEarly,
+                    showMute: showAudioControl,
+                    isMuted: isAudioMuted,
+                    onPause: () => controller.togglePause(),
+                    onStop: onStop,
+                    onMute: () => controller.toggleSessionAudio(),
+                    muteLabel: muteLabel,
+                    unmuteLabel: unmuteLabel,
                   );
-                  final result = await notifier.toggleDoNotDisturb();
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                  if (result == null) {
-                    showSnackBar(
-                      context,
-                      'Do Not Disturb not supported on this device.',
-                    );
-                    return;
-                  }
-                  if (!result.accessGranted) {
-                    showSnackBar(
-                      context,
-                      'Grant Do Not Disturb access to manage this mode.',
-                      action: 'Settings',
-                      onActionPressed: () =>
-                          notifier.openDoNotDisturbSettings(),
-                    );
-                    return;
-                  }
-                  showSnackBar(
-                    context,
-                    result.enabled
-                        ? 'Do Not Disturb enabled'
-                        : 'Do Not Disturb disabled',
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              OptionCard(
-                icon: Icons.lock,
-                title: 'Strict mode',
-                subtitle: strictModeEnabled
-                    ? 'Stopping early is restricted'
-                    : 'You can stop anytime',
-                trailing: Icon(
-                  strictModeEnabled ? Icons.check_circle : Icons.cancel,
-                  color: strictModeEnabled ? enabledColor : disabledColor,
-                ),
-              ),
-              if (state.errorMessage != null) ...[
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    state.errorMessage!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              _RecentBlocksList(logs: state.recentBlocks),
-              const SizedBox(height: 24),
-            ],
-          ),
+          },
         ),
-        if (canStopSessionEarly)
-          FilledButton.icon(
-            onPressed: () => onStop(),
-            icon: const Icon(Icons.stop_circle),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-            ),
-            label: const Text('Stop Session'),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-            child: Text(
-              'Strict mode is active. The session will unlock once the timer completes.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.disabledColor,
-              ),
-            ),
-          ),
+        // Overlay layer: Settings icon
+        const SessionSettingsOverlay(),
       ],
     );
   }
-
-  Future<void> _openWhiteNoisePicker({
-    required BuildContext context,
-    required Mode mode,
-    required WhiteNoisePlaybackState playbackState,
-    required WhiteNoisePlaybackController controller,
-  }) async {
-    if (!playbackState.canControl) {
-      return;
-    }
-    final AlarmSound? initialSound =
-        playbackState.sound ??
-        mode.whiteNoiseSound ??
-        _defaultWhiteNoiseSound();
-    if (initialSound == null) {
-      return;
-    }
-    final result = await SoundPickerModal.show(
-      context,
-      initialSound: initialSound,
-      initialVolume: mode.whiteNoiseVolume,
-      type: SoundPickerType.whiteNoise,
-    );
-    if (result != null) {
-      await controller.selectSound(result.sound, sessionOnly: true);
-    }
-  }
-
-  AlarmSound? _defaultWhiteNoiseSound() {
-    final sounds = AppAssetSoundService.getWhiteNoiseSounds();
-    if (sounds.isEmpty) {
-      return null;
-    }
-    return AlarmSound.appAsset(assetPath: sounds.first.assetPath);
-  }
 }
 
-class _RecentBlocksList extends StatelessWidget {
-  const _RecentBlocksList({required this.logs});
+/// Portrait layout: Timer centered vertically, controls at bottom
+class _PortraitLayout extends StatelessWidget {
+  const _PortraitLayout({
+    required this.remaining,
+    required this.isPaused,
+    required this.strictMode,
+    required this.canStopSessionEarly,
+    required this.showMute,
+    required this.isMuted,
+    required this.onPause,
+    required this.onStop,
+    required this.onMute,
+    required this.muteLabel,
+    required this.unmuteLabel,
+  });
 
-  final List<BlockAttemptLog> logs;
-
-  String _surfaceLabel(BlockSurface surface) {
-    switch (surface) {
-      case BlockSurface.fullScreen:
-        return 'Full screen';
-      case BlockSurface.splitScreen:
-        return 'Split screen';
-      case BlockSurface.popUp:
-        return 'Pop-up';
-      case BlockSurface.webView:
-        return 'Web view';
-    }
-  }
+  final Duration remaining;
+  final bool isPaused;
+  final bool strictMode;
+  final bool canStopSessionEarly;
+  final bool showMute;
+  final bool isMuted;
+  final VoidCallback onPause;
+  final Future<void> Function() onStop;
+  final VoidCallback onMute;
+  final String muteLabel;
+  final String unmuteLabel;
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    return Card(
-      child: ExpansionTile(
-        initiallyExpanded: logs.isNotEmpty,
-        leading: const Icon(Icons.shield),
-        title: Text('Recent blocks', style: textTheme.titleMedium),
-        subtitle: Text(
-          logs.isEmpty
-              ? 'No block attempts yet'
-              : '${logs.length} attempt${logs.length == 1 ? '' : 's'}',
+    return Column(
+      children: [
+        Expanded(
+          child: AnimatedTimerDisplay(
+            remaining: remaining,
+            isPaused: isPaused,
+            strictMode: strictMode,
+          ),
         ),
-        childrenPadding: const EdgeInsets.only(bottom: 12),
-        children: logs.isEmpty
-            ? <Widget>[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    'We will show new block attempts here once they occur.',
-                    style: textTheme.bodyMedium,
-                  ),
-                ),
-              ]
-            : <Widget>[
-                const Divider(height: 1),
-                ...List.generate(logs.length, (int index) {
-                  final BlockAttemptLog log = logs[index];
-                  final String timeLabel = TimeOfDay.fromDateTime(
-                    log.timestamp.toLocal(),
-                  ).format(context);
-                  return Column(
-                    children: [
-                      ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.timelapse_outlined),
-                        title: Text(log.targetId),
-                        subtitle: Text(
-                          '${_surfaceLabel(log.surface)} · $timeLabel',
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                        ),
-                      ),
-                      if (index != logs.length - 1)
-                        const Divider(height: 1, indent: 16, endIndent: 16),
-                    ],
-                  );
-                }),
-              ],
-      ),
+        SessionControlBar(
+          canPause: canStopSessionEarly,
+          canStop: canStopSessionEarly,
+          isPaused: isPaused,
+          showMute: showMute,
+          isMuted: isMuted,
+          onPause: onPause,
+          onStop: () => unawaited(onStop()),
+          onMute: onMute,
+          muteLabel: muteLabel,
+          unmuteLabel: unmuteLabel,
+        ),
+      ],
+    );
+  }
+}
+
+/// Landscape layout: Timer centered, controls below (same as portrait but more compact)
+class _LandscapeLayout extends StatelessWidget {
+  const _LandscapeLayout({
+    required this.remaining,
+    required this.isPaused,
+    required this.strictMode,
+    required this.canStopSessionEarly,
+    required this.showMute,
+    required this.isMuted,
+    required this.onPause,
+    required this.onStop,
+    required this.onMute,
+    required this.muteLabel,
+    required this.unmuteLabel,
+  });
+
+  final Duration remaining;
+  final bool isPaused;
+  final bool strictMode;
+  final bool canStopSessionEarly;
+  final bool showMute;
+  final bool isMuted;
+  final VoidCallback onPause;
+  final Future<void> Function() onStop;
+  final VoidCallback onMute;
+  final String muteLabel;
+  final String unmuteLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    // Use same vertical layout as portrait, but with tighter spacing for landscape
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: AnimatedTimerDisplay(
+              remaining: remaining,
+              isPaused: isPaused,
+              strictMode: strictMode,
+            ),
+          ),
+        ),
+        // More compact control bar for landscape
+        SessionControlBar(
+          canPause: canStopSessionEarly,
+          canStop: canStopSessionEarly,
+          isPaused: isPaused,
+          showMute: showMute,
+          isMuted: isMuted,
+          onPause: onPause,
+          onStop: () => unawaited(onStop()),
+          onMute: onMute,
+          isCompact: true, // Use compact mode for landscape
+          muteLabel: muteLabel,
+          unmuteLabel: unmuteLabel,
+        ),
+      ],
     );
   }
 }

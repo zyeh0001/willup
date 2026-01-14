@@ -202,6 +202,9 @@ class AppBlockerController extends Notifier<AppBlockerState> {
         cachedAt != null && now.difference(cachedAt) < _appsCacheTtl;
     if (!hasCachedList || !cacheFresh) {
       unawaited(_refreshInstalledApps());
+    } else {
+      // Cache is fresh, no need to refresh - clear loading state
+      state = state.copyWith(appsLoading: false);
     }
     _listenForAppInventory();
   }
@@ -534,10 +537,10 @@ class AppBlockerState {
       installedApps: const <InstalledApp>[],
       missingPermissions: const <String>[],
       searchQuery: '',
-      isLoading: false,
+      isLoading: true,
       isSaving: false,
       permissionInProgress: false,
-      appsLoading: false,
+      appsLoading: true,
       dirty: false,
     );
   }

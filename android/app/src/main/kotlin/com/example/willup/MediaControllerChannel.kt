@@ -31,6 +31,14 @@ class MediaControllerChannel(private val context: Context) {
                     val success = stopAllMedia()
                     result.success(success)
                 }
+                "pauseAllMedia" -> {
+                    val success = pauseAllMedia()
+                    result.success(success)
+                }
+                "resumeAllMedia" -> {
+                    val success = resumeAllMedia()
+                    result.success(success)
+                }
                 "hasNotificationListenerPermission" -> {
                     result.success(hasNotificationListenerPermission())
                 }
@@ -52,7 +60,16 @@ class MediaControllerChannel(private val context: Context) {
      * Returns false if no active sessions or permission not granted
      */
     @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
-    private fun stopAllMedia(): Boolean {
+    private fun stopAllMedia(): Boolean = controlMedia(MediaCommand.STOP)
+
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
+    private fun pauseAllMedia(): Boolean = controlMedia(MediaCommand.PAUSE)
+
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
+    private fun resumeAllMedia(): Boolean = controlMedia(MediaCommand.PLAY)
+
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
+    private fun controlMedia(command: MediaCommand): Boolean {
         try {
             val mediaSessionManager = context.getSystemService(Context.MEDIA_SESSION_SERVICE)
                 as? MediaSessionManager
@@ -79,24 +96,42 @@ class MediaControllerChannel(private val context: Context) {
                 return false
             }
 
-            var stoppedCount = 0
+            var affectedCount = 0
             for (controller in controllers) {
                 try {
-                    Log.i(TAG, "Stopping media session: ${controller.packageName}")
-                    controller.transportControls.stop()
-                    stoppedCount++
+                    Log.i(TAG, "${command.logPrefix} media session: ${controller.packageName}")
+                    when (command) {
+                        MediaCommand.STOP -> controller.transportControls.stop()
+                        MediaCommand.PAUSE -> controller.transportControls.pause()
+                        MediaCommand.PLAY -> controller.transportControls.play()
+                    }
+                    affectedCount++
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to stop media session: ${controller.packageName}", e)
+                    Log.e(
+                        TAG,
+                        "Failed to ${command.logFailure} media session: ${controller.packageName}",
+                        e
+                    )
                 }
             }
 
-            Log.i(TAG, "Stopped $stoppedCount media session(s)")
-            return stoppedCount > 0
+            Log.i(TAG, "${command.logSuccess} $affectedCount media session(s)")
+            return affectedCount > 0
 
         } catch (e: Exception) {
-            Log.e(TAG, "Error stopping media sessions", e)
+            Log.e(TAG, "Error controlling media sessions", e)
             return false
         }
+    }
+
+    private enum class MediaCommand(
+        val logPrefix: String,
+        val logFailure: String,
+        val logSuccess: String
+    ) {
+        STOP("Stopping", "stop", "Stopped"),
+        PAUSE("Pausing", "pause", "Paused"),
+        PLAY("Resuming", "resume", "Resumed")
     }
 
     /**

@@ -46,6 +46,22 @@ class MockMediaControllerService extends _i1.Mock
           as _i3.Future<bool>);
 
   @override
+  _i3.Future<bool> pauseAllMedia() =>
+      (super.noSuchMethod(
+            Invocation.method(#pauseAllMedia, []),
+            returnValue: _i3.Future<bool>.value(false),
+          )
+          as _i3.Future<bool>);
+
+  @override
+  _i3.Future<bool> resumeAllMedia() =>
+      (super.noSuchMethod(
+            Invocation.method(#resumeAllMedia, []),
+            returnValue: _i3.Future<bool>.value(false),
+          )
+          as _i3.Future<bool>);
+
+  @override
   _i3.Future<bool> hasNotificationPermission() =>
       (super.noSuchMethod(
             Invocation.method(#hasNotificationPermission, []),

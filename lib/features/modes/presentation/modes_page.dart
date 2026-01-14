@@ -260,7 +260,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     }
   }
 
-  // Tapping the mode card redirects to session if active, otherwise opens edit
+  // Tapping the mode card starts the mode (with confirmation) or resumes active session
   Future<void> _onModeCardTap(Mode mode) async {
     // Check if this mode is currently active
     final sessionState = ref.read(modeSessionControllerProvider);
@@ -273,16 +273,10 @@ class _ModesPageState extends ConsumerState<ModesPage> {
         '/modes/session',
         extra: ModeSessionRouteArgs(mode: mode, entry: ModeSessionEntry.resume),
       );
-    } else {
-      // Otherwise, open edit mode
-      await _openMode(mode);
+      return;
     }
-  }
 
-  // Tapping the mode icon starts the mode (with confirmation)
-  Future<void> _onModeIconTap(Mode mode) async {
-    // Check if An active session is already running. active
-    final sessionState = ref.read(modeSessionControllerProvider);
+    // Check if another session is already running
     if (sessionState.isActive) {
       showSnackBar(context, 'An active session is already running.');
       return;
@@ -433,16 +427,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
         : ValueListenableBuilder<List<Mode>>(
             valueListenable: _repository.modes,
             builder: (context, modes, _) {
-              final theme = Theme.of(context);
-              final children = <Widget>[
-                Text('Modes', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  'Tap the Mode icon to start immediately.',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-              ];
+              final children = <Widget>[];
 
               if (modes.isEmpty) {
                 children.add(
@@ -467,7 +452,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                           sessionState.isActive &&
                           sessionState.active?.modeId == mode.id,
                       onTap: () => _onModeCardTap(mode),
-                      onIconTap: () => _onModeIconTap(mode),
+                      onEdit: () => _openMode(mode),
                       onDelete: mode.isBuiltIn ? null : () => _deleteMode(mode),
                       onReset: mode.isBuiltIn ? () => _resetMode(mode) : null,
                     ),
@@ -496,7 +481,7 @@ class _ModeListTile extends StatelessWidget {
     required this.scheduleEnabled,
     required this.isActive,
     required this.onTap,
-    required this.onIconTap,
+    required this.onEdit,
     this.onDelete,
     this.onReset,
   });
@@ -508,7 +493,7 @@ class _ModeListTile extends StatelessWidget {
   final bool scheduleEnabled;
   final bool isActive;
   final VoidCallback onTap;
-  final VoidCallback onIconTap;
+  final VoidCallback onEdit;
   final VoidCallback? onDelete;
   final VoidCallback? onReset;
 
@@ -542,17 +527,10 @@ class _ModeListTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // LEFT: icon with "Active" badge underneath - tap to start mode
+                  // LEFT: icon with "Active" badge underneath
                   Column(
                     children: [
-                      InkWell(
-                        onTap: onIconTap,
-                        borderRadius: BorderRadius.circular(24),
-                        child: CircleAvatar(
-                          radius: 24,
-                          child: Icon(icon, size: 28),
-                        ),
-                      ),
+                      CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
                       const SizedBox(height: 8),
                       if (isActive)
                         _ActiveBadge(color: theme.colorScheme.primary),
@@ -586,29 +564,34 @@ class _ModeListTile extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            // Three-dot menu for Delete (custom modes) or Reset (default modes)
-                            if (onDelete != null || onReset != null)
-                              OverflowMenuButton(
-                                items: [
-                                  if (onReset != null)
-                                    const OverflowMenuItem(
-                                      value: 'reset',
-                                      label: 'Reset',
-                                    ),
-                                  if (onDelete != null)
-                                    const OverflowMenuItem(
-                                      value: 'delete',
-                                      label: 'Delete',
-                                    ),
-                                ],
-                                onSelected: (value) {
-                                  if (value == 'delete') {
-                                    onDelete?.call();
-                                  } else if (value == 'reset') {
-                                    onReset?.call();
-                                  }
-                                },
-                              ),
+                            // Three-dot menu: Edit + Reset (default modes) or Edit + Delete (custom modes)
+                            OverflowMenuButton(
+                              items: [
+                                const OverflowMenuItem(
+                                  value: 'edit',
+                                  label: 'Edit',
+                                ),
+                                if (onReset != null)
+                                  const OverflowMenuItem(
+                                    value: 'reset',
+                                    label: 'Reset',
+                                  ),
+                                if (onDelete != null)
+                                  const OverflowMenuItem(
+                                    value: 'delete',
+                                    label: 'Delete',
+                                  ),
+                              ],
+                              onSelected: (value) {
+                                if (value == 'edit') {
+                                  onEdit();
+                                } else if (value == 'delete') {
+                                  onDelete?.call();
+                                } else if (value == 'reset') {
+                                  onReset?.call();
+                                }
+                              },
+                            ),
                           ],
                         ),
 
