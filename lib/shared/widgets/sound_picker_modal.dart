@@ -26,7 +26,7 @@ class SoundPickerResult {
   }
 }
 
-/// Optional extra option for custom callers (e.g., sleep timer external music)
+/// Optional extra option for custom callers (e.g., external music)
 class SoundPickerExtraOption {
   const SoundPickerExtraOption({
     required this.title,

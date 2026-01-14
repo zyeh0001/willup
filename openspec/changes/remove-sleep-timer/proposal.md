@@ -18,7 +18,7 @@ The Sleep Timer feature is now redundant. Its core functionality—playing white
   - `sleep-timer-core` - REMOVED entirely
   - `navigation` - MODIFIED to remove sleep timer tab
 
-- **Affected code:**
+- **Affected code (Flutter):**
   - `lib/features/sleep_timer/services/media_controller_service.dart` - **RELOCATE** to `lib/core/services/` (used by Modes)
   - `lib/features/sleep_timer/` - Delete remaining directory (10 files after relocation)
   - `lib/app/router.dart` - Remove sleep timer route (Branch 3)
@@ -28,6 +28,18 @@ The Sleep Timer feature is now redundant. Its core functionality—playing white
   - `test/features/modes/integration/mode_external_music_stop_test.dart` - Update import path for MediaControllerService
   - `test/features/sleep_timer/` - Delete entire directory (3 test files)
   - `pubspec.yaml` - Remove lottie dependency if only used by sleep timer
+
+- **Affected code (Android native):**
+  - `SleepTimerCompletionReceiver.kt` - **DELETE** (only for sleep timer)
+  - `SleepTimerWhiteNoiseChannel.kt` - **DELETE** (only for sleep timer)
+  - `SleepTimerWhiteNoiseService.kt` - **DELETE** (only for sleep timer)
+  - `SleepTimerBackgroundScheduler.kt` - **DELETE** (only for sleep timer)
+  - `MainActivity.kt` - Remove sleep timer channel setups (lines 186-197)
+  - `AndroidManifest.xml` - Remove SleepTimerCompletionReceiver and SleepTimerWhiteNoiseService declarations
+
+- **Files to KEEP (shared with Modes):**
+  - `MediaControllerChannel.kt` - Used by Modes for external music stop
+  - `NotificationListenerService.kt` - Required by MediaControllerChannel for media session control
 
 - **User-facing changes:**
   - Sleep Timer tab removed from bottom navigation

@@ -13,8 +13,6 @@ import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/alarm/services/alarm_repository.dart';
-import 'package:willup/features/sleep_timer/services/sleep_timer_notification_service.dart';
-import 'package:willup/features/sleep_timer/providers/sleep_timer_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -80,7 +78,6 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   static const platform = MethodChannel('com.example.willup/alarm');
   late final GoRouter _router;
   bool _routerReady = false;
-  bool _sleepTimerNotificationRegistered = false;
   final List<_PendingNavigation> _pendingNavigations = <_PendingNavigation>[];
   bool _navigationScheduled = false;
 
@@ -92,11 +89,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     ref.read(modeSessionControllerProvider.notifier).initialize();
     _router = createRouter(ref);
     _routerReady = true;
-    _registerSleepTimerNotificationRouting();
     _scheduleNavigationFlush();
-
-    // Restore sleep timer from persistence if it was running
-    _restoreSleepTimer();
 
     // Check initial route after first frame is rendered
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -251,30 +244,6 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       return null;
     }
     return matches.last.matchedLocation;
-  }
-
-  void _registerSleepTimerNotificationRouting() {
-    if (_sleepTimerNotificationRegistered || !_routerReady) return;
-
-    SleepTimerNotificationService.registerNavigationHandler((route) async {
-      _navigateToRoute(route);
-    });
-    SleepTimerNotificationService.handleNotificationLaunch((route) async {
-      _navigateToRoute(route);
-    });
-    _sleepTimerNotificationRegistered = true;
-  }
-
-  Future<void> _restoreSleepTimer() async {
-    try {
-      await ref.read(sleepTimerProvider.notifier).restoreFromPersistence();
-    } catch (e) {
-      developer.log(
-        'Failed to restore sleep timer',
-        name: 'SleepTimer',
-        error: e,
-      );
-    }
   }
 
   void _scheduleNavigationFlush() {

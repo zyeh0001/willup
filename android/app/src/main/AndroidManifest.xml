@@ -118,12 +118,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Sleep Timer Notification Listener (for media control) -->
+        <!-- Notification Listener (for media control in Modes) -->
         <service
             android:name=".NotificationListenerService"
             android:enabled="true"
             android:exported="false"
-            android:label="WillUp Sleep Timer"
+            android:label="WillUp Media Control"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
@@ -146,19 +146,6 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
-
-        <!-- Sleep Timer background completion receiver -->
-        <receiver
-            android:name=".SleepTimerCompletionReceiver"
-            android:enabled="true"
-            android:exported="false" />
-
-        <!-- Sleep Timer white noise foreground service -->
-        <service
-            android:name=".SleepTimerWhiteNoiseService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Mode schedule confirmation receiver -->
         <receiver

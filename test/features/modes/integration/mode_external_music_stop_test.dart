@@ -3,7 +3,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/mode.dart';
-import 'package:willup/features/sleep_timer/services/media_controller_service.dart';
+import 'package:willup/core/services/media_controller_service.dart';
 
 // Generate mocks with: flutter pub run build_runner build
 @GenerateMocks([MediaControllerService])

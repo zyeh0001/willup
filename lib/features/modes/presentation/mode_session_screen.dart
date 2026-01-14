@@ -194,8 +194,8 @@ class _ActiveSessionView extends ConsumerWidget {
     final bool isAudioMuted = mode.whiteNoise
         ? !playbackState.isPlaying
         : state.externalAudioPaused;
-    final String muteLabel = usesExternalAudio ? 'Pause Music' : 'Mute';
-    final String unmuteLabel = usesExternalAudio ? 'Resume Music' : 'Unmute';
+    const String muteLabel = 'Mute';
+    const String unmuteLabel = 'Unmute';
 
     return Stack(
       children: [

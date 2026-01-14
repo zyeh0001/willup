@@ -270,16 +270,16 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // Initially audio is playing, so Pause Music button should show
+      // Initially audio is playing, so Mute button should show
       await pumpWithState(buildState(pausedAudio: false));
-      expect(find.text('Pause Music'), findsOneWidget);
+      expect(find.text('Mute'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.volume_up_rounded));
       await tester.pump();
       expect(fakeController.toggleSessionAudioCalled, isTrue);
 
-      // When audio is flagged as paused, Resume Music label should appear
+      // When audio is flagged as paused, Unmute label should appear
       await pumpWithState(buildState(pausedAudio: true));
-      expect(find.text('Resume Music'), findsOneWidget);
+      expect(find.text('Unmute'), findsOneWidget);
     },
   );
 }

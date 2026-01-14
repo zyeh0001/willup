@@ -157,7 +157,6 @@ test/
 │   │   ├── integration/         # Integration tests for modes
 │   │   ├── domain/              # Domain logic tests
 │   │   └── presentation/        # UI component tests
-│   └── sleep_timer/             # Sleep timer tests
 └── widget_test.dart             # Basic widget tests
 
 Platform-specific:

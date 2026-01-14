@@ -14,7 +14,7 @@ import 'package:willup/features/modes/domain/permission_snapshot.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
 import 'package:willup/features/modes/services/mode_session_notification_service.dart';
 import 'package:willup/core/services/do_not_disturb_service.dart';
-import 'package:willup/features/sleep_timer/services/media_controller_service.dart';
+import 'package:willup/core/services/media_controller_service.dart';
 
 class ModeSessionState {
   const ModeSessionState({

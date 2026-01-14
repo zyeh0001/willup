@@ -593,7 +593,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     return '$dayLabels \u2022 $timeLabel';
   }
 
-  /// Shows combined audio picker (white noise + external music) - matches sleep timer pattern
+  /// Shows combined audio picker (white noise + external music)
   Future<void> _showAudioPicker() async {
     // Get initial sound for picker (default to campfire if none selected)
     final initialSound =
@@ -856,7 +856,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       },
                     ),
                     const SizedBox(height: 16),
-                    // Audio section - matches sleep timer pattern
+                    // Audio section
                     OptionCard(
                       icon: Icons.music_note,
                       title: 'Audio',
