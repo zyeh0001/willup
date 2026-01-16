@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/white_noise_playback_controller.dart';
 import 'package:willup/features/modes/presentation/widgets/white_noise_control_card.dart';
 
-void main() {
-  const sound = AlarmSound.appAsset(
-    assetPath: 'assets/audio/white_noise/campfire.mp3',
-  );
+import '../mode_test_fixtures.dart';
 
+void main() {
   WhiteNoisePlaybackState buildState(WhiteNoiseStatus status) {
     return WhiteNoisePlaybackState(
       status: status,
       modeId: 'mode-123',
-      sound: sound,
+      sound: ModeTestSounds.campfire,
       available: true,
     );
   }

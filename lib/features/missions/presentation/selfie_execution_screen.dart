@@ -3,32 +3,16 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/dark_theme.dart';
-import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
+import 'package:willup/features/missions/presentation/mission_execution_mixin.dart';
 import 'package:willup/features/missions/services/camera_service.dart';
-import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/features/missions/services/selfie_validator.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
-
-/// Lifecycle observer to check timeout on app resume
-class _AppLifecycleObserver extends WidgetsBindingObserver {
-  final Future<void> Function() onResume;
-
-  _AppLifecycleObserver({required this.onResume});
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      onResume();
-    }
-  }
-}
 
 /// Selfie Execution Screen for mission completion
 /// Handles camera preview, photo capture, and validation
@@ -59,32 +43,33 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
       _SelfieExecutionScreenState();
 }
 
-class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
+class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
+    with MissionExecutionMixin {
   final CameraService _cameraService = CameraService();
   final SelfieValidator _validator = SelfieValidator();
-  final MissionOrchestrator _orchestrator = MissionOrchestrator();
 
   CameraController? _controller;
   bool _isInitializing = true;
   bool _isValidating = false;
-  bool _showingIntermediateSuccess =
-      false; // Show brief success between missions
-  bool _navigatingToNextMission = false;
   String? _errorMessage;
   String? _permissionError;
   int _failedAttempts = 0; // Track failed validation attempts
 
-  // Idle timer progress tracking
-  double _timeoutProgress = 0.0; // 0.0 to 1.0 (1.0 = timeout)
-  DateTime? _timeoutStartTime;
-  Timer? _progressTimer;
-  static const _timeoutDuration = 30; // 30 seconds
+  // MissionExecutionMixin required getters
+  @override
+  String get alarmId => widget.alarmId;
 
-  // Lifecycle observer for checking timeout on app resume
-  late _AppLifecycleObserver _lifecycleObserver;
+  @override
+  bool get previewMode => widget.previewMode;
 
-  // Flag to prevent multiple cleanup calls
-  bool _isDisposing = false;
+  @override
+  List<MissionRequirement>? get missions => widget.missions;
+
+  @override
+  int? get missionIndex => widget.missionIndex;
+
+  @override
+  int? get totalMissions => widget.totalMissions;
 
   @override
   void initState() {
@@ -102,73 +87,25 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
 
     _initializeCamera();
 
-    // Only pause alarm and set timeout in non-preview mode
+    // Pause alarm in non-preview mode
     if (!widget.previewMode) {
-      // Pause alarm sound when mission starts
-      _pauseAlarm();
+      pauseAlarm();
 
-      // Start mission execution with NATIVE idle timer (survives app lifecycle)
+      // Save extended alarm configuration for timeout resume (selfie-specific)
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        // Save alarm configuration for timeout resume
-        await _saveAlarmConfigForTimeout();
-
-        // Schedule native timeout using AlarmManager
-        await NativeAlarmService.scheduleMissionTimeout(
-          alarmId: widget.alarmId,
-          timeoutSeconds: 30,
-        );
-        debugPrint('⏰ Native mission timeout scheduled - 30 seconds');
-
-        // Start progress bar timer
-        _startProgressTimer();
+        await _saveExtendedAlarmConfigForTimeout();
       });
     } else {
       debugPrint('🎯 Preview mode: skipping alarm pause and timeout setup');
     }
 
-    // Add lifecycle observer to check timeout on app resume
-    _lifecycleObserver = _AppLifecycleObserver(onResume: _checkTimeoutOnResume);
-    WidgetsBinding.instance.addObserver(_lifecycleObserver);
+    // Initialize mission execution (handles timeout setup and lifecycle observer)
+    initMissionExecution();
   }
 
-  /// Check if timeout occurred while app was backgrounded/phone was asleep
-  /// With native timeout, this check is no longer needed as the native receiver handles it
-  /// But we keep it to handle the navigation if the timeout occurred
-  Future<void> _checkTimeoutOnResume() async {
-    debugPrint('⏰ App resumed, checking if native timeout occurred');
-
-    // Check if widget is still mounted before proceeding
-    if (!mounted || _isDisposing) {
-      debugPrint('⏰ Widget not mounted, skipping timeout check');
-      return;
-    }
-
-    // Check SharedPreferences to see if native timeout fired
-    final prefs = await SharedPreferences.getInstance();
-    final timeoutOccurred = prefs.getBool('timeout_occurred') ?? false;
-
-    if (timeoutOccurred) {
-      debugPrint(
-        '⏰ Native timeout detected! Clearing flag and ensuring navigation',
-      );
-      // Clear the flag
-      await prefs.remove('timeout_occurred');
-      await prefs.remove('timeout_alarm_id');
-      await prefs.remove('timeout_timestamp');
-
-      // The native receiver should have already resumed alarm and navigated
-      // But ensure we're on the alarm ringing screen
-      if (mounted && !_isDisposing) {
-        debugPrint('⏰ Ensuring navigation to alarm ringing screen');
-        context.go('/alarm-ringing');
-      }
-    } else {
-      debugPrint('⏰ No timeout detected, mission still active');
-    }
-  }
-
-  /// Save alarm configuration to SharedPreferences for timeout resume
-  Future<void> _saveAlarmConfigForTimeout() async {
+  /// Save extended alarm configuration to SharedPreferences for timeout resume.
+  /// This selfie-specific version saves additional alarm sound details.
+  Future<void> _saveExtendedAlarmConfigForTimeout() async {
     try {
       final alarmsAsync = ref.read(alarmsProvider);
       await alarmsAsync.when(
@@ -236,66 +173,6 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       );
     } catch (e) {
       debugPrint('Failed to save alarm configuration for timeout: $e');
-    }
-  }
-
-  /// Pause alarm sound during mission execution
-  Future<void> _pauseAlarm() async {
-    try {
-      await NativeAlarmService.stopAlarmService();
-      debugPrint('🔇 Alarm paused for mission execution');
-      await NativeAlarmService.setMissionActive(widget.alarmId);
-      debugPrint('📟 Mission marked active for ${widget.alarmId}');
-    } catch (e) {
-      debugPrint('Failed to pause alarm: $e');
-    }
-  }
-
-  /// Start progress timer for visual timeout feedback
-  void _startProgressTimer() {
-    _timeoutStartTime = DateTime.now();
-    _timeoutProgress = 0.0;
-
-    _progressTimer?.cancel();
-    _progressTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
-      if (!mounted || _isDisposing) {
-        timer.cancel();
-        return;
-      }
-
-      final elapsed = DateTime.now()
-          .difference(_timeoutStartTime!)
-          .inMilliseconds;
-      final progress = elapsed / (_timeoutDuration * 1000);
-
-      setState(() {
-        _timeoutProgress = progress.clamp(0.0, 1.0);
-      });
-
-      if (progress >= 1.0) {
-        timer.cancel();
-      }
-    });
-
-    debugPrint('⏱️ Progress timer started');
-  }
-
-  /// Reset idle timer when user takes action (photo capture)
-  Future<void> _resetIdleTimer() async {
-    debugPrint('🔄 Resetting idle timer due to user activity');
-
-    // Cancel and reschedule native timeout (only in non-preview mode)
-    if (!widget.previewMode) {
-      await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-      await NativeAlarmService.scheduleMissionTimeout(
-        alarmId: widget.alarmId,
-        timeoutSeconds: 30,
-      );
-
-      // Restart progress timer
-      _startProgressTimer();
-
-      debugPrint('✅ Idle timer reset - 30 seconds');
     }
   }
 
@@ -373,7 +250,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     }
 
     // Reset idle timer when user takes a photo (shows activity)
-    await _resetIdleTimer();
+    await resetIdleTimer();
 
     setState(() {
       _isValidating = true;
@@ -397,7 +274,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       );
 
       // Check mounted after async validation
-      if (!mounted || _isDisposing) {
+      if (!mounted || isDisposing) {
         debugPrint(
           '⏰ Widget unmounted or disposing after validation, skipping result handling',
         );
@@ -405,12 +282,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
       }
 
       if (result.success) {
-        // Success! Cancel native timeout (only in non-preview mode)
-        if (!widget.previewMode) {
-          debugPrint('✅ Validation SUCCESS! Cancelling native timeout...');
-          await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-          debugPrint('✅ Native timeout cancelled');
-        }
+        // Success! Cancel native timeout
+        debugPrint('✅ Validation SUCCESS! Cancelling native timeout...');
+        await cancelMissionTimeout();
 
         debugPrint('✅ Validation successful at: ${DateTime.now()}');
         debugPrint('✅ AlarmId: ${widget.alarmId}');
@@ -421,7 +295,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
           });
         }
 
-        await _handleMissionCompletion(showIntermediateSuccess: true);
+        await handleMissionCompletion(showIntermediateSuccess: true);
       } else {
         // Validation failed - show error (native timeout continues running)
         debugPrint('❌ Validation FAILED: ${result.errorMessage}');
@@ -452,17 +326,11 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
 
   @override
   void dispose() {
-    debugPrint('⏰ dispose() called, isDisposing: $_isDisposing');
-
-    // Cancel progress timer
-    _progressTimer?.cancel();
+    debugPrint('⏰ dispose() called, isDisposing: $isDisposing');
 
     // Disable wakelock when leaving mission screen
     WakelockPlus.disable();
     debugPrint('⏰ Wakelock disabled, mission screen disposed');
-
-    // Remove lifecycle observer
-    WidgetsBinding.instance.removeObserver(_lifecycleObserver);
 
     // Dispose camera controller directly (synchronous)
     debugPrint('📸 Disposing camera controller...');
@@ -470,20 +338,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     _controller = null;
     debugPrint('📸 Camera controller disposed');
 
-    // Cancel native timeout when leaving mission screen
-    // (This happens when mission succeeds or user navigates away)
-    if (!_isDisposing) {
-      _isDisposing = true;
-      if (!widget.previewMode && !_navigatingToNextMission) {
-        debugPrint('⏰ Cancelling native mission timeout from dispose');
-        NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-      }
-    }
-
-    if (!widget.previewMode) {
-      unawaited(NativeAlarmService.clearMissionActive(alarmId: widget.alarmId));
-    }
-
+    disposeMissionExecution();
     super.dispose();
   }
 
@@ -522,7 +377,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
           top: 0,
           left: 0,
           right: 0,
-          child: _buildTimeoutProgressBar(),
+          child: buildTimeoutProgressBar(),
         ),
 
         // Instruction text at top
@@ -564,60 +419,11 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
           ),
 
         // Intermediate success overlay (between missions)
-        if (_showingIntermediateSuccess)
+        if (showingIntermediateSuccess)
           Positioned.fill(
-            child: Container(
-              color: AppColors.success,
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.check_circle,
-                      size: 80,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Mission Complete!',
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: buildIntermediateSuccessOverlay(context),
           ),
       ],
-    );
-  }
-
-  /// Build thin timeout progress bar at top edge
-  Widget _buildTimeoutProgressBar() {
-    // Color changes from green -> yellow -> red as timeout approaches
-    Color progressColor;
-    if (_timeoutProgress < 0.5) {
-      // Green for first 50%
-      progressColor = AppColors.progressSafe;
-    } else if (_timeoutProgress < 0.8) {
-      // Yellow for 50-80%
-      progressColor = AppColors.progressWarning;
-    } else {
-      // Red for final 20%
-      progressColor = AppColors.progressCritical;
-    }
-
-    return Container(
-      height: 4,
-      color: AppColors.cameraOverlayDim,
-      child: LinearProgressIndicator(
-        value: _timeoutProgress,
-        backgroundColor: Colors.transparent,
-        valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-      ),
     );
   }
 
@@ -755,142 +561,6 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     );
   }
 
-  Future<void> _handleMissionCompletion({
-    required bool showIntermediateSuccess,
-  }) async {
-    if (!mounted || _isDisposing) {
-      debugPrint('⏰ Cannot handle mission completion - widget disposed');
-      return;
-    }
-
-    final missions = widget.missions;
-    final currentIndex = widget.missionIndex;
-
-    debugPrint('🎯 Mission completion handler called:');
-    debugPrint('   - missions: ${missions?.length ?? "null"}');
-    debugPrint('   - currentIndex: $currentIndex');
-    debugPrint('   - showIntermediateSuccess: $showIntermediateSuccess');
-
-    if (missions != null && currentIndex != null) {
-      final isLastMission = _orchestrator.isLastMission(missions, currentIndex);
-      debugPrint('   - isLastMission: $isLastMission');
-
-      if (!isLastMission) {
-        final nextMission = _orchestrator.getNextMission(
-          missions,
-          currentIndex,
-        );
-        debugPrint(
-          '   - nextMission: ${nextMission != null ? "found" : "null"}',
-        );
-
-        if (nextMission != null) {
-          _navigatingToNextMission = true;
-          if (showIntermediateSuccess) {
-            debugPrint('   - Showing intermediate success for 1.5s...');
-            setState(() {
-              _showingIntermediateSuccess = true;
-            });
-            await Future.delayed(const Duration(milliseconds: 1500));
-
-            if (!mounted || _isDisposing) {
-              debugPrint(
-                '⏰ Widget disposed during success overlay, aborting navigation',
-              );
-              return;
-            }
-          }
-
-          debugPrint(
-            '   - Navigating to next mission (index ${currentIndex + 1})',
-          );
-          _navigateToNextMission(
-            mission: nextMission,
-            nextIndex: currentIndex + 1,
-            missions: missions,
-          );
-          return;
-        } else {
-          debugPrint(
-            '   ⚠️ nextMission is null, falling through to success screen',
-          );
-        }
-      } else {
-        debugPrint('   - Last mission reached, showing final success screen');
-      }
-    } else {
-      debugPrint(
-        '   ⚠️ missions or currentIndex is null, showing success screen',
-      );
-    }
-
-    debugPrint('   - Navigating to success screen');
-    await _navigateToSuccessScreen();
-  }
-
-  void _navigateToNextMission({
-    required MissionRequirement mission,
-    required int nextIndex,
-    required List<MissionRequirement> missions,
-  }) {
-    if (!mounted || _isDisposing) {
-      debugPrint('⚠️ Cannot navigate to next mission - widget disposed');
-      return;
-    }
-
-    final route = _orchestrator.getMissionExecutionRoute(mission);
-    final total = widget.totalMissions ?? missions.length;
-
-    debugPrint('🚀 _navigateToNextMission called:');
-    debugPrint('   - route: $route');
-    debugPrint('   - nextIndex: $nextIndex');
-    debugPrint('   - total: $total');
-    debugPrint('   - mounted: $mounted');
-    debugPrint('   - _isDisposing: $_isDisposing');
-
-    // Use pushReplacement instead of push to replace current mission screen
-    // This prevents navigation stack accumulation and camera resource conflicts
-    // The query parameter ensures proper widget rebuild even for same route paths
-    try {
-      debugPrint('   - Calling context.pushReplacement...');
-      context.pushReplacement(
-        route,
-        extra: {
-          'alarmId': widget.alarmId,
-          'missionRequirement': mission,
-          'missions': missions,
-          'missionIndex': nextIndex,
-          'totalMissions': total,
-        },
-      );
-      debugPrint('   - context.pushReplacement completed');
-    } catch (e, stackTrace) {
-      debugPrint('❌ Error in pushReplacement: $e');
-      debugPrint('Stack trace: $stackTrace');
-    }
-  }
-
-  Future<void> _navigateToSuccessScreen() async {
-    if (!mounted || _isDisposing) return;
-
-    final previewParam = widget.previewMode ? '&previewMode=true' : '';
-    final route = '/missions/success?alarmId=${widget.alarmId}$previewParam';
-    debugPrint('✅ Navigating to: $route');
-
-    if (widget.previewMode) {
-      await context.push(route);
-      if (!mounted || _isDisposing) return;
-
-      final navigator = Navigator.of(context);
-      if (navigator.canPop()) {
-        navigator.pop();
-      }
-      return;
-    }
-
-    context.go(route);
-  }
-
   /// Build capture button with skip button (shown after 8 failed attempts)
   Widget _buildCaptureAndSkipButtons() {
     return Padding(
@@ -954,14 +624,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen> {
     );
 
     if (confirmed == true) {
-      // Cancel native timeout (only in non-preview mode)
-      if (!widget.previewMode) {
-        await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-      }
-
+      await cancelMissionTimeout();
       debugPrint('⏭️ Mission skipped after $_failedAttempts attempts');
-
-      await _handleMissionCompletion(showIntermediateSuccess: false);
+      await handleMissionCompletion(showIntermediateSuccess: false);
     }
   }
 

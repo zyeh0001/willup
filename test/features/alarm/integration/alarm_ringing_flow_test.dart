@@ -30,12 +30,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Alarm Ringing Screen Integration Tests', () {
-    Alarm _createTestAlarm({
+    Alarm createTestAlarm({
       required String id,
       required String label,
       bool hasMissions = false,
       bool snoozeEnabled = true,
     }) {
+      // Set nextTriggerAtLocal to 1 minute ago so the alarm appears as "overdue"
+      // This allows ActiveAlarmResolver to identify it as the currently ringing alarm
+      final overdueTime = DateTime.now().subtract(const Duration(minutes: 1));
+
       return Alarm(
         id: id,
         timeLocal: const TimeLocal(hour: 7, minute: 0),
@@ -58,6 +62,7 @@ void main() {
         ),
         volumeRamp: const VolumeRamp(enabled: false),
         currentSnoozeCount: 0,
+        nextTriggerAtLocal: overdueTime,
         updatedAt: DateTime.now(),
       );
     }
@@ -65,7 +70,7 @@ void main() {
     testWidgets('displays alarm ringing screen with correct time and quote',
         (tester) async {
       // Arrange
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         id: 'test-alarm-1',
         label: 'Morning Alarm',
         hasMissions: false,
@@ -119,7 +124,7 @@ void main() {
     testWidgets('displays start mission button when alarm has missions',
         (tester) async {
       // Arrange
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         id: 'test-alarm-2',
         label: 'Mission Alarm',
         hasMissions: true,
@@ -150,7 +155,7 @@ void main() {
     testWidgets('displays dismiss alarm button when alarm has no missions',
         (tester) async {
       // Arrange
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         id: 'test-alarm-3',
         label: 'Simple Alarm',
         hasMissions: false,
@@ -181,7 +186,7 @@ void main() {
     testWidgets('displays snooze button when snooze is enabled',
         (tester) async {
       // Arrange
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         id: 'test-alarm-4',
         label: 'Snooze Alarm',
         hasMissions: false,
@@ -213,7 +218,7 @@ void main() {
     testWidgets('does not display snooze button when snooze is disabled',
         (tester) async {
       // Arrange
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         id: 'test-alarm-5',
         label: 'No Snooze Alarm',
         hasMissions: false,
@@ -244,7 +249,7 @@ void main() {
 
     testWidgets('prevents back navigation', (tester) async {
       // Arrange
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         id: 'test-alarm-6',
         label: 'Non-Dismissable Alarm',
         hasMissions: false,
@@ -280,7 +285,7 @@ void main() {
 
     testWidgets('displays weather information', (tester) async {
       // Arrange
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         id: 'test-alarm-7',
         label: 'Weather Alarm',
         hasMissions: false,

@@ -6,6 +6,8 @@ import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_templates.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
 
+import '../mode_test_fixtures.dart';
+
 class _FakeAudioHandle implements WhiteNoiseAudioHandle {
   AlarmSound? loadedSound;
   double? loadedVolume;
@@ -47,11 +49,7 @@ class _FakeAudioHandle implements WhiteNoiseAudioHandle {
 Mode _mode({bool whiteNoise = true, AlarmSound? sound, double volume = 0.6}) {
   return createPreSleepMode().copyWith(
     whiteNoise: whiteNoise,
-    whiteNoiseSound:
-        sound ??
-        const AlarmSound.appAsset(
-          assetPath: 'assets/audio/white_noise/campfire.mp3',
-        ),
+    whiteNoiseSound: sound ?? ModeTestSounds.campfire,
     whiteNoiseVolume: volume,
   );
 }
@@ -102,19 +100,12 @@ void main() {
     });
 
     test('session override applies for current session only', () async {
-      final original = const AlarmSound.appAsset(
-        assetPath: 'assets/audio/white_noise/campfire.mp3',
-      );
-      final alternate = const AlarmSound.appAsset(
-        assetPath: 'assets/audio/white_noise/forest.mp3',
-      );
-
-      await controller.prepareFromMode(_mode(sound: original));
-      await controller.selectSound(alternate, sessionOnly: true);
+      await controller.prepareFromMode(_mode(sound: ModeTestSounds.campfire));
+      await controller.selectSound(ModeTestSounds.forest, sessionOnly: true);
 
       var state = container.read(whiteNoisePlaybackControllerProvider);
       expect(state.sessionOverride, isTrue);
-      expect(state.sound, alternate);
+      expect(state.sound, ModeTestSounds.forest);
 
       await controller.stopAndReset();
       state = container.read(whiteNoisePlaybackControllerProvider);

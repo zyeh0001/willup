@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
-import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/core/services/media_controller_service.dart';
+
+import '../mode_test_fixtures.dart';
 
 // Generate mocks with: flutter pub run build_runner build
 @GenerateMocks([MediaControllerService])
@@ -19,18 +20,8 @@ void main() {
 
     test('External music stops when mode session ends naturally', () async {
       // Arrange
-      final _ = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
-        whiteNoise: false,
-        externalMusicSource: AlarmSound.appAsset(
-          assetPath: 'external_music',
-          loop: true,
-        ),
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
+      final _ = createTestMode(
+        externalMusicSource: ModeTestSounds.externalMusic,
       );
 
       when(mockMediaController.stopAllMedia()).thenAnswer((_) async => true);
@@ -46,18 +37,8 @@ void main() {
 
     test('External music stops when user manually stops session', () async {
       // Arrange
-      final _ = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
-        whiteNoise: false,
-        externalMusicSource: AlarmSound.appAsset(
-          assetPath: 'external_music',
-          loop: true,
-        ),
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
+      final _ = createTestMode(
+        externalMusicSource: ModeTestSounds.externalMusic,
       );
 
       when(mockMediaController.stopAllMedia()).thenAnswer((_) async => true);
@@ -75,15 +56,7 @@ void main() {
       'External music stop is NOT called when mode has no external music',
       () async {
         // Arrange
-        final mode = Mode.create(
-          name: 'Test Mode',
-          type: ModeType.custom,
-          duration: Duration(minutes: 30),
-          whiteNoise: true, // Using white noise instead
-          doNotDisturb: false,
-          strictMode: false,
-          schedule: ModeSchedule.disabled(),
-        );
+        final mode = createTestMode(whiteNoise: true);
 
         // Act
         // Simulate session end logic checking for external music
@@ -100,18 +73,8 @@ void main() {
 
     test('External music stop handles errors gracefully', () async {
       // Arrange
-      final _ = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
-        whiteNoise: false,
-        externalMusicSource: AlarmSound.appAsset(
-          assetPath: 'external_music',
-          loop: true,
-        ),
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
+      final _ = createTestMode(
+        externalMusicSource: ModeTestSounds.externalMusic,
       );
 
       when(
@@ -147,29 +110,10 @@ void main() {
   group('Mode Session Controller External Music Integration', () {
     test('Mode model correctly identifies when external music is present', () {
       // Arrange
-      final modeWithExternalMusic = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
-        whiteNoise: false,
-        externalMusicSource: AlarmSound.appAsset(
-          assetPath: 'music',
-          loop: true,
-        ),
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
+      final modeWithExternalMusic = createTestMode(
+        externalMusicSource: ModeTestSounds.externalMusic,
       );
-
-      final modeWithoutExternalMusic = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
-        whiteNoise: true,
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
-      );
+      final modeWithoutExternalMusic = createTestMode(whiteNoise: true);
 
       // Assert
       expect(modeWithExternalMusic.externalMusicSource, isNotNull);
@@ -178,20 +122,7 @@ void main() {
 
     test('Sleep mode can have external music and it should auto-stop', () {
       // Arrange
-      final sleepMode = Mode.create(
-        name: 'Sleep',
-        type: ModeType.preSleep,
-        duration: Duration(minutes: 45),
-        whiteNoise: false,
-        externalMusicSource: AlarmSound.appAsset(
-          assetPath: 'sleep_music',
-          loop: true,
-        ),
-        doNotDisturb: true,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
-        isBuiltIn: true,
-      );
+      final sleepMode = createSleepModeWithExternalMusic();
 
       // Assert
       expect(sleepMode.type, ModeType.preSleep);

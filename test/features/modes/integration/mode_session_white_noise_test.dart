@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/active_mode_session.dart';
 import 'package:willup/features/modes/domain/mode.dart';
-import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/domain/permission_snapshot.dart';
 import 'package:willup/features/modes/domain/white_noise_playback_controller.dart';
 import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
+
+import '../mode_test_fixtures.dart';
 
 class _TestModeSessionController extends ModeSessionController {
   _TestModeSessionController(this._initial);
@@ -78,21 +79,7 @@ class _FakeWhiteNoisePlaybackController extends WhiteNoisePlaybackController {
   Future<void> selectSound(AlarmSound sound, {bool sessionOnly = true}) async {}
 }
 
-Mode _mode() {
-  return Mode.create(
-    name: 'Focus',
-    type: ModeType.focus,
-    duration: const Duration(minutes: 25),
-    whiteNoise: true,
-    whiteNoiseSound: const AlarmSound.appAsset(
-      assetPath: 'assets/audio/white_noise/campfire.mp3',
-    ),
-    appBlocker: AppBlockerSettings.disabled(),
-    doNotDisturb: true,
-    strictMode: false,
-    schedule: ModeSchedule.disabled(),
-  );
-}
+Mode _mode() => createFocusModeWithWhiteNoise();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -141,19 +128,28 @@ void main() {
         child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
       ),
     );
-    await tester.pumpAndSettle();
-
-    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.pause_rounded));
+    // Pump multiple frames to let the widget tree build without waiting for
+    // infinite animations (countdown timer, white noise visualization)
     await tester.pump();
-    expect(fakePlayback.toggleCalls, 1);
+    await tester.pump(const Duration(milliseconds: 100));
 
+    // Tap the mute button (volume icon) to toggle audio
+    // This verifies the button is wired to controller.toggleSessionAudio()
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.volume_up_rounded));
+    await tester.pump();
+    expect(fakeController.toggleSessionAudioCalled, isTrue);
+
+    // Verify lifecycle events are forwarded to the playback controller
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     expect(fakePlayback.lifecycleEvents, contains(AppLifecycleState.hidden));
 
-    await tester.tap(find.text('Stop Session'));
+    // Verify stop button is wired to controller.stop()
+    // Note: Tap the icon, not the text label, as onPressed is on IconButton
+    expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.stop_rounded));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(fakeController.stopCalled, isTrue);
   });
 
@@ -178,7 +174,6 @@ void main() {
     );
 
     late _TestModeSessionController fakeController;
-    late _FakeWhiteNoisePlaybackController fakePlayback;
 
     await tester.pumpWidget(
       ProviderScope(
@@ -187,21 +182,24 @@ void main() {
             fakeController = _TestModeSessionController(state);
             return fakeController;
           }),
-          whiteNoisePlaybackControllerProvider.overrideWith(() {
-            return _FakeWhiteNoisePlaybackController(
+          whiteNoisePlaybackControllerProvider.overrideWith(
+            () => _FakeWhiteNoisePlaybackController(
               WhiteNoisePlaybackState(
                 modeId: mode.id,
                 status: WhiteNoiseStatus.paused,
                 sound: mode.whiteNoiseSound,
                 available: true,
               ),
-            );
-          }),
+            ),
+          ),
         ],
         child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
       ),
     );
-    await tester.pumpAndSettle();
+    // Pump multiple frames to let the widget tree build without waiting for
+    // infinite animations (countdown timer, white noise visualization)
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
@@ -213,21 +211,13 @@ void main() {
   });
 
   testWidgets(
-    'ModeSessionScreen surfaces external audio pause/resume controls',
+    'ModeSessionScreen shows Mute control for external audio',
     (tester) async {
-      final externalMode = Mode.create(
+      final externalMode = createTestMode(
         name: 'External Audio',
         type: ModeType.focus,
         duration: const Duration(minutes: 20),
-        whiteNoise: false,
-        externalMusicSource: const AlarmSound.appAsset(
-          assetPath: 'assets/audio/external.mp3',
-          loop: true,
-        ),
-        appBlocker: AppBlockerSettings.disabled(),
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
+        externalMusicSource: ModeTestSounds.externalMusic,
       );
 
       final session = ActiveModeSession(
@@ -237,49 +227,96 @@ void main() {
         strictMode: false,
       );
 
-      ModeSessionState buildState({required bool pausedAudio}) {
-        return ModeSessionState(
-          active: session,
-          mode: externalMode,
-          permissionSnapshot: PermissionSnapshot.initial(),
-          recentBlocks: const [],
-          restoring: false,
-          externalAudioPaused: pausedAudio,
-        );
-      }
+      final state = ModeSessionState(
+        active: session,
+        mode: externalMode,
+        permissionSnapshot: PermissionSnapshot.initial(),
+        recentBlocks: const [],
+        restoring: false,
+        externalAudioPaused: false,
+      );
 
       late _TestModeSessionController fakeController;
 
-      Future<void> pumpWithState(ModeSessionState state) async {
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              modeSessionControllerProvider.overrideWith(() {
-                fakeController = _TestModeSessionController(state);
-                return fakeController;
-              }),
-              whiteNoisePlaybackControllerProvider.overrideWith(() {
-                return _FakeWhiteNoisePlaybackController(
-                  const WhiteNoisePlaybackState(),
-                );
-              }),
-            ],
-            child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
-          ),
-        );
-        await tester.pumpAndSettle();
-      }
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            modeSessionControllerProvider.overrideWith(() {
+              fakeController = _TestModeSessionController(state);
+              return fakeController;
+            }),
+            whiteNoisePlaybackControllerProvider.overrideWith(
+              () => _FakeWhiteNoisePlaybackController(
+                const WhiteNoisePlaybackState(),
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
+        ),
+      );
+      // Pump multiple frames to let the widget tree build without waiting for
+      // infinite animations (countdown timer, white noise visualization)
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-      // Initially audio is playing, so Mute button should show
-      await pumpWithState(buildState(pausedAudio: false));
+      // External audio shows Mute button (volume_up icon when not muted)
       expect(find.text('Mute'), findsOneWidget);
+      expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
       await tester.tap(find.byIcon(Icons.volume_up_rounded));
       await tester.pump();
       expect(fakeController.toggleSessionAudioCalled, isTrue);
+    },
+  );
 
-      // When audio is flagged as paused, Unmute label should appear
-      await pumpWithState(buildState(pausedAudio: true));
+  testWidgets(
+    'ModeSessionScreen shows Unmute control when external audio is paused',
+    (tester) async {
+      final externalMode = createTestMode(
+        name: 'External Audio',
+        type: ModeType.focus,
+        duration: const Duration(minutes: 20),
+        externalMusicSource: ModeTestSounds.externalMusic,
+      );
+
+      final session = ActiveModeSession(
+        modeId: externalMode.id,
+        startedAt: DateTime.now(),
+        duration: externalMode.duration,
+        strictMode: false,
+      );
+
+      final state = ModeSessionState(
+        active: session,
+        mode: externalMode,
+        permissionSnapshot: PermissionSnapshot.initial(),
+        recentBlocks: const [],
+        restoring: false,
+        externalAudioPaused: true, // Audio is paused
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            modeSessionControllerProvider.overrideWith(
+              () => _TestModeSessionController(state),
+            ),
+            whiteNoisePlaybackControllerProvider.overrideWith(
+              () => _FakeWhiteNoisePlaybackController(
+                const WhiteNoisePlaybackState(),
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
+        ),
+      );
+      // Pump multiple frames to let the widget tree build without waiting for
+      // infinite animations (countdown timer, white noise visualization)
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // External audio paused shows Unmute button (volume_off icon when muted)
       expect(find.text('Unmute'), findsOneWidget);
+      expect(find.byIcon(Icons.volume_off_rounded), findsOneWidget);
     },
   );
 }

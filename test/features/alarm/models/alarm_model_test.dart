@@ -11,7 +11,7 @@ import 'package:willup/features/alarm/models/volume_ramp.dart';
 /// Unit tests for Alarm model validation and business logic
 void main() {
   group('Alarm Model Tests', () {
-    Alarm _createTestAlarm({
+    Alarm createTestAlarm({
       String? id,
       int hour = 7,
       int minute = 0,
@@ -47,7 +47,7 @@ void main() {
 
     test('creates alarm with valid data', () {
       // Arrange & Act
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         hour: 7,
         minute: 30,
         label: 'Morning Alarm',
@@ -62,7 +62,7 @@ void main() {
 
     test('alarm can have up to 3 missions', () {
       // Arrange & Act
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         missions: const [
           MissionRequirement.selfie(),
           MissionRequirement.shake(targetCount: 50),
@@ -82,7 +82,7 @@ void main() {
 
     test('alarm can have no missions', () {
       // Arrange & Act
-      final alarm = _createTestAlarm(missions: const []);
+      final alarm = createTestAlarm(missions: const []);
 
       // Assert
       expect(alarm.missions, isEmpty);
@@ -90,10 +90,10 @@ void main() {
 
     test('alarm with missions returns correct hasMissions flag', () {
       // Arrange
-      final alarmWithMissions = _createTestAlarm(
+      final alarmWithMissions = createTestAlarm(
         missions: const [MissionRequirement.selfie()],
       );
-      final alarmWithoutMissions = _createTestAlarm(missions: const []);
+      final alarmWithoutMissions = createTestAlarm(missions: const []);
 
       // Assert
       expect(alarmWithMissions.missions.isNotEmpty, isTrue);
@@ -102,7 +102,7 @@ void main() {
 
     test('snooze configuration works correctly', () {
       // Arrange & Act
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         snoozeEnabled: true,
         snoozeInterval: 10,
         maxSnoozeCount: 5,
@@ -116,7 +116,7 @@ void main() {
 
     test('can disable snooze', () {
       // Arrange & Act
-      final alarm = _createTestAlarm(snoozeEnabled: false);
+      final alarm = createTestAlarm(snoozeEnabled: false);
 
       // Assert
       expect(alarm.snooze.enabled, isFalse);
@@ -124,7 +124,7 @@ void main() {
 
     test('snooze count can be tracked', () {
       // Arrange & Act
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         currentSnoozeCount: 2,
         maxSnoozeCount: 3,
       );
@@ -137,7 +137,7 @@ void main() {
 
     test('alarm can reach max snooze count', () {
       // Arrange & Act
-      final alarm = _createTestAlarm(
+      final alarm = createTestAlarm(
         currentSnoozeCount: 3,
         maxSnoozeCount: 3,
       );
@@ -149,7 +149,7 @@ void main() {
 
     test('copyWith creates new alarm with updated fields', () {
       // Arrange
-      final original = _createTestAlarm(
+      final original = createTestAlarm(
         label: 'Original',
         enabled: true,
         currentSnoozeCount: 0,
@@ -172,7 +172,7 @@ void main() {
 
     test('alarm has correct default values', () {
       // Arrange & Act
-      final alarm = _createTestAlarm();
+      final alarm = createTestAlarm();
 
       // Assert
       expect(alarm.enabled, isTrue);
@@ -182,7 +182,7 @@ void main() {
 
     test('weekly recurrence supports all days', () {
       // Arrange & Act
-      final everyday = _createTestAlarm(
+      final everyday = createTestAlarm(
         days: const {0, 1, 2, 3, 4, 5, 6},
       );
 
@@ -192,7 +192,7 @@ void main() {
 
     test('weekly recurrence supports single day', () {
       // Arrange & Act
-      final monday = _createTestAlarm(days: const {1});
+      final monday = createTestAlarm(days: const {1});
 
       // Assert
       expect((monday.recurrence as WeeklyRecurrence).days, equals({1}));
@@ -200,7 +200,7 @@ void main() {
 
     test('weekly recurrence supports weekdays only', () {
       // Arrange & Act
-      final weekdays = _createTestAlarm(
+      final weekdays = createTestAlarm(
         days: const {1, 2, 3, 4, 5},
       );
 
@@ -218,7 +218,7 @@ void main() {
 
     test('alarm sound can be system ringtone', () {
       // Arrange & Act
-      final alarm = _createTestAlarm();
+      final alarm = createTestAlarm();
 
       // Assert
       expect(alarm.sound, isA<SystemRingtone>());

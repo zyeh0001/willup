@@ -20,7 +20,7 @@ import 'package:willup/features/alarm/widgets/mission_chip.dart';
 import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
 import 'package:willup/shared/utils/date_time_utils.dart';
 import 'package:willup/shared/utils/duration_formatter.dart';
-import 'package:willup/features/alarm/presentation/widgets/sound_picker_modal.dart';
+import 'package:willup/shared/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_configuration_sheet.dart';
 import 'package:willup/shared/widgets/time_picker.dart';

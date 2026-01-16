@@ -1,33 +1,15 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibration/vibration.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/dark_theme.dart';
-import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
+import 'package:willup/features/missions/presentation/mission_execution_mixin.dart';
 import 'package:willup/features/missions/presentation/widgets/shape_drawing_canvas.dart';
-import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/features/missions/services/shape_validator.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
-
-/// Lifecycle observer to check timeout on app resume
-class _AppLifecycleObserver extends WidgetsBindingObserver {
-  final Future<void> Function() onResume;
-
-  _AppLifecycleObserver({required this.onResume});
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      onResume();
-    }
-  }
-}
 
 /// Shape Execution Screen for mission completion
 /// User draws a shape on canvas and it's validated against the target
@@ -56,15 +38,11 @@ class ShapeExecutionScreen extends ConsumerStatefulWidget {
       _ShapeExecutionScreenState();
 }
 
-class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
+class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
+    with MissionExecutionMixin {
   final ShapeValidator _validator = ShapeValidator();
-  final MissionOrchestrator _orchestrator = MissionOrchestrator();
 
   late ShapeType _targetShape;
-  late _AppLifecycleObserver _lifecycleObserver;
-  bool _isDisposing = false;
-  bool _navigatingToNextMission = false;
-  bool _showingIntermediateSuccess = false;
   bool _shouldClearCanvas = false;
 
   // Validation state
@@ -74,11 +52,21 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
   int _failedAttempts = 0;
   double _bestScore = 0;
 
-  // Idle timer progress tracking
-  double _timeoutProgress = 0.0;
-  DateTime? _timeoutStartTime;
-  Timer? _progressTimer;
-  static const _timeoutDuration = 30;
+  // MissionExecutionMixin required getters
+  @override
+  String get alarmId => widget.alarmId;
+
+  @override
+  bool get previewMode => widget.previewMode;
+
+  @override
+  List<MissionRequirement>? get missions => widget.missions;
+
+  @override
+  int? get missionIndex => widget.missionIndex;
+
+  @override
+  int? get totalMissions => widget.totalMissions;
 
   @override
   void initState() {
@@ -97,114 +85,18 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
     // Enable wakelock
     WakelockPlus.enable();
 
-    // Only pause alarm and set timeout in non-preview mode
+    // Pause alarm in non-preview mode
     if (!widget.previewMode) {
-      _pauseAlarm();
-
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await _saveAlarmConfigForTimeout();
-
-        await NativeAlarmService.scheduleMissionTimeout(
-          alarmId: widget.alarmId,
-          timeoutSeconds: 30,
-        );
-        debugPrint('⏰ Native mission timeout scheduled - 30 seconds');
-
-        _startProgressTimer();
-      });
+      pauseAlarm();
     }
 
-    // Add lifecycle observer
-    _lifecycleObserver = _AppLifecycleObserver(onResume: _checkTimeoutOnResume);
-    WidgetsBinding.instance.addObserver(_lifecycleObserver);
-  }
-
-  Future<void> _pauseAlarm() async {
-    try {
-      await NativeAlarmService.stopAlarmService();
-      debugPrint('🔇 Alarm paused for shape mission execution');
-      await NativeAlarmService.setMissionActive(widget.alarmId);
-    } catch (e) {
-      debugPrint('Failed to pause alarm: $e');
-    }
-  }
-
-  Future<void> _resetIdleTimer() async {
-    if (widget.previewMode) return;
-
-    try {
-      await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-      await NativeAlarmService.scheduleMissionTimeout(
-        alarmId: widget.alarmId,
-        timeoutSeconds: 30,
-      );
-      _startProgressTimer();
-    } catch (e) {
-      debugPrint('Failed to reset idle timer: $e');
-    }
-  }
-
-  Future<void> _saveAlarmConfigForTimeout() async {
-    if (widget.previewMode) return;
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('timeout_alarm_id', widget.alarmId);
-    } catch (e) {
-      debugPrint('Failed to save alarm config: $e');
-    }
-  }
-
-  Future<void> _checkTimeoutOnResume() async {
-    if (!mounted || _isDisposing) return;
-
-    final prefs = await SharedPreferences.getInstance();
-    final timeoutOccurred = prefs.getBool('timeout_occurred') ?? false;
-
-    if (timeoutOccurred) {
-      await prefs.remove('timeout_occurred');
-      await prefs.remove('timeout_alarm_id');
-      await prefs.remove('timeout_timestamp');
-
-      if (mounted && !_isDisposing) {
-        context.go('/alarm-ringing');
-      }
-    }
-  }
-
-  void _startProgressTimer() {
-    if (widget.previewMode) return;
-
-    _timeoutStartTime = DateTime.now();
-    _timeoutProgress = 0.0;
-
-    _progressTimer?.cancel();
-    _progressTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
-      if (!mounted || _isDisposing) {
-        timer.cancel();
-        return;
-      }
-
-      final elapsed = DateTime.now()
-          .difference(_timeoutStartTime!)
-          .inMilliseconds;
-      final progress = elapsed / (_timeoutDuration * 1000);
-
-      if (mounted) {
-        setState(() {
-          _timeoutProgress = progress.clamp(0.0, 1.0);
-        });
-      }
-
-      if (progress >= 1.0) {
-        timer.cancel();
-      }
-    });
+    // Initialize mission execution (handles timeout setup and lifecycle observer)
+    initMissionExecution();
   }
 
   void _onStrokeActivity() {
     if (!widget.previewMode) {
-      _resetIdleTimer();
+      resetIdleTimer();
     }
   }
 
@@ -277,32 +169,14 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
   Future<void> _onMissionComplete() async {
     debugPrint('✅ Shape mission complete!');
 
-    if (!widget.previewMode) {
-      try {
-        await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-      } catch (e) {
-        debugPrint('Failed to cancel timeout: $e');
-      }
-    }
-
-    await _handleMissionCompletion(showIntermediateSuccess: true);
+    await cancelMissionTimeout();
+    await handleMissionCompletion(showIntermediateSuccess: true);
   }
 
   @override
   void dispose() {
-    _isDisposing = true;
-    _progressTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(_lifecycleObserver);
+    disposeMissionExecution();
     WakelockPlus.disable();
-
-    if (!widget.previewMode && !_navigatingToNextMission) {
-      NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-    }
-
-    if (!widget.previewMode) {
-      unawaited(NativeAlarmService.clearMissionActive(alarmId: widget.alarmId));
-    }
-
     super.dispose();
   }
 
@@ -347,7 +221,7 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: SafeArea(child: _buildTimeoutProgressBar()),
+                child: SafeArea(child: buildTimeoutProgressBar()),
               ),
 
             // Main content
@@ -426,31 +300,9 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
             ),
 
             // Intermediate success overlay
-            if (_showingIntermediateSuccess)
+            if (showingIntermediateSuccess)
               Positioned.fill(
-                child: Container(
-                  color: AppColors.success,
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.check_circle,
-                          size: 80,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Mission Complete!',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                child: buildIntermediateSuccessOverlay(context),
               ),
           ],
         ),
@@ -498,7 +350,7 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
 
     final children = <Widget>[Center(child: message)];
 
-    if (_failedAttempts > 0 && !_showingIntermediateSuccess) {
+    if (_failedAttempts > 0 && !showingIntermediateSuccess) {
       final bestPercent = (_bestScore * 100).toInt();
       final neededPercent = (widget.passingScore * 100).toInt();
       children.add(const SizedBox(height: 8));
@@ -517,27 +369,6 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: children,
-    );
-  }
-
-  Widget _buildTimeoutProgressBar() {
-    Color progressColor;
-    if (_timeoutProgress < 0.5) {
-      progressColor = AppColors.progressSafe;
-    } else if (_timeoutProgress < 0.8) {
-      progressColor = AppColors.progressWarning;
-    } else {
-      progressColor = AppColors.progressCritical;
-    }
-
-    return Container(
-      height: 4,
-      color: AppColors.cameraOverlayDim,
-      child: LinearProgressIndicator(
-        value: _timeoutProgress,
-        backgroundColor: Colors.transparent,
-        valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-      ),
     );
   }
 
@@ -574,96 +405,9 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen> {
     );
 
     if (confirmed == true) {
-      if (!widget.previewMode) {
-        await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
-      }
-
+      await cancelMissionTimeout();
       debugPrint('⏭️ Shape mission skipped after $_failedAttempts attempts');
-      await _handleMissionCompletion(showIntermediateSuccess: false);
+      await handleMissionCompletion(showIntermediateSuccess: false);
     }
-  }
-
-  Future<void> _handleMissionCompletion({
-    required bool showIntermediateSuccess,
-  }) async {
-    if (!mounted || _isDisposing) return;
-
-    final missions = widget.missions;
-    final currentIndex = widget.missionIndex;
-
-    if (missions != null && currentIndex != null) {
-      final isLastMission = _orchestrator.isLastMission(missions, currentIndex);
-      if (!isLastMission) {
-        final nextMission = _orchestrator.getNextMission(
-          missions,
-          currentIndex,
-        );
-        if (nextMission != null) {
-          _navigatingToNextMission = true;
-          if (showIntermediateSuccess) {
-            setState(() {
-              _showingIntermediateSuccess = true;
-            });
-
-            await Future.delayed(const Duration(milliseconds: 1500));
-            if (!mounted || _isDisposing) return;
-          }
-
-          _navigateToNextMission(
-            mission: nextMission,
-            nextIndex: currentIndex + 1,
-            missions: missions,
-          );
-          return;
-        }
-      }
-    }
-
-    await _navigateToSuccessScreen();
-  }
-
-  void _navigateToNextMission({
-    required MissionRequirement mission,
-    required int nextIndex,
-    required List<MissionRequirement> missions,
-  }) {
-    if (!mounted || _isDisposing) return;
-
-    final route = _orchestrator.getMissionExecutionRoute(mission);
-    final total = widget.totalMissions ?? missions.length;
-
-    // Use pushReplacement instead of push to replace current mission screen
-    // This prevents navigation stack accumulation and camera resource conflicts
-    // The query parameter ensures proper widget rebuild even for same route paths
-    context.pushReplacement(
-      route,
-      extra: {
-        'alarmId': widget.alarmId,
-        'missionRequirement': mission,
-        'missions': missions,
-        'missionIndex': nextIndex,
-        'totalMissions': total,
-      },
-    );
-  }
-
-  Future<void> _navigateToSuccessScreen() async {
-    if (!mounted || _isDisposing) return;
-
-    final previewParam = widget.previewMode ? '&previewMode=true' : '';
-    final route = '/missions/success?alarmId=${widget.alarmId}$previewParam';
-
-    if (widget.previewMode) {
-      await context.push(route);
-      if (!mounted || _isDisposing) return;
-
-      final navigator = Navigator.of(context);
-      if (navigator.canPop()) {
-        navigator.pop();
-      }
-      return;
-    }
-
-    context.go(route);
   }
 }

@@ -2,26 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 
+import '../mode_test_fixtures.dart';
+
 void main() {
   group('Mode External Music Support', () {
     test(
       'Mode with externalMusicSource serializes and deserializes correctly',
       () {
         // Arrange
-        final externalMusic = AlarmSound.appAsset(
-          assetPath: 'external_music_path',
-          loop: true,
-        );
-
-        final mode = Mode.create(
-          name: 'Test Mode',
-          type: ModeType.custom,
-          duration: Duration(minutes: 30),
-          whiteNoise: false,
-          externalMusicSource: externalMusic,
-          doNotDisturb: false,
-          strictMode: false,
-          schedule: ModeSchedule.disabled(),
+        final mode = createTestMode(
+          externalMusicSource: ModeTestSounds.externalMusic,
         );
 
         // Act
@@ -44,15 +34,7 @@ void main() {
 
     test('Mode without externalMusicSource deserializes to null', () {
       // Arrange
-      final mode = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
-        whiteNoise: false,
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
-      );
+      final mode = createTestMode();
 
       // Act
       final json = mode.toJson();
@@ -64,17 +46,8 @@ void main() {
 
     test('Mode.copyWith updates externalMusicSource correctly', () {
       // Arrange
-      final originalMode = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
-        whiteNoise: false,
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
-      );
-
-      final externalMusic = AlarmSound.appAsset(
+      final originalMode = createTestMode();
+      final externalMusic = const AlarmSound.appAsset(
         assetPath: 'new_music_path',
         loop: true,
       );
@@ -94,21 +67,11 @@ void main() {
       'Mode.copyWith preserves existing externalMusicSource when not specified',
       () {
         // Arrange
-        final externalMusic = AlarmSound.appAsset(
+        final externalMusic = const AlarmSound.appAsset(
           assetPath: 'music_path',
           loop: true,
         );
-
-        final originalMode = Mode.create(
-          name: 'Test Mode',
-          type: ModeType.custom,
-          duration: Duration(minutes: 30),
-          whiteNoise: false,
-          externalMusicSource: externalMusic,
-          doNotDisturb: false,
-          strictMode: false,
-          schedule: ModeSchedule.disabled(),
-        );
+        final originalMode = createTestMode(externalMusicSource: externalMusic);
 
         // Act
         final updatedMode = originalMode.copyWith(name: 'Updated Name');
@@ -171,26 +134,10 @@ void main() {
 
     test('Mode can have both whiteNoise and externalMusicSource fields', () {
       // Arrange - Even though UI enforces one or the other, the model should support both
-      final whiteNoiseSound = AlarmSound.appAsset(
-        assetPath: 'assets/audio/white_noise/rain.mp3',
-        loop: true,
-      );
-
-      final externalMusic = AlarmSound.appAsset(
-        assetPath: 'external_music',
-        loop: true,
-      );
-
-      final mode = Mode.create(
-        name: 'Test Mode',
-        type: ModeType.custom,
-        duration: Duration(minutes: 30),
+      final mode = createTestMode(
         whiteNoise: true,
-        whiteNoiseSound: whiteNoiseSound,
-        externalMusicSource: externalMusic,
-        doNotDisturb: false,
-        strictMode: false,
-        schedule: ModeSchedule.disabled(),
+        whiteNoiseSound: ModeTestSounds.rain,
+        externalMusicSource: ModeTestSounds.externalMusic,
       );
 
       // Act
