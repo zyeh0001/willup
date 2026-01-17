@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/shared/widgets/primary_button.dart';
 
-/// Fixed save button at bottom of screen with shadow and full width
+/// Fixed save button at bottom of screen with border separator (no shadow)
 /// Used in create/edit screens (alarm, mode, etc.)
+///
+/// Uses design tokens for consistent styling:
+/// - Border instead of shadow for separation
+/// - Token-based padding
 class FixedSaveButton extends StatelessWidget {
   const FixedSaveButton({
     super.key,
@@ -23,22 +29,22 @@ class FixedSaveButton extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      minimum: EdgeInsets.all(AppTokens.s3),
       child: Padding(
         padding: EdgeInsets.only(bottom: keyboardVisible ? keyboardInset : 0),
         child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            boxShadow: [
-              BoxShadow(
-                color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
-                blurRadius: 4,
-                offset: const Offset(0, -2),
+          decoration: const BoxDecoration(
+            color: AppColorsNew.bg,
+            // Use border instead of shadow per design system
+            border: Border(
+              top: BorderSide(
+                color: AppColorsNew.borderDefault,
+                width: AppTokens.borderWidth,
               ),
-            ],
+            ),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: EdgeInsets.symmetric(vertical: AppTokens.s3),
             child: SizedBox(
               width: double.infinity,
               child: PrimaryButton(

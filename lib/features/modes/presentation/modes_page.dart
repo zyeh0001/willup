@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
@@ -371,28 +372,24 @@ class _ModesPageState extends ConsumerState<ModesPage> {
   Widget _buildPermissionSetup(BuildContext context, WidgetRef ref) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24.0),
+        padding: EdgeInsets.all(AppTokens.s6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.block,
-              size: 80,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 24),
+            Icon(Icons.block, size: 80, color: AppColorsNew.brand),
+            SizedBox(height: AppTokens.s6),
             Text(
               'Permissions Required',
               style: Theme.of(context).textTheme.headlineSmall,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: AppTokens.s3),
             Text(
               'WillUp needs special permissions to block apps and keep you focused.',
               style: Theme.of(context).textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 32),
+            SizedBox(height: AppTokens.s7),
             FilledButton.icon(
               onPressed: () => _showPermissionModal(context, ref),
               icon: const Icon(Icons.security),
@@ -433,7 +430,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                 children.add(
                   Center(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      padding: EdgeInsets.symmetric(vertical: AppTokens.s7),
                       child: const Text('No modes yet'),
                     ),
                   ),
@@ -458,13 +455,13 @@ class _ModesPageState extends ConsumerState<ModesPage> {
                     ),
                   );
                   if (index != modes.length - 1) {
-                    children.add(const SizedBox(height: 12));
+                    children.add(SizedBox(height: AppTokens.s3));
                   }
                 }
               }
 
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: AppTokens.paddingCard,
                 children: children,
               );
             },
@@ -502,127 +499,150 @@ class _ModeListTile extends StatelessWidget {
     final theme = Theme.of(context);
 
     // Card border highlights when active
-    final BorderSide borderSide = isActive
-        ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
-        : BorderSide.none;
+    final borderColor = isActive
+        ? AppColorsNew.brand
+        : AppColorsNew.borderDefault;
+    final borderWidth = isActive
+        ? AppTokens.borderWidthStrong
+        : AppTokens.borderWidth;
 
     // Show MTWTFSS indicator only for recurring schedules (daily or selected days)
     final bool showDaysIndicator =
         scheduleEnabled &&
         (mode.schedule.daily || mode.schedule.days.isNotEmpty);
 
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: borderSide,
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColorsNew.surface75,
+        borderRadius: AppTokens.radiusCard,
+        border: Border.all(color: borderColor, width: borderWidth),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // LEFT: icon with "Active" badge underneath
-                  Column(
-                    children: [
-                      CircleAvatar(radius: 24, child: Icon(icon, size: 28)),
-                      const SizedBox(height: 8),
-                      if (isActive)
-                        _ActiveBadge(color: theme.colorScheme.primary),
-                    ],
-                  ),
-                  const SizedBox(width: 16),
-
-                  // RIGHT: title, subtitle, schedule section
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: AppColorsNew.transparent,
+        child: InkWell(
+          borderRadius: AppTokens.radiusCard,
+          onTap: onTap,
+          hoverColor: AppColorsNew.surface200,
+          child: Padding(
+            padding: AppTokens.paddingCard,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // LEFT: icon with "Active" badge underneath
+                    Column(
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    mode.name,
-                                    style: theme.textTheme.titleMedium,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    subtitle, // e.g., "50 min • White noise"
-                                    style: theme.textTheme.bodySmall,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Three-dot menu: Edit + Reset (default modes) or Edit + Delete (custom modes)
-                            OverflowMenuButton(
-                              items: [
-                                const OverflowMenuItem(
-                                  value: 'edit',
-                                  label: 'Edit',
-                                ),
-                                if (onReset != null)
-                                  const OverflowMenuItem(
-                                    value: 'reset',
-                                    label: 'Reset',
-                                  ),
-                                if (onDelete != null)
-                                  const OverflowMenuItem(
-                                    value: 'delete',
-                                    label: 'Delete',
-                                  ),
-                              ],
-                              onSelected: (value) {
-                                if (value == 'edit') {
-                                  onEdit();
-                                } else if (value == 'delete') {
-                                  onDelete?.call();
-                                } else if (value == 'reset') {
-                                  onReset?.call();
-                                }
-                              },
-                            ),
-                          ],
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: AppColorsNew.surface200,
+                          child: Icon(
+                            icon,
+                            size: 28,
+                            color: AppColorsNew.foreground,
+                          ),
                         ),
+                        SizedBox(height: AppTokens.s2),
+                        if (isActive) const _ActiveBadge(),
+                      ],
+                    ),
+                    SizedBox(width: AppTokens.s4),
 
-                        // SCHEDULE ROW (no toggle, just display)
-                        if (showDaysIndicator || scheduleLabel.isNotEmpty)
+                    // RIGHT: title, subtitle, schedule section
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (showDaysIndicator) ...[
-                                _ScheduleDaysIndicator(
-                                  schedule: mode.schedule,
-                                  enabled: scheduleEnabled,
-                                ),
-                                const SizedBox(width: 12),
-                              ],
                               Expanded(
-                                child: Text(
-                                  scheduleLabel,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      mode.name,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    SizedBox(height: AppTokens.s1),
+                                    Text(
+                                      subtitle, // e.g., "50 min • White noise"
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: AppColorsNew.foregroundLight,
+                                          ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
                                 ),
+                              ),
+                              // Three-dot menu: Edit + Reset (default modes) or Edit + Delete (custom modes)
+                              OverflowMenuButton(
+                                items: [
+                                  const OverflowMenuItem(
+                                    value: 'edit',
+                                    label: 'Edit',
+                                  ),
+                                  if (onReset != null)
+                                    const OverflowMenuItem(
+                                      value: 'reset',
+                                      label: 'Reset',
+                                    ),
+                                  if (onDelete != null)
+                                    const OverflowMenuItem(
+                                      value: 'delete',
+                                      label: 'Delete',
+                                    ),
+                                ],
+                                onSelected: (value) {
+                                  if (value == 'edit') {
+                                    onEdit();
+                                  } else if (value == 'delete') {
+                                    onDelete?.call();
+                                  } else if (value == 'reset') {
+                                    onReset?.call();
+                                  }
+                                },
                               ),
                             ],
                           ),
-                      ],
+
+                          // SCHEDULE ROW (no toggle, just display)
+                          if (showDaysIndicator || scheduleLabel.isNotEmpty)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (showDaysIndicator) ...[
+                                  _ScheduleDaysIndicator(
+                                    schedule: mode.schedule,
+                                    enabled: scheduleEnabled,
+                                  ),
+                                  SizedBox(width: AppTokens.s3),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    scheduleLabel,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppColorsNew.foregroundLight,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -631,23 +651,27 @@ class _ModeListTile extends StatelessWidget {
 }
 
 class _ActiveBadge extends StatelessWidget {
-  const _ActiveBadge({required this.color});
-
-  final Color color;
+  const _ActiveBadge();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppTokens.s2,
+        vertical: AppTokens.s1,
+      ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        color: AppColorsNew.brand.withValues(alpha: 0.12),
+        borderRadius: AppTokens.radiusButton,
+        border: Border.all(
+          color: AppColorsNew.brand.withValues(alpha: 0.4),
+          width: AppTokens.borderWidth,
+        ),
       ),
       child: Text(
         'Active',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
+          color: AppColorsNew.brand,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -675,8 +699,6 @@ class _ScheduleDaysIndicator extends StatelessWidget {
       selectedDays = schedule.days.toSet();
     }
 
-    final Color selectedColor = Theme.of(context).colorScheme.primary;
-
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: List.generate(displayOrder.length, (index) {
@@ -684,14 +706,16 @@ class _ScheduleDaysIndicator extends StatelessWidget {
         final bool isSelected = selectedDays.contains(dayIndex);
         return Padding(
           padding: EdgeInsets.only(
-            right: index < displayOrder.length - 1 ? 4 : 0,
+            right: index < displayOrder.length - 1 ? AppTokens.s1 : 0,
           ),
           child: Text(
             dayLetters[dayIndex],
             style: TextStyle(
-              fontSize: 12,
-              color: isSelected ? selectedColor : AppColors.surfaceA60,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              fontSize: AppTokens.fontSm,
+              color: isSelected
+                  ? AppColorsNew.brand
+                  : AppColorsNew.foregroundMuted,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
         );

@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// Shared text field used for naming alarms, modes, and other entities.
+///
+/// Uses design tokens for consistent styling:
+/// - 8px border radius
+/// - 1px border with borderDefault color
+/// - Token-based padding and colors
 class NameField extends StatelessWidget {
   const NameField({
     super.key,
@@ -47,6 +54,10 @@ class NameField extends StatelessWidget {
     return TextField(
       controller: controller,
       textCapitalization: textCapitalization,
+      style: const TextStyle(
+        color: AppColorsNew.foreground,
+        fontSize: AppTokens.fontBase,
+      ),
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
@@ -54,12 +65,20 @@ class NameField extends StatelessWidget {
         errorText: errorText,
         errorBorder: errorText != null
             ? OutlineInputBorder(
-                borderSide: BorderSide(color: errorColor, width: 2),
+                borderRadius: AppTokens.radiusInput,
+                borderSide: BorderSide(
+                  color: errorColor,
+                  width: AppTokens.borderWidthStrong,
+                ),
               )
             : null,
         focusedErrorBorder: errorText != null
             ? OutlineInputBorder(
-                borderSide: BorderSide(color: errorColor, width: 2),
+                borderRadius: AppTokens.radiusInput,
+                borderSide: BorderSide(
+                  color: errorColor,
+                  width: AppTokens.borderWidthStrong,
+                ),
               )
             : null,
         suffixIcon: suffixIcon != null && onSuffixIconTap != null

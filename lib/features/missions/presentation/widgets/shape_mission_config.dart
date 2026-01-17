@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 
 /// Widget for selecting which shapes are eligible for the mission
@@ -30,7 +31,7 @@ class ShapeSelectionWidget extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: AppTokens.s3),
 
         // Random option
         _buildOptionTile(
@@ -49,15 +50,15 @@ class ShapeSelectionWidget extends StatelessWidget {
           },
         ),
 
-        const SizedBox(height: 8),
+        SizedBox(height: AppTokens.s2),
 
         // Specific shapes header
         Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          padding: EdgeInsets.only(top: AppTokens.s2, bottom: AppTokens.s1),
           child: Text(
             'Or choose a specific shape:',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.surfaceA60,
+              color: AppColorsNew.foregroundMuted,
             ),
           ),
         ),
@@ -97,16 +98,16 @@ class ShapeSelectionWidget extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTokens.rLg),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: AppTokens.s4, vertical: AppTokens.s3),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.missionShape.withValues(alpha: 0.15)
-              : AppColors.surfaceA30,
-          borderRadius: BorderRadius.circular(12),
+              ? AppColorsNew.missionShape.withValues(alpha: 0.15)
+              : AppColorsNew.surface100,
+          borderRadius: BorderRadius.circular(AppTokens.rLg),
           border: Border.all(
-            color: isSelected ? AppColors.missionShape : Colors.transparent,
+            color: isSelected ? AppColorsNew.missionShape : Colors.transparent,
             width: 2,
           ),
         ),
@@ -114,10 +115,10 @@ class ShapeSelectionWidget extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: isSelected ? AppColors.missionShape : AppColors.surfaceA60,
+              color: isSelected ? AppColorsNew.missionShape : AppColorsNew.foregroundMuted,
               size: 28,
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: AppTokens.s4),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,20 +127,20 @@ class ShapeSelectionWidget extends StatelessWidget {
                     label,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? AppColors.missionShape : Colors.white,
+                      color: isSelected ? AppColorsNew.missionShape : Colors.white,
                     ),
                   ),
                   Text(
                     subtitle,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.surfaceA60,
+                      color: AppColorsNew.foregroundMuted,
                     ),
                   ),
                 ],
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle, color: AppColors.missionShape),
+              const Icon(Icons.check_circle, color: AppColorsNew.missionShape),
           ],
         ),
       ),
@@ -155,22 +156,22 @@ class ShapeSelectionWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final isSelected = !isRandom && selectedShapes.contains(shapeType);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: EdgeInsets.only(top: AppTokens.s2),
       child: InkWell(
         onTap: () {
           onRandomChanged(false);
           onShapesChanged({shapeType});
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.symmetric(horizontal: AppTokens.s4, vertical: AppTokens.s3),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.missionShape.withValues(alpha: 0.15)
-                : AppColors.surfaceA30,
-            borderRadius: BorderRadius.circular(12),
+                ? AppColorsNew.missionShape.withValues(alpha: 0.15)
+                : AppColorsNew.surface100,
+            borderRadius: BorderRadius.circular(AppTokens.rLg),
             border: Border.all(
-              color: isSelected ? AppColors.missionShape : Colors.transparent,
+              color: isSelected ? AppColorsNew.missionShape : Colors.transparent,
               width: 2,
             ),
           ),
@@ -179,22 +180,22 @@ class ShapeSelectionWidget extends StatelessWidget {
               Icon(
                 icon,
                 color: isSelected
-                    ? AppColors.missionShape
-                    : AppColors.surfaceA60,
+                    ? AppColorsNew.missionShape
+                    : AppColorsNew.foregroundMuted,
                 size: 28,
               ),
-              const SizedBox(width: 16),
+              SizedBox(width: AppTokens.s4),
               Expanded(
                 child: Text(
                   label,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: isSelected ? AppColors.missionShape : Colors.white,
+                    color: isSelected ? AppColorsNew.missionShape : Colors.white,
                   ),
                 ),
               ),
               if (isSelected)
-                const Icon(Icons.check_circle, color: AppColors.missionShape),
+                const Icon(Icons.check_circle, color: AppColorsNew.missionShape),
             ],
           ),
         ),
@@ -229,14 +230,14 @@ class PassingScoreSelector extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: AppTokens.s2),
         Text(
           'How accurate must your drawing be?',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.surfaceA60,
+            color: AppColorsNew.foregroundMuted,
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: AppTokens.s4),
         Row(
           children: _scoreOptions.map((score) {
             final isSelected = (selectedScore - score).abs() < 0.01;
@@ -246,21 +247,21 @@ class PassingScoreSelector extends StatelessWidget {
             return Expanded(
               child: Padding(
                 padding: EdgeInsets.only(
-                  right: score != _scoreOptions.last ? 8 : 0,
+                  right: score != _scoreOptions.last ? AppTokens.s2 : 0,
                 ),
                 child: InkWell(
                   onTap: () => onScoreChanged(score),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTokens.rLg),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: EdgeInsets.symmetric(vertical: AppTokens.s4),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.missionShape.withValues(alpha: 0.15)
-                          : AppColors.surfaceA30,
-                      borderRadius: BorderRadius.circular(12),
+                          ? AppColorsNew.missionShape.withValues(alpha: 0.15)
+                          : AppColorsNew.surface100,
+                      borderRadius: BorderRadius.circular(AppTokens.rLg),
                       border: Border.all(
                         color: isSelected
-                            ? AppColors.missionShape
+                            ? AppColorsNew.missionShape
                             : Colors.transparent,
                         width: 2,
                       ),
@@ -270,17 +271,17 @@ class PassingScoreSelector extends StatelessWidget {
                         Text(
                           label,
                           style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             color: isSelected
-                                ? AppColors.missionShape
+                                ? AppColorsNew.missionShape
                                 : Colors.white,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        SizedBox(height: AppTokens.s1),
                         Text(
                           difficulty,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.surfaceA60,
+                            color: AppColorsNew.foregroundMuted,
                             fontSize: 10,
                           ),
                         ),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 
 /// Mission Success Screen
@@ -99,7 +100,7 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.success,
+      backgroundColor: AppColorsNew.success,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -125,19 +126,19 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
                   child: const Icon(
                     Icons.check_rounded,
                     size: 80,
-                    color: AppColors.success,
+                    color: AppColorsNew.success,
                   ),
                 ),
               ),
 
-              const SizedBox(height: 32),
+              SizedBox(height: AppTokens.s7),
 
               // Success message (same for both modes)
               Text(
                 'All Missions Complete!',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   color: Colors.white,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],

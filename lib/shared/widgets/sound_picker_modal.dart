@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
@@ -330,18 +331,18 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
 
     if (_isLoadingTones) {
       return const Padding(
-        padding: EdgeInsets.all(24),
+        padding: EdgeInsets.all(AppTokens.s6),
         child: Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_systemAlarmTones == null || _systemAlarmTones!.isEmpty) {
       return const Padding(
-        padding: EdgeInsets.all(24),
+        padding: EdgeInsets.all(AppTokens.s6),
         child: Text(
           'No system alarm tones available',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey),
+          style: TextStyle(color: AppColorsNew.foregroundMuted),
         ),
       );
     }
@@ -454,7 +455,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           maxHeight: screenHeight * 0.6, // Limit to 60% of screen height
         ),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: AppTokens.paddingCard,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -465,14 +466,14 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                 style: theme.textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppTokens.s6),
 
               OptionCard(
                 icon: Icons.alarm,
-                iconSize: 32,
+                iconSize: AppTokens.iconXl,
                 title: 'Alarm tone',
                 subtitle: 'System and app alarm sounds',
-                backgroundColor: AppColors.surfaceA30,
+                backgroundColor: AppColorsNew.surface100,
                 trailing: const Icon(Icons.chevron_right),
                 margin: EdgeInsets.zero,
                 onTap: () {
@@ -482,15 +483,15 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                   });
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppTokens.s3),
 
               // Your Music option
               OptionCard(
                 icon: Icons.library_music,
-                iconSize: 32,
+                iconSize: AppTokens.iconXl,
                 title: 'Your Music',
                 subtitle: 'Select from your music library',
-                backgroundColor: AppColors.surfaceA30,
+                backgroundColor: AppColorsNew.surface100,
                 trailing: const Icon(Icons.chevron_right),
                 margin: EdgeInsets.zero,
                 onTap: () async {
@@ -506,7 +507,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                   }
                 },
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppTokens.s6),
             ],
           ),
         ),
@@ -526,7 +527,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           maxHeight: screenHeight * 0.6, // Limit to 60% of screen height
         ),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: AppTokens.paddingCard,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -537,7 +538,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                 style: theme.textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppTokens.s2),
 
               // Sound options list
               Flexible(
@@ -548,13 +549,13 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                         widget.showExternalOption &&
                         widget.onSelectExternal != null) ...[
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8, left: 8),
+                        padding: const EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
                         child: Text(
                           'Use External Music',
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: AppTokens.fontBase,
                             fontWeight: FontWeight.w600,
-                            color: Colors.grey,
+                            color: AppColorsNew.foregroundMuted,
                           ),
                         ),
                       ),
@@ -569,20 +570,20 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                           });
                         },
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppTokens.s2),
                     ],
 
                     if (widget.extraOptions != null &&
                         widget.extraOptions!.isNotEmpty) ...[
                       if (widget.extraSectionTitle != null)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 8, left: 8),
+                          padding: const EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
                           child: Text(
                             widget.extraSectionTitle!,
                             style: const TextStyle(
-                              fontSize: 14,
+                              fontSize: AppTokens.fontBase,
                               fontWeight: FontWeight.w600,
-                              color: Colors.grey,
+                              color: AppColorsNew.foregroundMuted,
                             ),
                           ),
                         ),
@@ -610,25 +611,25 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                           ),
                         );
                       }),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppTokens.s2),
                     ],
 
                     // App asset sounds
                     if (_appAssetSounds != null &&
                         _appAssetSounds!.isNotEmpty) ...[
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8, left: 8),
+                        padding: const EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
                         child: Text(
                           isWhiteNoise ? 'Available Sounds' : 'Willup Sounds',
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: AppTokens.fontBase,
                             fontWeight: FontWeight.w600,
-                            color: Colors.grey,
+                            color: AppColorsNew.foregroundMuted,
                           ),
                         ),
                       ),
                       _buildAppAssetSounds(),
-                      if (!isWhiteNoise) const SizedBox(height: 16),
+                      if (!isWhiteNoise) const SizedBox(height: AppTokens.s4),
                     ],
 
                     // System alarm tones from native API (only for alarm type)
@@ -636,13 +637,13 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                         _systemAlarmTones != null &&
                         _systemAlarmTones!.isNotEmpty) ...[
                       const Padding(
-                        padding: EdgeInsets.only(bottom: 8, left: 8),
+                        padding: EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
                         child: Text(
                           'System Sounds',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: AppTokens.fontBase,
                             fontWeight: FontWeight.w600,
-                            color: Colors.grey,
+                            color: AppColorsNew.foregroundMuted,
                           ),
                         ),
                       ),
@@ -651,7 +652,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppTokens.s4),
 
               // Cancel and Save buttons (or just Save for white noise)
               if (!widget.autoApply)
@@ -696,7 +697,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppTokens.s3),
                       Expanded(
                         child: PrimaryButton(
                           label: 'Save',

@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:reorderables/reorderables.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
@@ -26,6 +27,7 @@ import 'package:willup/features/missions/presentation/widgets/mission_configurat
 import 'package:willup/shared/widgets/time_picker.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
 import 'package:willup/shared/widgets/option_card.dart';
+import 'package:willup/shared/widgets/app_input_field.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
 import 'package:willup/shared/widgets/discard_changes_dialog.dart';
@@ -199,21 +201,21 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           (requireMirror, unusedSuccessThreshold, unusedSelfieTimeoutSeconds) =>
               {
                 'type': 'Selfie',
-                'color': AppColors.missionSelfie,
+                'color': AppColorsNew.missionSelfie,
                 'icon': Icons.sentiment_satisfied_alt,
                 'name': 'Selfie',
                 'configSummary': requireMirror ? 'With mirror' : 'With smile',
               },
       shape: (eligibleShapes, passingScore, unusedShapeTimeoutSeconds) => {
         'type': 'Perfect Shape',
-        'color': AppColors.missionShape,
+        'color': AppColorsNew.missionShape,
         'icon': Icons.gesture,
         'name': 'Perfect Shape',
         'configSummary': '${(passingScore * 100).toInt()}% accuracy',
       },
       shake: (targetCount, unusedShakeTimeoutSeconds, unusedSensitivity) => {
         'type': 'Shake Phone',
-        'color': AppColors.missionShake,
+        'color': AppColorsNew.missionShake,
         'icon': Icons.phone_android,
         'name': 'Shake Phone',
         'configSummary': '$targetCount time${targetCount == 1 ? '' : 's'}',
@@ -434,29 +436,29 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                padding: EdgeInsets.fromLTRB(AppTokens.s4, AppTokens.s3, AppTokens.s4, AppTokens.s4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Time Selector
                     _buildTimeSelector(),
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
 
                     // Day Selector
                     _buildDaySelector(),
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
 
                     // Alarm Name Input
                     _buildAlarmNameInput(),
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
 
                     // Wake-up Missions
                     _buildWakeupMissions(),
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
 
                     // Alarm Options
                     _buildAlarmOptions(),
-                    const SizedBox(height: 80), // Space for fixed button
+                    SizedBox(height: AppTokens.s8 * 2), // Space for fixed button
                   ],
                 ),
               ),
@@ -513,37 +515,17 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   }
 
   Widget _buildAlarmNameInput() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Alarm name',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _labelController,
-          decoration: const InputDecoration(
-            hintText: 'Alarm name (optional)',
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (value) {
-            setState(() {
-              _hasEdited = true;
-              _label = value;
-            });
-          },
-          onTap: () {
-            // Select all text when tapped
-            _labelController.selection = TextSelection(
-              baseOffset: 0,
-              extentOffset: _labelController.text.length,
-            );
-          },
-        ),
-      ],
+    return AppInputField(
+      controller: _labelController,
+      labelText: 'Alarm name',
+      hintText: 'Alarm name (optional)',
+      textCapitalization: TextCapitalization.sentences,
+      onChanged: (value) {
+        setState(() {
+          _hasEdited = true;
+          _label = value;
+        });
+      },
     );
   }
 
@@ -558,17 +540,17 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
               'Wake-up mission',
               style: Theme.of(
                 context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
             Text(
               '${_selectedMissions.length}/3',
               style: Theme.of(
                 context,
-              ).textTheme.titleMedium?.copyWith(color: AppColors.surfaceA60),
+              ).textTheme.titleMedium?.copyWith(color: AppColorsNew.foregroundMuted),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: AppTokens.s4),
         ReorderableWrap(
           spacing: 10,
           runSpacing: 12,
@@ -742,7 +724,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       builder: (sheetContext) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: EdgeInsets.fromLTRB(AppTokens.s4, AppTokens.s3, AppTokens.s4, AppTokens.s6),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -751,7 +733,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
                   'Choose a mission',
                   style: Theme.of(sheetContext).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: AppTokens.s3),
                 ...missionCatalog.map((mission) {
                   final supported = _missionSupportsConfiguration(mission);
                   return ListTile(
@@ -796,7 +778,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           icon: Icons.music_note,
           onTap: _selectSound,
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: AppTokens.s3),
         OptionCard(
           title: 'Vibration',
           subtitle: _vibrationEnabled ? 'Enabled' : 'Disabled',
@@ -817,7 +799,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             });
           },
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: AppTokens.s3),
         OptionCard(
           title: 'Snooze',
           subtitle: _snoozeConfig.enabled
@@ -854,7 +836,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             }
           },
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: AppTokens.s3),
         OptionCard(
           title: 'Extra Loud',
           subtitle: _volumeRampEnabled ? 'Overwrite to max volume' : 'Disabled',

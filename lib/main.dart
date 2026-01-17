@@ -7,7 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:willup/app/router.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_theme.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
 import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
@@ -229,7 +229,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
 
     return MaterialApp.router(
       title: 'WillUp',
-      theme: darkTheme,
+      theme: AppTheme.dark,
       routerConfig: _router,
       debugShowCheckedModeBanner: false,
     );

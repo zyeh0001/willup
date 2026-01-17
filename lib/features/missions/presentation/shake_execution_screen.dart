@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/vibration_service.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/mission_execution_mixin.dart';
@@ -199,7 +200,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
             // Main content centered
             Center(
               child: Padding(
-                padding: const EdgeInsets.all(24.0),
+                padding: EdgeInsets.all(AppTokens.s6),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -207,8 +208,8 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                     Text(
                       'Shake your phone!',
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.missionShake,
+                        fontWeight: FontWeight.w600,
+                        color: AppColorsNew.missionShake,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -226,18 +227,18 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                             height: 160,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppColors.missionShake.withValues(
+                              color: AppColorsNew.missionShake.withValues(
                                 alpha: 0.15,
                               ),
                               border: Border.all(
-                                color: AppColors.missionShake,
+                                color: AppColorsNew.missionShake,
                                 width: 3,
                               ),
                             ),
                             child: Icon(
                               Icons.phone_android,
                               size: 80,
-                              color: AppColors.missionShake,
+                              color: AppColorsNew.missionShake,
                             ),
                           ),
                         );
@@ -250,36 +251,36 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                     Text(
                       '$_currentShakeCount / ${widget.targetCount}',
                       style: theme.textTheme.displayLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.missionShake,
+                        fontWeight: FontWeight.w600,
+                        color: AppColorsNew.missionShake,
                       ),
                     ),
 
-                    const SizedBox(height: 20),
+                    SizedBox(height: AppTokens.s5),
 
                     // Progress indicator
                     SizedBox(
                       width: 250,
                       child: LinearProgressIndicator(
                         value: progress,
-                        backgroundColor: AppColors.missionShake.withValues(
+                        backgroundColor: AppColorsNew.missionShake.withValues(
                           alpha: 0.2,
                         ),
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.missionShake,
+                          AppColorsNew.missionShake,
                         ),
                         minHeight: 8,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
 
-                    const SizedBox(height: 12),
+                    SizedBox(height: AppTokens.s3),
 
                     // Progress percentage
                     Text(
                       '${(progress * 100).toInt()}% Complete',
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        color: AppColors.surfaceA60,
+                        color: AppColorsNew.foregroundMuted,
                       ),
                     ),
                   ],

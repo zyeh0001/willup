@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 enum PrimaryButtonVariant { filled, outlined }
 
@@ -6,6 +8,12 @@ enum PrimaryButtonSize { regular, compact }
 
 /// Shared button used across forms/modals with consistent typography
 /// while allowing variant/size tweaks per screen.
+///
+/// Uses design tokens for consistent styling:
+/// - Regular: 14px vertical padding, 16px font
+/// - Compact: 12px vertical padding, 14px font
+/// - 8px border radius
+/// - 0 elevation (flat design)
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -26,19 +34,27 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double verticalPadding = size == PrimaryButtonSize.compact ? 12 : 16;
+    final theme = Theme.of(context);
+
+    // Use token-based sizing
+    final double verticalPadding = size == PrimaryButtonSize.compact
+        ? AppTokens.s3 // 12px
+        : 14.0; // Standard button padding
     final TextStyle textStyle = TextStyle(
-      fontSize: size == PrimaryButtonSize.compact ? 16 : 18,
-      fontWeight: FontWeight.bold,
+      fontSize: size == PrimaryButtonSize.compact
+          ? AppTokens.fontBase // 14px
+          : AppTokens.fontLg, // 16px
+      fontWeight: FontWeight.w500, // Use w500 per design system
     );
-    final BorderRadius borderRadius = BorderRadius.circular(8);
+
     final Color spinnerColor = variant == PrimaryButtonVariant.filled
-        ? Theme.of(context).colorScheme.onPrimary
-        : Theme.of(context).colorScheme.primary;
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.primary;
+
     final Widget child = isLoading
         ? SizedBox(
-            height: 20,
-            width: 20,
+            height: AppTokens.iconMd,
+            width: AppTokens.iconMd,
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(spinnerColor),
@@ -52,25 +68,35 @@ class PrimaryButton extends StatelessWidget {
         button = FilledButton(
           onPressed: isLoading ? null : onPressed,
           style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: theme.colorScheme.onPrimary,
+            disabledBackgroundColor: AppColorsNew.surface200,
+            disabledForegroundColor: AppColorsNew.foregroundMuted,
             padding: EdgeInsets.symmetric(vertical: verticalPadding),
+            elevation: 0, // No elevation per design system
             textStyle: textStyle,
-            shape: RoundedRectangleBorder(borderRadius: borderRadius),
+            shape: RoundedRectangleBorder(
+              borderRadius: AppTokens.radiusButton,
+            ),
           ),
           child: child,
         );
         break;
       case PrimaryButtonVariant.outlined:
-        final Color color = Theme.of(context).colorScheme.primary;
         button = OutlinedButton(
           onPressed: isLoading ? null : onPressed,
           style: OutlinedButton.styleFrom(
             padding: EdgeInsets.symmetric(vertical: verticalPadding),
             textStyle: textStyle,
-            foregroundColor: color,
-            side: BorderSide(color: color, width: 2),
-            shape: RoundedRectangleBorder(borderRadius: borderRadius),
+            foregroundColor: AppColorsNew.foreground,
+            disabledForegroundColor: AppColorsNew.foregroundMuted,
+            side: BorderSide(
+              color: AppColorsNew.borderStrong,
+              width: AppTokens.borderWidth,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: AppTokens.radiusButton,
+            ),
           ),
           child: child,
         );

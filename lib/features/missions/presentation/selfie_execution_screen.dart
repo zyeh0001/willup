@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
@@ -348,7 +349,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
     return PopScope(
       canPop: widget.previewMode,
       child: Scaffold(
-        backgroundColor: AppColors.surfaceA10,
+        backgroundColor: AppColorsNew.bg,
         body: SafeArea(child: _buildBody()),
       ),
     );
@@ -413,7 +414,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
         if (_isValidating)
           Positioned.fill(
             child: Container(
-              color: AppColors.validationOverlay,
+              color: AppColorsNew.overlay,
               child: _buildLoading('Validating...'),
             ),
           ),
@@ -433,10 +434,10 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
         : 'Smile at the camera';
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(AppTokens.s4),
       decoration: BoxDecoration(
-        color: AppColors.cameraOverlay,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColorsNew.overlay,
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
       ),
       child: Row(
         children: [
@@ -444,8 +445,8 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
             child: Text(
               instruction,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
+                color: AppColorsNew.foreground,
+                fontWeight: FontWeight.w600,
               ),
               textAlign: TextAlign.center,
             ),
@@ -453,7 +454,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
           // Info icon button to show tips
           IconButton(
             onPressed: _showTipsDialog,
-            icon: const Icon(Icons.info_outline, color: AppColors.textPrimary),
+            icon: const Icon(Icons.info_outline, color: AppColorsNew.foreground),
             tooltip: 'Show tips',
           ),
         ],
@@ -511,21 +512,21 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
 
   Widget _buildErrorMessage() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(AppTokens.s4),
       decoration: BoxDecoration(
-        color: AppColors.danger,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColorsNew.destructive,
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: AppColors.textPrimary),
-          const SizedBox(width: 12),
+          const Icon(Icons.error_outline, color: AppColorsNew.foreground),
+          SizedBox(width: AppTokens.s3),
           Expanded(
             child: Text(
               _errorMessage!,
               style: Theme.of(
                 context,
-              ).textTheme.bodyLarge?.copyWith(color: AppColors.textPrimary),
+              ).textTheme.bodyLarge?.copyWith(color: AppColorsNew.foreground),
             ),
           ),
         ],
@@ -542,18 +543,18 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
           height: 80,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: _isValidating ? AppColors.surfaceA40 : AppColors.primaryA10,
-            border: Border.all(color: AppColors.textPrimary, width: 4),
+            color: _isValidating ? AppColorsNew.borderStrong : AppColorsNew.foreground,
+            border: Border.all(color: AppColorsNew.foreground, width: 4),
           ),
           child: _isValidating
               ? const Center(
                   child: CircularProgressIndicator(
-                    color: AppColors.textPrimary,
+                    color: AppColorsNew.foreground,
                   ),
                 )
               : const Icon(
                   Icons.camera_alt,
-                  color: AppColors.textPrimary,
+                  color: AppColorsNew.foreground,
                   size: 40,
                 ),
         ),
@@ -564,7 +565,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
   /// Build capture button with skip button (shown after 8 failed attempts)
   Widget _buildCaptureAndSkipButtons() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: EdgeInsets.symmetric(horizontal: AppTokens.s6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -574,9 +575,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
             icon: const Icon(Icons.close),
             label: const Text('Skip Mission'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.onDanger,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              backgroundColor: AppColorsNew.destructive,
+              foregroundColor: AppColorsNew.white,
+              padding: EdgeInsets.symmetric(horizontal: AppTokens.s6, vertical: AppTokens.s4),
             ),
           ),
 
@@ -589,19 +590,19 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: _isValidating
-                    ? AppColors.surfaceA40
-                    : AppColors.primaryA10,
-                border: Border.all(color: AppColors.textPrimary, width: 4),
+                    ? AppColorsNew.borderStrong
+                    : AppColorsNew.foreground,
+                border: Border.all(color: AppColorsNew.foreground, width: 4),
               ),
               child: _isValidating
                   ? const Center(
                       child: CircularProgressIndicator(
-                        color: AppColors.textPrimary,
+                        color: AppColorsNew.foreground,
                       ),
                     )
                   : const Icon(
                       Icons.camera_alt,
-                      color: AppColors.textPrimary,
+                      color: AppColorsNew.foreground,
                       size: 40,
                     ),
             ),
@@ -635,13 +636,13 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const CircularProgressIndicator(color: AppColors.primaryA10),
-          const SizedBox(height: 16),
+          const CircularProgressIndicator(color: AppColorsNew.foreground),
+          SizedBox(height: AppTokens.s4),
           Text(
             message,
             style: Theme.of(
               context,
-            ).textTheme.bodyLarge?.copyWith(color: AppColors.textPrimary),
+            ).textTheme.bodyLarge?.copyWith(color: AppColorsNew.foreground),
           ),
         ],
       ),
@@ -651,24 +652,24 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
   Widget _buildPermissionError() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(AppTokens.s6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(
               Icons.camera_alt_outlined,
               size: 80,
-              color: AppColors.danger,
+              color: AppColorsNew.destructive,
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: AppTokens.s6),
             Text(
               _permissionError!,
               style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(color: AppColors.textPrimary),
+              ).textTheme.titleLarge?.copyWith(color: AppColorsNew.foreground),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: AppTokens.s6),
             ElevatedButton(
               onPressed: _initializeCamera,
               child: const Text('Retry'),

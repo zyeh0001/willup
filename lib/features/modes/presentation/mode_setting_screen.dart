@@ -4,7 +4,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
@@ -16,7 +17,7 @@ import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/shared/utils/date_time_utils.dart';
 import 'package:willup/shared/utils/duration_formatter.dart';
 import 'package:willup/shared/widgets/option_card.dart';
-import 'package:willup/shared/widgets/name_field.dart';
+import 'package:willup/shared/widgets/app_input_field.dart';
 import 'package:willup/shared/widgets/fixed_save_button.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
 import 'package:willup/shared/widgets/discard_changes_dialog.dart';
@@ -168,9 +169,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppTokens.s4,
+                      vertical: AppTokens.s2,
                     ),
                     child: Text(
                       'Duration',
@@ -180,15 +181,15 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 64),
+                      padding: EdgeInsets.symmetric(horizontal: AppTokens.s8),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           // Hours picker
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: AppTokens.s5,
                               ),
                               child: CupertinoPicker(
                                 scrollController: FixedExtentScrollController(
@@ -216,8 +217,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                                   return Center(
                                     child: Text(
                                       '$index',
-                                      style: const TextStyle(
-                                        fontSize: 24,
+                                      style: TextStyle(
+                                        fontSize: AppTokens.font2xl,
                                         fontWeight: FontWeight.w400,
                                       ),
                                     ),
@@ -228,21 +229,21 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           ),
                           // Hours label
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            padding: EdgeInsets.symmetric(horizontal: AppTokens.s1),
                             child: Text(
                               'hr',
                               style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
+                                fontSize: AppTokens.fontXl,
+                                fontWeight: FontWeight.w600,
+                                color: AppColorsNew.foreground,
                               ),
                             ),
                           ),
                           // Minutes picker
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: AppTokens.s5,
                               ),
                               child: CupertinoPicker(
                                 scrollController: FixedExtentScrollController(
@@ -270,8 +271,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                                   return Center(
                                     child: Text(
                                       index.toString().padLeft(2, '0'),
-                                      style: const TextStyle(
-                                        fontSize: 24,
+                                      style: TextStyle(
+                                        fontSize: AppTokens.font2xl,
                                         fontWeight: FontWeight.w400,
                                       ),
                                     ),
@@ -282,13 +283,13 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           ),
                           // Minutes label
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            padding: EdgeInsets.symmetric(horizontal: AppTokens.s1),
                             child: Text(
                               'min',
                               style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
+                                fontSize: AppTokens.fontXl,
+                                fontWeight: FontWeight.w600,
+                                color: AppColorsNew.foreground,
                               ),
                             ),
                           ),
@@ -735,11 +736,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: AppTokens.paddingCard,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    NameField(
+                    AppInputField(
                       controller: _nameController,
                       labelText: 'Mode name',
                       hintText: 'Please fill in the mode name',
@@ -752,6 +753,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         });
                       },
                       selectAllOnTap: false,
+                      textCapitalization: TextCapitalization.sentences,
                       onChanged: (value) {
                         setState(() {
                           _hasEdited = true;
@@ -761,7 +763,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         });
                       },
                     ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
                     OptionCard(
                       title: 'Schedule',
                       subtitle: _scheduleSubtitle(),
@@ -834,7 +836,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         },
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: AppTokens.s4),
                     OptionCard(
                       title: 'Duration',
                       subtitle: DurationFormatter.formatDuration(
@@ -855,7 +857,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         await _selectDuration();
                       },
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: AppTokens.s4),
                     // Audio section
                     OptionCard(
                       icon: Icons.music_note,
@@ -911,18 +913,16 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     if (_draft.type == ModeType.preSleep &&
                         _currentAudioMode != AudioMode.none)
                       Padding(
-                        padding: const EdgeInsets.only(top: 8, left: 4),
+                        padding: EdgeInsets.only(top: AppTokens.s2, left: AppTokens.s1),
                         child: Text(
                           'Sleep mode behavior: Audio will automatically stop when the session ends.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.7),
+                                color: AppColorsNew.foregroundLight,
                               ),
                         ),
                       ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: AppTokens.s3),
                     if (appBlockerSupported) ...[
                       OptionCard(
                         icon: Icons.block,
@@ -972,20 +972,20 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       if (_draft.appBlocker.enabled &&
                           _draft.appBlocker.blockedTargets.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(
-                            top: 8,
-                            left: 12,
-                            right: 12,
+                          padding: EdgeInsets.only(
+                            top: AppTokens.s2,
+                            left: AppTokens.s3,
+                            right: AppTokens.s3,
                           ),
                           child: Text(
                             'No apps selected yet',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.secondary,
+                              color: AppColorsNew.foregroundMuted,
                             ),
                           ),
                         ),
                     ],
-                    const SizedBox(height: 12),
+                    SizedBox(height: AppTokens.s3),
                     OptionCard(
                       icon: Icons.notifications_off,
                       title: 'Do Not Disturb',
@@ -1008,7 +1008,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         });
                       },
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: AppTokens.s3),
                     OptionCard(
                       icon: Icons.lock,
                       title: 'Strict Mode',
@@ -1031,7 +1031,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         });
                       },
                     ),
-                    const SizedBox(height: 80), // Space for fixed button
+                    SizedBox(height: AppTokens.s8 * 2), // Space for fixed button
                   ],
                 ),
               ),

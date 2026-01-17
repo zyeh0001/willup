@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -83,17 +84,22 @@ class ScaffoldWithNavBar extends StatelessWidget {
             enableFeedback: false, // Disable haptic feedback
             currentIndex: navigationShell.currentIndex,
             onTap: _goBranch,
-            items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.alarm), label: 'Alarms'),
-              BottomNavigationBarItem(
+            items: [
+              const BottomNavigationBarItem(icon: Icon(Icons.alarm), label: 'Alarms'),
+              const BottomNavigationBarItem(
                 icon: Icon(Icons.flag),
                 label: 'Missions',
               ),
-              BottomNavigationBarItem(icon: Icon(Icons.tune), label: 'Modes'),
-              BottomNavigationBarItem(
+              const BottomNavigationBarItem(icon: Icon(Icons.tune), label: 'Modes'),
+              const BottomNavigationBarItem(
                 icon: Icon(Icons.settings),
                 label: 'Settings',
               ),
+              if (kDebugMode)
+                const BottomNavigationBarItem(
+                  icon: Icon(Icons.palette),
+                  label: 'Design',
+                ),
             ],
           ),
         ),

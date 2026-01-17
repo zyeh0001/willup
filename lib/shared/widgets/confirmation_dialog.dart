@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// Shared confirmation dialog for destructive or important actions
 /// Also supports informational dialogs with a single button
+///
+/// Uses design tokens for consistent styling:
+/// - 12px border radius
+/// - 1px border with borderDefault color
+/// - 0 elevation
+/// - Token-based spacing and colors
 ///
 /// Returns true if user confirmed, false if cancelled, null if dismissed
 ///
@@ -44,22 +52,64 @@ Future<bool?> showConfirmationDialog({
   return showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-      contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-      content: content ?? Text(message!),
+      backgroundColor: AppColorsNew.surface75,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppTokens.radiusModal,
+        side: const BorderSide(
+          color: AppColorsNew.borderDefault,
+          width: AppTokens.borderWidth,
+        ),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: AppColorsNew.foreground,
+          fontSize: AppTokens.fontXl,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      titlePadding: EdgeInsets.fromLTRB(
+        AppTokens.s6,
+        AppTokens.s5,
+        AppTokens.s6,
+        AppTokens.s3,
+      ),
+      contentPadding: EdgeInsets.fromLTRB(
+        AppTokens.s6,
+        0,
+        AppTokens.s6,
+        AppTokens.s2,
+      ),
+      actionsPadding: EdgeInsets.fromLTRB(
+        AppTokens.s6,
+        AppTokens.s4,
+        AppTokens.s6,
+        AppTokens.s4,
+      ),
+      content: content ??
+          Text(
+            message!,
+            style: const TextStyle(
+              color: AppColorsNew.foregroundLight,
+              fontSize: AppTokens.fontBase,
+            ),
+          ),
       actions: [
         if (showCancelButton)
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColorsNew.foregroundLight,
+            ),
             child: Text(cancelText),
           ),
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           style: isDestructive
               ? FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE57373), // Soft red
+                  backgroundColor: AppColorsNew.destructive,
+                  foregroundColor: AppColorsNew.white,
                 )
               : null,
           child: Text(confirmText),

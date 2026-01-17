@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// Reusable mission chip widget that displays a selected mission
 /// with icon, name, config summary, and optional remove button
@@ -35,17 +36,17 @@ class MissionChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: AppTokens.s3, vertical: AppTokens.s2),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.4), width: 1.5),
+          borderRadius: AppTokens.radiusPill,
+          border: Border.all(color: color.withValues(alpha: 0.4), width: AppTokens.borderWidthStrong),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: 8),
+            Icon(icon, size: AppTokens.iconMd, color: color),
+            SizedBox(width: AppTokens.s2),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -62,7 +63,7 @@ class MissionChip extends StatelessWidget {
                   Text(
                     configSummary!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.surfaceA60,
+                      color: AppColorsNew.foregroundMuted,
                       fontSize: 11,
                       height: 1.2,
                     ),
@@ -71,10 +72,10 @@ class MissionChip extends StatelessWidget {
               ],
             ),
             if (onRemove != null) ...[
-              const SizedBox(width: 8),
+              SizedBox(width: AppTokens.s2),
               GestureDetector(
                 onTap: onRemove,
-                child: Icon(Icons.close, size: 18, color: AppColors.surfaceA60),
+                child: Icon(Icons.close, size: 18, color: AppColorsNew.foregroundMuted),
               ),
             ],
           ],
@@ -103,21 +104,21 @@ class AddMissionButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: AppTokens.s3, vertical: AppTokens.s2),
         decoration: BoxDecoration(
-          color: AppColors.surfaceA20,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.surfaceA40, width: 1.5),
+          color: AppColorsNew.surface100,
+          borderRadius: AppTokens.radiusPill,
+          border: Border.all(color: AppColorsNew.borderStrong, width: AppTokens.borderWidthStrong),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.add, size: 20, color: AppColors.surfaceA60),
-            const SizedBox(width: 4),
+            Icon(Icons.add, size: AppTokens.iconMd, color: AppColorsNew.foregroundMuted),
+            SizedBox(width: AppTokens.s1),
             Text(
               label,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.surfaceA60,
+                color: AppColorsNew.foregroundMuted,
                 fontWeight: FontWeight.w600,
               ),
             ),

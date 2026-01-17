@@ -1,12 +1,14 @@
 import 'dart:async';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
+import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/alarm/services/active_alarm_resolver.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
@@ -20,36 +22,44 @@ class AlarmRingingScreen extends ConsumerStatefulWidget {
 }
 
 class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
-  late String _selectedQuote;
-  late String _currentTime;
+  late String _timeText;
+  late String _dateText;
   Alarm? _cachedAlarm;
   bool _isResolvingAlarm = false;
   bool _isNavigating = false;
 
   static const _alarmLoadTimeout = Duration(seconds: 2);
 
-  static const List<String> _funnyQuotes = [
-    "Coffee's waiting. Don't make it sad.",
-    "You snooze, you lose. Literally.",
-    "Your bed called — it said you're clingy.",
-    "Rise and grind… or rise and whine. Your call.",
-    "Alarmy who? WillUp's got you.",
-    "Even your cat is judging you right now.",
-    "Achievement locked: Wake Up on Time.",
-    "Error 404: Motivation not found.",
-    "Rise.exe has stopped responding. Restart manually.",
-    "The early bird gets the worm. You're late for lunch.",
-    "Discipline loading… please wait.",
-    "Mission control here — we've got liftoff problems.",
-    "Train your will. Own your morning.",
-    "No more someday. Today's the day.",
-    "Wake up and level up.",
-    "Your dog's already had breakfast twice.",
-    "AFK too long. Penalty incoming.",
-    "If success had a smell, it wouldn't be your pillow.",
-    "You said 'five more minutes' an hour ago.",
-    "Keep sleeping. See where that gets you.",
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
   ];
+
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  String _formatDate(DateTime date) {
+    final weekday = _weekdays[date.weekday - 1];
+    final month = _months[date.month - 1];
+    return '$weekday, $month ${date.day}';
+  }
 
   @override
   void initState() {
@@ -58,16 +68,13 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     // Prevent device from going back to sleep
     WakelockPlus.enable();
 
-    // Select random quote
-    _selectedQuote = _funnyQuotes[Random().nextInt(_funnyQuotes.length)];
-
-    // Get current time (format as HH:mm AM/PM)
+    // Get current time and date
     final now = DateTime.now();
     final hour = now.hour;
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
-    _currentTime =
-        '${displayHour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $period';
+    final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    _timeText =
+        '${displayHour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    _dateText = _formatDate(now);
 
     // Note: Alarm sound is now managed by AlarmForegroundService (native)
     // It starts automatically when the alarm triggers, no need to call playAlarm()
@@ -357,10 +364,33 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     });
   }
 
+  /// Get mission display info (icon, color, label)
+  _MissionDisplayInfo _getMissionDisplay(MissionRequirement mission) {
+    return mission.when(
+      selfie: (requireMirror, successThreshold, inactivityTimeoutSeconds) =>
+          const _MissionDisplayInfo(
+        icon: Icons.camera_alt,
+        color: AppColorsNew.missionSelfie,
+        label: 'Selfie',
+      ),
+      shape: (eligibleShapes, passingScore, inactivityTimeoutSeconds) =>
+          const _MissionDisplayInfo(
+        icon: Icons.brush,
+        color: AppColorsNew.missionShape,
+        label: 'Draw',
+      ),
+      shake: (targetCount, inactivityTimeoutSeconds, sensitivity) =>
+          const _MissionDisplayInfo(
+        icon: Icons.vibration,
+        color: AppColorsNew.missionShake,
+        label: 'Shake',
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     // Get snooze configuration from alarms
     final alarmsAsync = ref.watch(alarmsProvider);
@@ -372,10 +402,12 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
         ? null
         : ActiveAlarmResolver(alarms).resolveByScheduleOnly();
     final displayAlarm = _cachedAlarm ?? fallbackAlarm;
-    final hasMissions = displayAlarm?.missions.isNotEmpty ?? false;
-    final missionButtonLabel = hasMissions ? 'Start Mission' : 'Dismiss Alarm';
+    final missions = displayAlarm?.missions ?? [];
+    final hasMissions = missions.isNotEmpty;
+    final missionButtonLabel = hasMissions ? 'START MISSION' : 'DISMISS ALARM';
 
     final snoozeEnabled = fallbackAlarm?.snooze.enabled ?? false;
+    final snoozeInterval = fallbackAlarm?.snooze.intervalMinutes ?? 5;
     final canSnooze = fallbackAlarm == null
         ? false
         : (fallbackAlarm.snooze.maxCount - fallbackAlarm.currentSnoozeCount) >
@@ -385,232 +417,234 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       canPop: false, // Disable back button - must take action
       child: Scaffold(
         body: Container(
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                colorScheme.surface, // Dark background
-                colorScheme.primary, // Tiffany theme color
+                AppColorsNew.lightBg,
+                AppColorsNew.lightTeal,
               ],
+              stops: [0.3, 1.0],
             ),
           ),
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 32.0,
-                vertical: 24.0,
+              padding: EdgeInsets.symmetric(
+                horizontal: AppTokens.s6,
               ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight,
-                      ),
-                      child: IntrinsicHeight(
-                        child: Column(
-                          children: [
-                            const SizedBox(height: 20),
+              child: Column(
+                children: [
+                  SizedBox(height: AppTokens.s8),
 
-                            // Alarm Ringing Icon - Animated
-                            TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0.0, end: 1.0),
-                              duration: const Duration(milliseconds: 800),
-                              builder: (context, value, child) {
-                                return Transform.scale(
-                                  scale: 0.8 + (value * 0.2),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(20),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: colorScheme.primary.withValues(
-                                        alpha: 0.2,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      Icons.alarm,
-                                      size: 64,
-                                      color: colorScheme.primary,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+                  // "RISE AND CONQUER" tagline
+                  Text(
+                    'RISE AND CONQUER',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: AppColorsNew.lightForegroundMuted,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 2.5,
+                    ),
+                  ),
 
-                            const SizedBox(height: 32),
+                  const Spacer(flex: 1),
 
-                            // Funny / Motivational Quote - Larger and more prominent
-                            Text(
-                              _selectedQuote,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.85,
-                                ),
-                                fontSize: 22,
-                                fontStyle: FontStyle.italic,
-                                fontWeight: FontWeight.w500,
-                                height: 1.4,
-                              ),
-                            ),
+                  // Large centered time
+                  Text(
+                    _timeText,
+                    style: TextStyle(
+                      color: AppColorsNew.lightForeground,
+                      fontSize: 96,
+                      fontWeight: FontWeight.w300,
+                      letterSpacing: -2,
+                      height: 1.0,
+                    ),
+                  ),
+                  SizedBox(height: AppTokens.s2),
 
-                            const Spacer(flex: 2),
+                  // Date below time
+                  Text(
+                    _dateText,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: AppColorsNew.lightForegroundLight,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
 
-                            // Current Time - Large and centered with smaller AM/PM
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _currentTime.substring(
-                                    0,
-                                    _currentTime.length - 3,
-                                  ), // Time without AM/PM
-                                  style: theme.textTheme.displayLarge?.copyWith(
-                                    color: colorScheme.onSurface,
-                                    fontSize: 96,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 2,
-                                    height: 1.0,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: Text(
-                                    _currentTime.substring(
-                                      _currentTime.length - 2,
-                                    ), // AM/PM
-                                    style: theme.textTheme.bodyLarge?.copyWith(
-                                      color: colorScheme.onSurface.withValues(
-                                        alpha: 0.8,
-                                      ),
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
+                  const Spacer(flex: 2),
 
-                            // Weather - Small icon and temperature
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Text(
-                                  '☁️',
-                                  style: TextStyle(fontSize: 20),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '21°C', // TODO: Get actual weather data
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.onSurface.withValues(
-                                      alpha: 0.6,
-                                    ),
-                                    fontSize: 18,
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const Spacer(flex: 2),
-
-                            // Action Buttons - Mission and optional Snooze
-                            Row(
-                              children: [
-                                // Mission Button (Success color)
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: _isResolvingAlarm
-                                        ? null
-                                        : hasMissions
-                                        ? _goToMissions
-                                        : _dismissAlarmWithoutMissions,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(
-                                        0xFF22946E,
-                                      ), // AppColors.success
-                                      foregroundColor:
-                                          Colors.white, // AppColors.onSuccess
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 16,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      textStyle: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    child: _isResolvingAlarm
-                                        ? const Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              SizedBox(
-                                                width: 18,
-                                                height: 18,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                      color: Colors.white,
-                                                    ),
-                                              ),
-                                              SizedBox(width: 12),
-                                              Text('Loading...'),
-                                            ],
-                                          )
-                                        : Text(missionButtonLabel),
-                                  ),
-                                ),
-
-                                // Snooze Button (only if enabled and not max count)
-                                if (snoozeEnabled && canSnooze) ...[
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: _snooze,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF575757,
-                                        ),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 16,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        textStyle: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      label: const Text('Snooze'),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-
-                            const SizedBox(height: 24),
-                          ],
-                        ),
+                  // Upcoming Missions section (only if missions exist)
+                  if (hasMissions) ...[
+                    Text(
+                      'UPCOMING MISSIONS',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColorsNew.lightForegroundMuted,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 1.5,
                       ),
                     ),
-                  );
-                },
+                    SizedBox(height: AppTokens.s4),
+
+                    // Mission cards row
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: missions.map((mission) {
+                        final display = _getMissionDisplay(mission);
+                        return Padding(
+                          padding:
+                              EdgeInsets.symmetric(horizontal: AppTokens.s2),
+                          child: _MissionCardLight(
+                            icon: display.icon,
+                            label: display.label,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    SizedBox(height: AppTokens.s8),
+                  ],
+
+                  const Spacer(flex: 1),
+
+                  // Start Mission button (full width, brand color, consistent radius)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _isResolvingAlarm
+                          ? null
+                          : hasMissions
+                              ? _goToMissions
+                              : _dismissAlarmWithoutMissions,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColorsNew.brand,
+                        foregroundColor: AppColorsNew.lightForeground,
+                        disabledBackgroundColor:
+                            AppColorsNew.brand.withValues(alpha: 0.5),
+                        padding: EdgeInsets.symmetric(
+                          vertical: AppTokens.s4,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppTokens.radiusCard,
+                        ),
+                        elevation: 0,
+                      ),
+                      child: _isResolvingAlarm
+                          ? SizedBox(
+                              width: AppTokens.iconLg,
+                              height: AppTokens.iconLg,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: AppColorsNew.lightForeground,
+                              ),
+                            )
+                          : Text(
+                              missionButtonLabel,
+                              style: TextStyle(
+                                fontSize: AppTokens.fontLg,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                    ),
+                  ),
+
+                  SizedBox(height: AppTokens.s4),
+
+                  // Snooze text button (only if enabled and can snooze)
+                  if (snoozeEnabled && canSnooze)
+                    TextButton(
+                      onPressed: _snooze,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColorsNew.lightForegroundLight,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppTokens.s4,
+                          vertical: AppTokens.s3,
+                        ),
+                      ),
+                      child: Text(
+                        'SNOOZE $snoozeInterval:00',
+                        style: TextStyle(
+                          fontSize: AppTokens.fontBase,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    )
+                  else if (!hasMissions)
+                    // Show nothing if no missions and no snooze
+                    const SizedBox.shrink()
+                  else
+                    // Placeholder to maintain layout when snooze is hidden
+                    SizedBox(height: AppTokens.s8),
+
+                  SizedBox(height: AppTokens.s6),
+                ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Mission display info helper class
+class _MissionDisplayInfo {
+  const _MissionDisplayInfo({
+    required this.icon,
+    required this.color,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+}
+
+/// Mission card widget for light background (alarm ringing screen)
+class _MissionCardLight extends StatelessWidget {
+  const _MissionCardLight({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  // Card size: 72px
+  static const double _cardSize = 72.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: _cardSize,
+          height: _cardSize,
+          decoration: BoxDecoration(
+            color: AppColorsNew.lightSurface,
+            borderRadius: AppTokens.radiusCard,
+            border: Border.all(
+              color: AppColorsNew.lightBorder,
+              width: AppTokens.borderWidth,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: AppTokens.iconXl,
+            color: AppColorsNew.lightForegroundLight,
+          ),
+        ),
+        SizedBox(height: AppTokens.s2),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: AppTokens.fontSm,
+            color: AppColorsNew.lightForegroundLight,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 }

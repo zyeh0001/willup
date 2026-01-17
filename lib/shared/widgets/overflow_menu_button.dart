@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// A menu item for the overflow menu
 class OverflowMenuItem {
@@ -13,6 +15,11 @@ class OverflowMenuItem {
 ///
 /// This component provides consistent styling and behavior for overflow menus
 /// in both Alarms and Modes features.
+///
+/// Uses design tokens for consistent styling:
+/// - 8px border radius
+/// - 0 elevation (uses border instead)
+/// - Token-based padding and icon sizes
 class OverflowMenuButton extends StatelessWidget {
   const OverflowMenuButton({
     super.key,
@@ -33,23 +40,41 @@ class OverflowMenuButton extends StatelessWidget {
 
     return PopupMenuButton<String>(
       onSelected: onSelected,
-      color:
-          backgroundColor ?? Theme.of(context).colorScheme.surfaceContainerHigh,
-      elevation: 8,
+      color: backgroundColor ?? AppColorsNew.surface200,
+      elevation: 0, // No elevation per design system
       padding: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppTokens.radiusButton,
+        side: const BorderSide(
+          color: AppColorsNew.borderDefault,
+          width: AppTokens.borderWidth,
+        ),
+      ),
       itemBuilder: (context) => items.map((item) {
         return PopupMenuItem<String>(
           value: item.value,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppTokens.s4,
+            vertical: AppTokens.s3,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (item.icon != null) ...[
-                Icon(item.icon, size: 20),
-                const SizedBox(width: 12),
+                Icon(
+                  item.icon,
+                  size: AppTokens.iconMd,
+                  color: AppColorsNew.foregroundLight,
+                ),
+                SizedBox(width: AppTokens.s3),
               ],
-              Text(item.label),
+              Text(
+                item.label,
+                style: const TextStyle(
+                  color: AppColorsNew.foreground,
+                  fontSize: AppTokens.fontBase,
+                ),
+              ),
             ],
           ),
         );

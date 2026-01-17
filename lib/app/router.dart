@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:willup/app/widgets/scaffold_with_nav_bar.dart';
+import 'package:willup/dev/design_playground_page.dart';
 import 'package:willup/features/alarm/presentation/alarm_ringing_screen.dart';
 import 'package:willup/features/alarm/presentation/alarms_page.dart';
 import 'package:willup/features/alarm/presentation/create_edit_alarm_screen.dart';
@@ -135,6 +137,16 @@ GoRouter createRouter(WidgetRef ref) {
               ),
             ],
           ),
+          // Branch 5: Design Playground (debug only)
+          if (kDebugMode)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/design',
+                  builder: (context, state) => const DesignPlaygroundPage(),
+                ),
+              ],
+            ),
         ],
       ),
       // Full-screen routes (no bottom navigation)
@@ -220,7 +232,7 @@ GoRouter createRouter(WidgetRef ref) {
           );
         },
       ),
-      GoRoute(
+GoRoute(
         path: '/modes/session',
         builder: (context, state) {
           final dynamic extra = state.extra;

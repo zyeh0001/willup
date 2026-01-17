@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// Reusable bottom sheet modal for mission details and configuration
 /// Shows mission example, description, configuration options, and action buttons
@@ -50,7 +51,7 @@ class MissionDetailModal extends StatelessWidget {
         children: [
           // Title - draggable to dismiss
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: EdgeInsets.all(AppTokens.s4),
             child: Text(
               title,
               style: theme.textTheme.titleLarge,
@@ -60,8 +61,8 @@ class MissionDetailModal extends StatelessWidget {
 
           // Example section with large icon - Full width background - draggable to dismiss
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 32),
-            color: AppColors.surfaceA30,
+            padding: EdgeInsets.symmetric(vertical: AppTokens.s7),
+            color: AppColorsNew.surface100,
             child: Center(
               child: Container(
                 width: 120,
@@ -76,11 +77,11 @@ class MissionDetailModal extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 24),
+          SizedBox(height: AppTokens.s6),
 
           // Scrollable content section - capped height so tall configs scroll
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: AppTokens.s4),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxConfigHeight),
               child: SingleChildScrollView(
@@ -97,19 +98,19 @@ class MissionDetailModal extends StatelessWidget {
                           Icon(
                             Icons.settings,
                             size: 48,
-                            color: AppColors.surfaceA60,
+                            color: AppColorsNew.foregroundMuted,
                           ),
-                          const SizedBox(height: 12),
+                          SizedBox(height: AppTokens.s3),
                           Text(
                             'Nothing to configure',
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              color: AppColors.surfaceA60,
+                              color: AppColorsNew.foregroundMuted,
                             ),
                           ),
                         ],
                       ),
 
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
 
                     if (showSaveButton)
                       Row(
@@ -120,25 +121,25 @@ class MissionDetailModal extends StatelessWidget {
                               onPressed: onTryOut,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          SizedBox(width: AppTokens.s3),
                           Expanded(
                             child: FilledButton(
                               onPressed: onSave,
                               style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppTokens.s4,
                                 ),
                                 backgroundColor: effectiveIconColor,
                                 foregroundColor: Colors.black,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(AppTokens.rLg),
                                 ),
                               ),
                               child: const Text(
                                 'Confirm',
                                 style: TextStyle(
                                   fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w600,
                                   letterSpacing: 1.2,
                                 ),
                               ),
@@ -153,7 +154,7 @@ class MissionDetailModal extends StatelessWidget {
                       ),
 
                     // Bottom padding for better spacing in modal
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
                   ],
                 ),
               ),
@@ -203,16 +204,16 @@ class _TryOutButton extends StatelessWidget {
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: EdgeInsets.symmetric(vertical: AppTokens.s4),
         foregroundColor: color,
         side: BorderSide(color: color, width: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTokens.rLg)),
       ),
       child: const Text(
         'Try Out',
         style: TextStyle(
           fontSize: 16,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
           letterSpacing: 1.2,
         ),
       ),

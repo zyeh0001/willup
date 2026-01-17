@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// Universal configuration card for settings and options
 /// Supports multiple patterns:
 /// 1. Icon + title + subtitle + custom trailing widget (e.g., switch, chevron)
 /// 2. Icon + title + subtitle only (no trailing)
 /// 3. Title + subtitle + custom trailing (no icon)
-/// 4. Custom subtitle color (e.g., AppColors.surfaceA60)
+/// 4. Custom subtitle color (defaults to foregroundLight)
 /// 5. Error state with red border decoration and error message below
+///
+/// Uses design tokens for consistent styling:
+/// - 12px border radius
+/// - 1px border with borderDefault color
+/// - 0 elevation (flat design)
+/// - Surface layering for backgrounds
 class OptionCard extends StatelessWidget {
   const OptionCard({
     super.key,
@@ -16,7 +23,7 @@ class OptionCard extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
-    this.subtitleColor = AppColors.surfaceA60,
+    this.subtitleColor,
     this.margin,
     this.iconSize,
     this.backgroundColor,
@@ -45,37 +52,67 @@ class OptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    // Determine background color based on flat mode and custom backgroundColor
+    final Color cardColor = flat
+        ? AppColorsNew.transparent
+        : (backgroundColor ?? AppColorsNew.surface75);
+
+    // Determine border based on error state and flat mode
+    final ShapeBorder cardShape = hasError
+        ? RoundedRectangleBorder(
+            borderRadius: AppTokens.radiusCard,
+            side: BorderSide(
+              color: theme.colorScheme.error,
+              width: AppTokens.borderWidthStrong,
+            ),
+          )
+        : (flat
+            ? const RoundedRectangleBorder()
+            : RoundedRectangleBorder(
+                borderRadius: AppTokens.radiusCard,
+                side: const BorderSide(
+                  color: AppColorsNew.borderDefault,
+                  width: AppTokens.borderWidth,
+                ),
+              ));
+
     final card = Card(
-      color: flat ? Colors.transparent : (backgroundColor ?? theme.cardColor),
-      margin: margin ?? const EdgeInsets.all(4),
-      elevation: flat ? 0 : elevation,
-      shadowColor: flat ? Colors.transparent : null,
-      surfaceTintColor: flat ? Colors.transparent : null,
-      shape: hasError
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: theme.colorScheme.error, width: 2),
-            )
-          : (flat ? const RoundedRectangleBorder() : null),
+      color: cardColor,
+      margin: margin ?? const EdgeInsets.all(AppTokens.s1),
+      elevation: 0, // No elevation per design system
+      shadowColor: AppColorsNew.transparent,
+      surfaceTintColor: AppColorsNew.transparent,
+      shape: cardShape,
       child: ListTile(
-        contentPadding: contentPadding,
+        contentPadding: contentPadding ??
+            const EdgeInsets.symmetric(
+              horizontal: AppTokens.s4,
+              vertical: AppTokens.s2,
+            ),
         leading: icon != null
             ? Icon(
                 icon,
-                size: iconSize,
-                color: hasError ? theme.colorScheme.error : null,
+                size: iconSize ?? AppTokens.iconLg,
+                color: hasError
+                    ? theme.colorScheme.error
+                    : AppColorsNew.foregroundLight,
               )
             : null,
         title: Text(
           title,
-          style: hasError ? TextStyle(color: theme.colorScheme.error) : null,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: hasError
+                ? theme.colorScheme.error
+                : AppColorsNew.foreground,
+          ),
         ),
         subtitle: subtitle != null
             ? Text(
                 subtitle!,
-                style: subtitleColor != null
-                    ? TextStyle(color: subtitleColor)
-                    : null,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: subtitleColor ?? AppColorsNew.foregroundLight,
+                ),
               )
             : null,
         trailing: trailing,
@@ -90,7 +127,11 @@ class OptionCard extends StatelessWidget {
         children: [
           card,
           Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+            padding: EdgeInsets.only(
+              left: AppTokens.s4,
+              right: AppTokens.s4,
+              top: AppTokens.s1,
+            ),
             child: Text(
               errorText!,
               style: theme.textTheme.bodySmall?.copyWith(

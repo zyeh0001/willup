@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// Primary action buttons for the mode session screen.
 ///
@@ -39,8 +40,8 @@ class SessionControlBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Use reduced padding in compact mode (landscape)
-    final double padding = isCompact ? 12 : 24;
-    final double spacing = isCompact ? 16 : 24;
+    final double padding = isCompact ? AppTokens.s3 : AppTokens.s6;
+    final double spacing = isCompact ? AppTokens.s4 : AppTokens.s6;
 
     return Padding(
       padding: EdgeInsets.all(padding),
@@ -115,12 +116,12 @@ class _ControlButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final buttonColor =
-        isDestructive ? theme.colorScheme.error : theme.colorScheme.primary;
+        isDestructive ? AppColorsNew.destructive : AppColorsNew.brand;
 
     // Use smaller sizes in compact mode
-    final double iconSize = isCompact ? 24 : 28;
-    final double buttonPadding = isCompact ? 12 : 16;
-    final double labelSpacing = isCompact ? 4 : 8;
+    final double iconSize = isCompact ? AppTokens.iconMd : AppTokens.iconLg;
+    final double buttonPadding = isCompact ? AppTokens.s3 : AppTokens.s4;
+    final double labelSpacing = isCompact ? AppTokens.s1 : AppTokens.s2;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -139,8 +140,8 @@ class _ControlButton extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.surfaceA60,
-            fontSize: isCompact ? 11 : 12,
+            color: AppColorsNew.foregroundMuted,
+            fontSize: isCompact ? 11.0 : AppTokens.fontSm,
           ),
         ),
       ],

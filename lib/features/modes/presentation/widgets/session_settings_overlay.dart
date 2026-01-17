@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
@@ -25,14 +26,14 @@ class SessionSettingsOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      top: 16,
-      right: 16,
+      top: MediaQuery.of(context).padding.top + AppTokens.s4,
+      right: AppTokens.s4,
       child: IconButton(
         icon: const Icon(Icons.settings_rounded),
-        iconSize: 28,
+        iconSize: AppTokens.iconLg,
         style: IconButton.styleFrom(
-          backgroundColor: AppColors.surfaceA20,
-          foregroundColor: AppColors.primaryA10,
+          backgroundColor: AppColorsNew.surface100,
+          foregroundColor: AppColorsNew.foreground,
         ),
         onPressed: () => _showSettingsSheet(context),
       ),
@@ -42,9 +43,9 @@ class SessionSettingsOverlay extends StatelessWidget {
   void _showSettingsSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceA20,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      backgroundColor: AppColorsNew.surface100,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTokens.rXl)),
       ),
       isScrollControlled: true,
       builder: (context) => const _SettingsSheet(),
@@ -90,12 +91,12 @@ class _SettingsSheet extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxSheetHeight),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(AppTokens.s6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Session Settings', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 24),
+              SizedBox(height: AppTokens.s6),
 
               OptionCard(
                 icon: Icons.notifications_off_rounded,
@@ -103,7 +104,7 @@ class _SettingsSheet extends ConsumerWidget {
                 subtitle: doNotDisturbAccessGranted == false
                     ? 'Permission required'
                     : 'Silence notifications',
-                subtitleColor: AppColors.surfaceA60,
+                subtitleColor: AppColorsNew.foregroundMuted,
                 trailing: Switch.adaptive(
                   value: doNotDisturbEnabled,
                   onChanged: doNotDisturbAccessGranted != false
@@ -118,23 +119,23 @@ class _SettingsSheet extends ConsumerWidget {
                       }
                     : null,
                 margin: EdgeInsets.zero,
-                backgroundColor: Colors.transparent,
+                backgroundColor: AppColorsNew.transparent,
                 flat: true,
                 contentPadding: EdgeInsets.zero,
               ),
 
-              const Divider(height: 32),
+              Divider(height: AppTokens.s7),
 
               _AudioSettingsSection(mode: mode, controller: controller),
 
               // Blocked apps/websites list
               if (hasBlockedItems) ...[
-                const Divider(height: 32),
+                Divider(height: AppTokens.s7),
                 Theme(
-                  data: theme.copyWith(dividerColor: Colors.transparent),
+                  data: theme.copyWith(dividerColor: AppColorsNew.transparent),
                   child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    childrenPadding: EdgeInsets.only(bottom: AppTokens.s2),
                     leading: const Icon(Icons.shield_moon_outlined),
                     title: const Text('Blocked Items'),
                     subtitle: Text(
@@ -144,18 +145,18 @@ class _SettingsSheet extends ConsumerWidget {
                     children: [
                       if (blockedApps.isNotEmpty) ...[
                         Padding(
-                          padding: const EdgeInsets.only(
-                            left: 16,
-                            top: 8,
-                            bottom: 4,
+                          padding: EdgeInsets.only(
+                            left: AppTokens.s4,
+                            top: AppTokens.s2,
+                            bottom: AppTokens.s1,
                           ),
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
                               'Apps',
                               style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.surfaceA60,
+                                fontWeight: FontWeight.w600,
+                                color: AppColorsNew.foregroundMuted,
                               ),
                             ),
                           ),
@@ -164,11 +165,10 @@ class _SettingsSheet extends ConsumerWidget {
                           (app) => ListTile(
                             dense: true,
                             visualDensity: VisualDensity.compact,
-                            leading: const Icon(Icons.phone_android, size: 20),
+                            leading: Icon(Icons.phone_android, size: AppTokens.iconMd),
                             title: Text(app.id),
-                            contentPadding: const EdgeInsets.only(
-                              left: 16,
-                              right: 16,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: AppTokens.s4,
                             ),
                           ),
                         ),
@@ -176,17 +176,17 @@ class _SettingsSheet extends ConsumerWidget {
                       if (blockedWebsites.isNotEmpty) ...[
                         Padding(
                           padding: EdgeInsets.only(
-                            left: 16,
-                            top: blockedApps.isNotEmpty ? 12 : 8,
-                            bottom: 4,
+                            left: AppTokens.s4,
+                            top: blockedApps.isNotEmpty ? AppTokens.s3 : AppTokens.s2,
+                            bottom: AppTokens.s1,
                           ),
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
                               'Websites',
                               style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.surfaceA60,
+                                fontWeight: FontWeight.w600,
+                                color: AppColorsNew.foregroundMuted,
                               ),
                             ),
                           ),
@@ -195,11 +195,10 @@ class _SettingsSheet extends ConsumerWidget {
                           (website) => ListTile(
                             dense: true,
                             visualDensity: VisualDensity.compact,
-                            leading: const Icon(Icons.language, size: 20),
+                            leading: Icon(Icons.language, size: AppTokens.iconMd),
                             title: Text(website.id),
-                            contentPadding: const EdgeInsets.only(
-                              left: 16,
-                              right: 16,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: AppTokens.s4,
                             ),
                           ),
                         ),
@@ -209,7 +208,7 @@ class _SettingsSheet extends ConsumerWidget {
                 ),
               ],
 
-              const SizedBox(height: 16),
+              SizedBox(height: AppTokens.s4),
             ],
           ),
         ),
@@ -245,7 +244,7 @@ class _AudioSettingsSection extends StatelessWidget {
           icon: Icons.music_note_rounded,
           title: 'Audio',
           subtitle: subtitle,
-          subtitleColor: AppColors.surfaceA60,
+          subtitleColor: AppColorsNew.foregroundMuted,
           trailing: Switch.adaptive(
             value: hasAudio,
             onChanged: (value) {
@@ -256,17 +255,17 @@ class _AudioSettingsSection extends StatelessWidget {
             unawaited(_handleTap(context, resolvedMode, audioMode));
           },
           margin: EdgeInsets.zero,
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColorsNew.transparent,
           flat: true,
           contentPadding: EdgeInsets.zero,
         ),
         if (resolvedMode.type == ModeType.preSleep && hasAudio)
           Padding(
-            padding: const EdgeInsets.only(top: 8, left: 4),
+            padding: EdgeInsets.only(top: AppTokens.s2, left: AppTokens.s1),
             child: Text(
               'Sleep mode behavior: Audio will automatically stop when the session ends.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                color: AppColorsNew.foregroundLight,
               ),
             ),
           ),

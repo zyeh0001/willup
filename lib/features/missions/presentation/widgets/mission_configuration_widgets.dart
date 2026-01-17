@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
 /// Configuration widget for the selfie mission.
 class SelfieConfigurationWidget extends StatefulWidget {
@@ -36,9 +37,9 @@ class SelfieConfigurationWidgetState extends State<SelfieConfigurationWidget> {
           'Configuration',
           style: Theme.of(
             context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: AppTokens.s4),
         RadioGroup<String>(
           groupValue: _selectedOption,
           onChanged: (value) {
@@ -58,7 +59,7 @@ class SelfieConfigurationWidgetState extends State<SelfieConfigurationWidget> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: AppTokens.s2),
               RadioListTile<String>(
                 value: 'mirror',
                 title: const Text(
@@ -108,10 +109,10 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
         Text(
           'Configuration',
           style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: AppTokens.s6),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -119,13 +120,13 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
             Text(
               '${_shakeCount.round()}',
               style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.missionShake,
+                fontWeight: FontWeight.w600,
+                color: AppColorsNew.missionShake,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: AppTokens.s4),
         Stack(
           children: [
             Positioned.fill(
@@ -136,19 +137,19 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
                     tickPositions: const [20, 40, 60, 80, 100],
                     min: 20,
                     max: 100,
-                    color: AppColors.missionShake.withValues(alpha: 0.4),
+                    color: AppColorsNew.missionShake.withValues(alpha: 0.4),
                   ),
                 ),
               ),
             ),
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                activeTrackColor: AppColors.missionShake,
-                inactiveTrackColor: AppColors.missionShake.withValues(
+                activeTrackColor: AppColorsNew.missionShake,
+                inactiveTrackColor: AppColorsNew.missionShake.withValues(
                   alpha: 0.2,
                 ),
-                thumbColor: AppColors.missionShake,
-                overlayColor: AppColors.missionShake.withValues(alpha: 0.2),
+                thumbColor: AppColorsNew.missionShake,
+                overlayColor: AppColorsNew.missionShake.withValues(alpha: 0.2),
                 trackHeight: 6.0,
                 thumbShape: const RoundSliderThumbShape(
                   enabledThumbRadius: 12.0,
@@ -193,7 +194,7 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
                           child: Text(
                             value.toString(),
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.missionShake.withValues(
+                              color: AppColorsNew.missionShake.withValues(
                                 alpha: 0.6,
                               ),
                               fontSize: 11,
@@ -208,22 +209,22 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
             },
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: AppTokens.s4),
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(AppTokens.s3),
           decoration: BoxDecoration(
-            color: AppColors.surfaceA30,
-            borderRadius: BorderRadius.circular(8),
+            color: AppColorsNew.surface100,
+            borderRadius: BorderRadius.circular(AppTokens.rMd),
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline, size: 20, color: AppColors.surfaceA60),
-              const SizedBox(width: 12),
+              Icon(Icons.info_outline, size: 20, color: AppColorsNew.foregroundMuted),
+              SizedBox(width: AppTokens.s3),
               Expanded(
                 child: Text(
                   'Shake your phone ${_shakeCount.round()} times to complete the mission',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.surfaceA60,
+                    color: AppColorsNew.foregroundMuted,
                   ),
                 ),
               ),

@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vibration/vibration.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/mission_execution_mixin.dart';
 import 'package:willup/features/missions/presentation/widgets/shape_drawing_canvas.dart';
@@ -227,10 +228,10 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
             // Main content
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(24.0),
+                padding: EdgeInsets.all(AppTokens.s6),
                 child: Column(
                   children: [
-                    const SizedBox(height: 20),
+                    SizedBox(height: AppTokens.s5),
 
                     // Target shape icon
                     Container(
@@ -238,41 +239,41 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
                       height: 80,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.missionShape.withValues(alpha: 0.15),
+                        color: AppColorsNew.missionShape.withValues(alpha: 0.15),
                         border: Border.all(
-                          color: AppColors.missionShape,
+                          color: AppColorsNew.missionShape,
                           width: 2,
                         ),
                       ),
                       child: Icon(
                         _getShapeIcon(_targetShape),
                         size: 40,
-                        color: AppColors.missionShape,
+                        color: AppColorsNew.missionShape,
                       ),
                     ),
 
-                    const SizedBox(height: 16),
+                    SizedBox(height: AppTokens.s4),
 
                     // Instruction text
                     Text(
                       'Draw a ${_getShapeDisplayName(_targetShape)}',
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.missionShape,
+                        fontWeight: FontWeight.w600,
+                        color: AppColorsNew.missionShape,
                       ),
                       textAlign: TextAlign.center,
                     ),
 
-                    const SizedBox(height: 8),
+                    SizedBox(height: AppTokens.s2),
 
                     Text(
                       'Score at least ${(widget.passingScore * 100).toInt()}% to pass',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.surfaceA60,
+                        color: AppColorsNew.foregroundMuted,
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
 
                     // Drawing canvas (takes most of remaining space)
                     Expanded(
@@ -285,13 +286,13 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    SizedBox(height: AppTokens.s6),
 
                     // Result display area
                     SizedBox(height: 90, child: _buildResultDisplay()),
 
                     if (_failedAttempts >= 10) ...[
-                      const SizedBox(height: 12),
+                      SizedBox(height: AppTokens.s3),
                       _buildSkipButton(),
                     ],
                   ],
@@ -320,7 +321,7 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
         'Draw the shape with one stroke',
         style: Theme.of(
           context,
-        ).textTheme.bodyMedium?.copyWith(color: AppColors.surfaceA60),
+        ).textTheme.bodyMedium?.copyWith(color: AppColorsNew.foregroundMuted),
         textAlign: TextAlign.center,
       );
     } else {
@@ -331,17 +332,17 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
         children: [
           Icon(
             result.passed ? Icons.check_circle : Icons.cancel,
-            color: result.passed ? AppColors.success : AppColors.danger,
+            color: result.passed ? AppColorsNew.success : AppColorsNew.destructive,
             size: 32,
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: AppTokens.s3),
           Text(
             result.passed
                 ? '$scorePercent% - Great!'
                 : '$scorePercent% - Try again',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: result.passed ? AppColors.success : AppColors.danger,
-              fontWeight: FontWeight.bold,
+              color: result.passed ? AppColorsNew.success : AppColorsNew.destructive,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -353,13 +354,13 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
     if (_failedAttempts > 0 && !showingIntermediateSuccess) {
       final bestPercent = (_bestScore * 100).toInt();
       final neededPercent = (widget.passingScore * 100).toInt();
-      children.add(const SizedBox(height: 8));
+      children.add(SizedBox(height: AppTokens.s2));
       children.add(
         Text(
           'Your best: $bestPercent% (need $neededPercent%)',
           style: Theme.of(
             context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.surfaceA60),
+          ).textTheme.bodyMedium?.copyWith(color: AppColorsNew.foregroundMuted),
           textAlign: TextAlign.center,
         ),
       );
@@ -374,17 +375,17 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
 
   Widget _buildSkipButton() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: AppTokens.s4),
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton.icon(
           onPressed: _skipMission,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.danger,
-            foregroundColor: AppColors.onDanger,
+            backgroundColor: AppColorsNew.destructive,
+            foregroundColor: AppColorsNew.white,
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTokens.rLg),
             ),
           ),
           icon: const Icon(Icons.close),

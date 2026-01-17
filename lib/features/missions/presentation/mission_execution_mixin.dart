@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
@@ -318,19 +319,19 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
   Widget buildTimeoutProgressBar() {
     Color progressColor;
     if (timeoutProgress < 0.5) {
-      progressColor = AppColors.progressSafe;
+      progressColor = AppColorsNew.success;
     } else if (timeoutProgress < 0.8) {
-      progressColor = AppColors.progressWarning;
+      progressColor = AppColorsNew.warning;
     } else {
-      progressColor = AppColors.progressCritical;
+      progressColor = AppColorsNew.destructive;
     }
 
     return Container(
       height: 4,
-      color: AppColors.cameraOverlayDim,
+      color: AppColorsNew.overlay,
       child: LinearProgressIndicator(
         value: timeoutProgress,
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColorsNew.transparent,
         valueColor: AlwaysStoppedAnimation<Color>(progressColor),
       ),
     );
@@ -339,7 +340,7 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
   /// Build the intermediate success overlay widget
   Widget buildIntermediateSuccessOverlay(BuildContext context) {
     return Container(
-      color: AppColors.success,
+      color: AppColorsNew.success,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -349,12 +350,12 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
               size: 80,
               color: Colors.white,
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: AppTokens.s4),
             Text(
               'Mission Complete!',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: Colors.white,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],

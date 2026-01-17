@@ -54,7 +54,7 @@ class MissionCard extends StatelessWidget {
                             title,
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -71,9 +71,9 @@ class MissionCard extends StatelessWidget {
                             child: Text(
                               status!,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 8,
                                 color: Colors.grey[400],
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w400,
                               ),
                             ),
                           ),

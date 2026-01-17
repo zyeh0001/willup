@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
@@ -58,6 +59,12 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
       DeviceOrientation.landscapeRight,
     ]);
 
+    // Enable full-screen immersive mode (hide status bar and navigation bar)
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.immersiveSticky,
+      overlays: [],
+    );
+
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {});
@@ -75,6 +82,12 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
+
+    // Restore system UI when leaving this screen
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.edgeToEdge,
+      overlays: SystemUiOverlay.values,
+    );
 
     _ticker?.cancel();
     _lifecycleListener?.dispose();
@@ -109,23 +122,22 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
         await _attemptPopOrRedirect();
       },
       child: Scaffold(
-        backgroundColor: AppColors.surfaceA10, // Dark background
-        body: SafeArea(
-          child: !hasActiveSession
-              ? const SizedBox.shrink() // Will auto-navigate away, so just show nothing
-              : _ActiveSessionView(
-                  mode: mode,
-                  state: state,
-                  remaining: remaining,
-                  onStop: () async {
-                    await controller.stop();
-                    if (!mounted || !widget.popOnStop) {
-                      return;
-                    }
-                    _popOrGoHome();
-                  },
-                ),
-        ),
+        backgroundColor: AppColorsNew.bg, // Dark background
+        body: !hasActiveSession
+            ? const SizedBox.shrink() // Will auto-navigate away, so just show nothing
+            : _ActiveSessionView(
+                mode: mode,
+                state: state,
+                remaining: remaining,
+                onBack: _popOrGoHome,
+                onStop: () async {
+                  await controller.stop();
+                  if (!mounted || !widget.popOnStop) {
+                    return;
+                  }
+                  _popOrGoHome();
+                },
+              ),
       ),
     );
   }
@@ -171,12 +183,14 @@ class _ActiveSessionView extends ConsumerWidget {
     required this.mode,
     required this.state,
     required this.remaining,
+    required this.onBack,
     required this.onStop,
   });
 
   final Mode mode;
   final ModeSessionState state;
   final Duration remaining;
+  final VoidCallback onBack;
   final Future<void> Function() onStop;
 
   @override
@@ -200,39 +214,55 @@ class _ActiveSessionView extends ConsumerWidget {
     return Stack(
       children: [
         // Base layer: Timer + Control Bar
-        OrientationBuilder(
-          builder: (context, orientation) {
-            return orientation == Orientation.portrait
-                ? _PortraitLayout(
-                    remaining: remaining,
-                    isPaused: state.isPaused,
-                    strictMode: strictModeEnabled,
-                    canStopSessionEarly: canStopSessionEarly,
-                    showMute: showAudioControl,
-                    isMuted: isAudioMuted,
-                    onPause: () => controller.togglePause(),
-                    onStop: onStop,
-                    onMute: () => controller.toggleSessionAudio(),
-                    muteLabel: muteLabel,
-                    unmuteLabel: unmuteLabel,
-                  )
-                : _LandscapeLayout(
-                    remaining: remaining,
-                    isPaused: state.isPaused,
-                    strictMode: strictModeEnabled,
-                    canStopSessionEarly: canStopSessionEarly,
-                    showMute: showAudioControl,
-                    isMuted: isAudioMuted,
-                    onPause: () => controller.togglePause(),
-                    onStop: onStop,
-                    onMute: () => controller.toggleSessionAudio(),
-                    muteLabel: muteLabel,
-                    unmuteLabel: unmuteLabel,
-                  );
-          },
+        SafeArea(
+          child: OrientationBuilder(
+            builder: (context, orientation) {
+              return orientation == Orientation.portrait
+                  ? _PortraitLayout(
+                      remaining: remaining,
+                      isPaused: state.isPaused,
+                      strictMode: strictModeEnabled,
+                      canStopSessionEarly: canStopSessionEarly,
+                      showMute: showAudioControl,
+                      isMuted: isAudioMuted,
+                      onPause: () => controller.togglePause(),
+                      onStop: onStop,
+                      onMute: () => controller.toggleSessionAudio(),
+                      muteLabel: muteLabel,
+                      unmuteLabel: unmuteLabel,
+                    )
+                  : _LandscapeLayout(
+                      remaining: remaining,
+                      isPaused: state.isPaused,
+                      strictMode: strictModeEnabled,
+                      canStopSessionEarly: canStopSessionEarly,
+                      showMute: showAudioControl,
+                      isMuted: isAudioMuted,
+                      onPause: () => controller.togglePause(),
+                      onStop: onStop,
+                      onMute: () => controller.toggleSessionAudio(),
+                      muteLabel: muteLabel,
+                      unmuteLabel: unmuteLabel,
+                    );
+            },
+          ),
         ),
-        // Overlay layer: Settings icon
-        const SessionSettingsOverlay(),
+        // Overlay layer: Back button (top-left)
+        Positioned(
+          top: MediaQuery.of(context).padding.top + AppTokens.s4,
+          left: AppTokens.s4,
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            iconSize: AppTokens.iconLg,
+            style: IconButton.styleFrom(
+              backgroundColor: AppColorsNew.surface100,
+              foregroundColor: AppColorsNew.foreground,
+            ),
+            onPressed: onBack,
+          ),
+        ),
+        // Overlay layer: Settings icon (top-right)
+        SessionSettingsOverlay(),
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:willup/app/theme/dark_theme.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_configuration_widgets.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_detail_modal.dart';
@@ -41,7 +42,7 @@ const List<MissionDefinition> missionCatalog = [
     title: 'Selfie',
     modalTitle: 'Smile to the Selfie',
     description: 'Take a selfie to prove you\'re awake',
-    color: AppColors.missionSelfie,
+    color: AppColorsNew.missionSelfie,
     status: 'Available',
   ),
   // Photo mission removed - will be added in future versions
@@ -52,7 +53,7 @@ const List<MissionDefinition> missionCatalog = [
     title: 'Perfect Shape',
     modalTitle: 'Draw a Perfect Shape',
     description: 'Draw a circle, triangle, or square to wake up',
-    color: AppColors.missionShape,
+    color: AppColorsNew.missionShape,
     status: 'Available',
   ),
   MissionDefinition(
@@ -62,7 +63,7 @@ const List<MissionDefinition> missionCatalog = [
     title: 'Shake Phone',
     modalTitle: 'Shake to Wake',
     description: 'Shake your phone to get your blood pumping',
-    color: AppColors.missionShake,
+    color: AppColorsNew.missionShake,
     status: 'Available',
   ),
 ];
@@ -276,7 +277,7 @@ class _ShapeConfigurationWidgetState extends State<_ShapeConfigurationWidget> {
             });
           },
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: AppTokens.s6),
         PassingScoreSelector(
           selectedScore: passingScore,
           onScoreChanged: (score) {
