@@ -740,28 +740,31 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AppInputField(
-                      controller: _nameController,
-                      labelText: 'Mode name',
-                      hintText: 'Please fill in the mode name',
-                      suffixIcon: const Icon(Icons.clear),
-                      errorText: _nameInvalid ? 'Mode name is required' : null,
-                      onSuffixIconTap: () {
-                        setState(() {
-                          _nameController.clear();
-                          _hasEdited = true;
-                        });
-                      },
-                      selectAllOnTap: false,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (value) {
-                        setState(() {
-                          _hasEdited = true;
-                          if (_nameInvalid) {
-                            _nameInvalid = false;
-                          }
-                        });
-                      },
+                    Padding(
+                      padding: const EdgeInsets.all(AppTokens.s1),
+                      child: AppInputField(
+                        controller: _nameController,
+                        labelText: 'Mode name',
+                        hintText: 'Please fill in the mode name',
+                        suffixIcon: const Icon(Icons.clear),
+                        errorText: _nameInvalid ? 'Mode name is required' : null,
+                        onSuffixIconTap: () {
+                          setState(() {
+                            _nameController.clear();
+                            _hasEdited = true;
+                          });
+                        },
+                        selectAllOnTap: false,
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (value) {
+                          setState(() {
+                            _hasEdited = true;
+                            if (_nameInvalid) {
+                              _nameInvalid = false;
+                            }
+                          });
+                        },
+                      ),
                     ),
                     SizedBox(height: AppTokens.s6),
                     OptionCard(

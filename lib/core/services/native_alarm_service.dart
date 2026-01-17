@@ -69,6 +69,14 @@ class NativeAlarmService {
     return result ?? -1;
   }
 
+  /// Get the ID of the alarm with an active mission (-1 if none)
+  static Future<int> getActiveMissionId() async {
+    if (!Platform.isAndroid) return -1;
+
+    final result = await _channel.invokeMethod('getActiveMissionId');
+    return result ?? -1;
+  }
+
   /// Schedule a mission timeout using native AlarmManager
   /// This ensures the timeout fires even if app is backgrounded or phone sleeps
   static Future<void> scheduleMissionTimeout({

@@ -63,7 +63,7 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Mode Schedule')),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,7 +97,7 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
                   });
                 },
               ),
-              const Spacer(),
+              const SizedBox(height: 24),
             ],
           ),
         ),

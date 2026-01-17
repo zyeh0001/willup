@@ -30,46 +30,64 @@ class SelfieConfigurationWidgetState extends State<SelfieConfigurationWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final radioTheme = theme.copyWith(
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppColorsNew.missionSelfie;
+          }
+          if (states.contains(WidgetState.disabled)) {
+            return AppColorsNew.foregroundMuted;
+          }
+          return AppColorsNew.foregroundLight;
+        }),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Configuration',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         SizedBox(height: AppTokens.s4),
-        RadioGroup<String>(
-          groupValue: _selectedOption,
-          onChanged: (value) {
-            setState(() {
-              _selectedOption = value!;
-            });
-          },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              RadioListTile<String>(
-                value: 'smile',
-                title: const Text(
-                  'Take a selfie with a big smile',
-                  style: TextStyle(fontSize: 16),
+        Theme(
+          data: radioTheme,
+          child: RadioGroup<String>(
+            groupValue: _selectedOption,
+            onChanged: (value) {
+              setState(() {
+                _selectedOption = value!;
+              });
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RadioListTile<String>(
+                  value: 'smile',
+                  title: const Text(
+                    'Take a selfie with a big smile',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
                 ),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-              ),
-              SizedBox(height: AppTokens.s2),
-              RadioListTile<String>(
-                value: 'mirror',
-                title: const Text(
-                  'Take a selfie in front of a mirror',
-                  style: TextStyle(fontSize: 16),
+                SizedBox(height: AppTokens.s2),
+                RadioListTile<String>(
+                  value: 'mirror',
+                  title: const Text(
+                    'Take a selfie in front of a mirror',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
                 ),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

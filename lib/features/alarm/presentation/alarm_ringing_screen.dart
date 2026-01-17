@@ -515,10 +515,10 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                               ? _goToMissions
                               : _dismissAlarmWithoutMissions,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColorsNew.brand,
+                        backgroundColor: theme.colorScheme.primary,
                         foregroundColor: AppColorsNew.lightForeground,
                         disabledBackgroundColor:
-                            AppColorsNew.brand.withValues(alpha: 0.5),
+                            theme.colorScheme.primary.withValues(alpha: 0.5),
                         padding: EdgeInsets.symmetric(
                           vertical: AppTokens.s4,
                         ),

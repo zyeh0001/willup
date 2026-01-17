@@ -252,6 +252,10 @@ class MainActivity : FlutterActivity() {
                         val alarmId = AlarmForegroundService.getActiveAlarmId(this)
                         result.success(alarmId)
                     }
+                    "getActiveMissionId" -> {
+                        val missionAlarmId = AlarmForegroundService.getActiveMissionId(this)
+                        result.success(missionAlarmId)
+                    }
                     "moveTaskToBack" -> {
                         moveTaskToBack(true)
                         result.success(true)

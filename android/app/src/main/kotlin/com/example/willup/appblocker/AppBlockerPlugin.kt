@@ -17,6 +17,8 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -31,7 +33,9 @@ import java.net.IDN
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
 
 private const val METHOD_CHANNEL = "com.willup.app_blocker/service"
 private const val EVENT_CHANNEL = "com.willup.app_blocker/service/events"
@@ -50,7 +54,8 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
 
     private val blockedApps = CopyOnWriteArraySet<String>()
     private val blockedWebsiteHosts = CopyOnWriteArraySet<String>()
-    private val installedAppsCache = mutableMapOf<String, Map<String, Any?>>()
+    private val installedAppsCache = ConcurrentHashMap<String, Map<String, Any?>>()
+    private val appQueryExecutor = Executors.newSingleThreadExecutor()
 
     private var activeModeId: String? = null
     private var activeModeName: String? = null
@@ -237,13 +242,28 @@ object AppBlockerPlugin : MethodChannel.MethodCallHandler, EventChannel.StreamHa
 
     private fun handleListInstalledApps(call: MethodCall, result: MethodChannel.Result) {
         val includeSystem = call.argument<Boolean>("includeSystemApps") ?: false
-        val apps = queryLaunchableApps(includeSystem)
-        result.success(
-            mapOf(
-                "status" to "ok",
-                "apps" to apps,
-            ),
-        )
+        appQueryExecutor.execute {
+            try {
+                val apps = queryLaunchableApps(includeSystem)
+                Handler(Looper.getMainLooper()).post {
+                    result.success(
+                        mapOf(
+                            "status" to "ok",
+                            "apps" to apps,
+                        ),
+                    )
+                }
+            } catch (error: Exception) {
+                Log.e(TAG, "Failed to list installed apps", error)
+                Handler(Looper.getMainLooper()).post {
+                    result.error(
+                        "list_installed_apps_failed",
+                        error.message,
+                        null,
+                    )
+                }
+            }
+        }
     }
 
     private fun handleSetDebugLogging(call: MethodCall, result: MethodChannel.Result) {

@@ -36,10 +36,12 @@ class AlarmForegroundService : Service() {
         private const val KEY_ALARM_TIMESTAMP = "alarm_timestamp"
         private const val KEY_DELAY_QUEUE_AVAILABLE_AT = "delay_queue_available_at"
         private const val KEY_ACTIVE_MISSION_ALARM_ID = "active_mission_alarm_id"
+        private const val KEY_ACTIVE_MISSION_TIMESTAMP = "active_mission_timestamp"
 
         private const val MAX_RELAUNCH_ATTEMPTS = 3
         private const val RELAUNCH_DELAY_MS = 12000L // 12 seconds
         private val STALE_ALARM_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(15)
+        private val STALE_MISSION_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(15)
 
         fun isAlarmActive(context: Context): Boolean {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -101,24 +103,54 @@ class AlarmForegroundService : Service() {
 
         fun setActiveMission(context: Context, alarmId: Int) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            prefs.edit().putInt(KEY_ACTIVE_MISSION_ALARM_ID, alarmId).apply()
+            prefs.edit()
+                .putInt(KEY_ACTIVE_MISSION_ALARM_ID, alarmId)
+                .putLong(KEY_ACTIVE_MISSION_TIMESTAMP, System.currentTimeMillis())
+                .apply()
         }
 
         fun clearActiveMission(context: Context, alarmId: Int? = null) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             if (alarmId == null) {
-                prefs.edit().remove(KEY_ACTIVE_MISSION_ALARM_ID).apply()
+                prefs.edit()
+                    .remove(KEY_ACTIVE_MISSION_ALARM_ID)
+                    .remove(KEY_ACTIVE_MISSION_TIMESTAMP)
+                    .apply()
             } else {
                 val current = prefs.getInt(KEY_ACTIVE_MISSION_ALARM_ID, -1)
                 if (current == alarmId) {
-                    prefs.edit().remove(KEY_ACTIVE_MISSION_ALARM_ID).apply()
+                    prefs.edit()
+                        .remove(KEY_ACTIVE_MISSION_ALARM_ID)
+                        .remove(KEY_ACTIVE_MISSION_TIMESTAMP)
+                        .apply()
                 }
             }
         }
 
         fun getActiveMissionId(context: Context): Int {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            return prefs.getInt(KEY_ACTIVE_MISSION_ALARM_ID, -1)
+            val missionId = prefs.getInt(KEY_ACTIVE_MISSION_ALARM_ID, -1)
+            if (missionId == -1) {
+                return -1
+            }
+
+            val timestamp = prefs.getLong(KEY_ACTIVE_MISSION_TIMESTAMP, 0L)
+            if (timestamp <= 0L) {
+                clearActiveMission(context, missionId)
+                return -1
+            }
+
+            val age = System.currentTimeMillis() - timestamp
+            if (age > STALE_MISSION_TIMEOUT_MS) {
+                Log.w(
+                    "AlarmForegroundService",
+                    "Detected stale mission state id=$missionId age=${age}ms; clearing.",
+                )
+                clearActiveMission(context, missionId)
+                return -1
+            }
+
+            return missionId
         }
 
         fun isMissionActive(context: Context): Boolean {
@@ -137,8 +169,11 @@ class AlarmForegroundService : Service() {
 
         private fun clearPersistedAlarmState(context: Context) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            prefs.edit().clear().apply()
-            clearActiveMission(context, null)
+            prefs.edit()
+                .remove(KEY_ACTIVE_ALARM_ID)
+                .remove(KEY_ALARM_TIMESTAMP)
+                .remove(KEY_DELAY_QUEUE_AVAILABLE_AT)
+                .apply()
             updateDelayQueueAvailableAt(context, System.currentTimeMillis())
         }
     }
@@ -442,8 +477,11 @@ class AlarmForegroundService : Service() {
 
     private fun clearAlarmState() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().clear().apply()
-        clearActiveMission(this, null)
+        prefs.edit()
+            .remove(KEY_ACTIVE_ALARM_ID)
+            .remove(KEY_ALARM_TIMESTAMP)
+            .remove(KEY_DELAY_QUEUE_AVAILABLE_AT)
+            .apply()
         updateDelayQueueAvailableAt(this, System.currentTimeMillis())
         Log.d("AlarmForegroundService", "Alarm state cleared")
     }

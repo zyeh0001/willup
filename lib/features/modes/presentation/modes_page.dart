@@ -370,13 +370,14 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
   /// Build permission setup screen (shows button to open modal)
   Widget _buildPermissionSetup(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     return Center(
       child: Padding(
         padding: EdgeInsets.all(AppTokens.s6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.block, size: 80, color: AppColorsNew.brand),
+            Icon(Icons.block, size: 80, color: theme.colorScheme.primary),
             SizedBox(height: AppTokens.s6),
             Text(
               'Permissions Required',
@@ -499,9 +500,8 @@ class _ModeListTile extends StatelessWidget {
     final theme = Theme.of(context);
 
     // Card border highlights when active
-    final borderColor = isActive
-        ? AppColorsNew.brand
-        : AppColorsNew.borderDefault;
+    final borderColor =
+        isActive ? theme.colorScheme.primary : AppColorsNew.borderDefault;
     final borderWidth = isActive
         ? AppTokens.borderWidthStrong
         : AppTokens.borderWidth;
@@ -655,23 +655,24 @@ class _ActiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: AppTokens.s2,
         vertical: AppTokens.s1,
       ),
       decoration: BoxDecoration(
-        color: AppColorsNew.brand.withValues(alpha: 0.12),
+        color: accent.withValues(alpha: 0.12),
         borderRadius: AppTokens.radiusButton,
         border: Border.all(
-          color: AppColorsNew.brand.withValues(alpha: 0.4),
+          color: accent.withValues(alpha: 0.4),
           width: AppTokens.borderWidth,
         ),
       ),
       child: Text(
         'Active',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: AppColorsNew.brand,
+          color: accent,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -687,6 +688,7 @@ class _ScheduleDaysIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     const displayOrder = [1, 2, 3, 4, 5, 6, 0];
 
@@ -712,9 +714,7 @@ class _ScheduleDaysIndicator extends StatelessWidget {
             dayLetters[dayIndex],
             style: TextStyle(
               fontSize: AppTokens.fontSm,
-              color: isSelected
-                  ? AppColorsNew.brand
-                  : AppColorsNew.foregroundMuted,
+              color: isSelected ? accent : AppColorsNew.foregroundMuted,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
             ),
           ),

@@ -157,13 +157,18 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     if (!mounted) return;
 
     final isActive = activeId != -1 && widget.alarm!.id.hashCode == activeId;
+    final activeMissionId = await NativeAlarmService.getActiveMissionId();
+    if (!mounted) return;
+    final isMissionActive =
+        activeMissionId != -1 &&
+        widget.alarm!.id.hashCode == activeMissionId;
     final isPendingSnooze =
         editingAlarm != null &&
         editingAlarm.currentSnoozeCount > 0 &&
         editingAlarm.nextTriggerAtLocal != null &&
         editingAlarm.nextTriggerAtLocal!.isAfter(DateTime.now());
 
-    if (!(isActive || isPendingSnooze)) {
+    if (!(isActive || isMissionActive || isPendingSnooze)) {
       return;
     }
 
@@ -515,17 +520,20 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   }
 
   Widget _buildAlarmNameInput() {
-    return AppInputField(
-      controller: _labelController,
-      labelText: 'Alarm name',
-      hintText: 'Alarm name (optional)',
-      textCapitalization: TextCapitalization.sentences,
-      onChanged: (value) {
-        setState(() {
-          _hasEdited = true;
-          _label = value;
-        });
-      },
+    return Padding(
+      padding: const EdgeInsets.all(AppTokens.s1),
+      child: AppInputField(
+        controller: _labelController,
+        labelText: 'Alarm name',
+        hintText: 'Alarm name (optional)',
+        textCapitalization: TextCapitalization.sentences,
+        onChanged: (value) {
+          setState(() {
+            _hasEdited = true;
+            _label = value;
+          });
+        },
+      ),
     );
   }
 

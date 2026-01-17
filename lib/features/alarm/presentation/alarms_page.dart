@@ -148,17 +148,30 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
 
   Future<bool> _isAlarmInProgress(Alarm alarm) async {
     final activeId = await NativeAlarmService.getActiveAlarmId();
-    return _isAlarmInProgressNow(alarm, activeId, DateTime.now());
+    final activeMissionId = await NativeAlarmService.getActiveMissionId();
+    return _isAlarmInProgressNow(
+      alarm,
+      activeId,
+      activeMissionId,
+      DateTime.now(),
+    );
   }
 
-  bool _isAlarmInProgressNow(Alarm alarm, int activeId, DateTime now) {
+  bool _isAlarmInProgressNow(
+    Alarm alarm,
+    int activeId,
+    int activeMissionId,
+    DateTime now,
+  ) {
     final isActive = activeId != -1 && alarm.id.hashCode == activeId;
+    final isMissionActive =
+        activeMissionId != -1 && alarm.id.hashCode == activeMissionId;
     final isPendingSnooze =
         alarm.currentSnoozeCount > 0 &&
         alarm.nextTriggerAtLocal != null &&
         alarm.nextTriggerAtLocal!.isAfter(now);
 
-    return isActive || isPendingSnooze;
+    return isActive || isMissionActive || isPendingSnooze;
   }
 
   @override
@@ -264,7 +277,7 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
             Icon(
               Icons.notifications_active_outlined,
               size: 80,
-              color: AppColorsNew.brand,
+              color: Theme.of(context).colorScheme.primary,
             ),
             SizedBox(height: AppTokens.s6),
             Text(
@@ -315,10 +328,17 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
   ) {
     return alarmsAsync.when(
       data: (alarms) {
-        return FutureBuilder<int>(
-          future: NativeAlarmService.getActiveAlarmId(),
+        return FutureBuilder<List<int>>(
+          future: Future.wait([
+            NativeAlarmService.getActiveAlarmId(),
+            NativeAlarmService.getActiveMissionId(),
+          ]),
           builder: (context, snapshot) {
-            final activeId = snapshot.data ?? -1;
+            final activeId = snapshot.data?.first ?? -1;
+            final activeMissionId =
+                snapshot.data != null && snapshot.data!.length > 1
+                    ? snapshot.data![1]
+                    : -1;
             final now = DateTime.now();
             // Build the list of widgets
             final List<Widget> children = [];
@@ -380,6 +400,7 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
               final isInProgress = _isAlarmInProgressNow(
                 alarm,
                 activeId,
+                activeMissionId,
                 now,
               );
               children.add(

@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:willup/app/router.dart';
+import 'package:willup/app/theme/accent_color_provider.dart';
+import 'package:willup/app/theme/accent_palette.dart';
 import 'package:willup/app/theme/app_theme.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
 import 'package:willup/core/services/notification_service.dart';
@@ -64,7 +67,20 @@ void main() async {
   await ModesRepository.instance.init();
   await AlarmRepository.instance.init();
 
-  runApp(const ProviderScope(child: MyApp()));
+  final prefs = await SharedPreferences.getInstance();
+  final accentStorage = AccentColorStorage(prefs);
+  final initialAccent =
+      accentStorage.loadAccentColor() ?? defaultAccentColorOption;
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        accentColorStorageProvider.overrideWithValue(accentStorage),
+        accentColorInitialProvider.overrideWithValue(initialAccent),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends ConsumerStatefulWidget {
@@ -199,6 +215,8 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final accentOption = ref.watch(accentColorProvider);
+    final accentPalette = AccentPalette.fromBase(accentOption.color);
     ref.listen<ModeSessionState>(modeSessionControllerProvider, (
       previous,
       next,
@@ -229,7 +247,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
 
     return MaterialApp.router(
       title: 'WillUp',
-      theme: AppTheme.dark,
+      theme: AppTheme.dark(accentPalette),
       routerConfig: _router,
       debugShowCheckedModeBanner: false,
     );

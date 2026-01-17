@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'accent_palette.dart';
 import 'app_colors_new.dart';
 import 'app_tokens.dart';
 
@@ -10,16 +11,16 @@ import 'app_tokens.dart';
 /// All components consume tokens for consistent styling.
 abstract final class AppTheme {
   /// Dark theme - primary theme for the app
-  static ThemeData get dark => _buildDarkTheme();
+  static ThemeData dark(AccentPalette accent) => _buildDarkTheme(accent);
 
-  static ThemeData _buildDarkTheme() {
-    const colorScheme = ColorScheme.dark(
+  static ThemeData _buildDarkTheme(AccentPalette accent) {
+    final colorScheme = ColorScheme.dark(
       brightness: Brightness.dark,
-      primary: AppColorsNew.brand,
+      primary: accent.primary,
       onPrimary: AppColorsNew.black,
-      primaryContainer: AppColorsNew.brandTeal600,
+      primaryContainer: accent.primaryContainer,
       onPrimaryContainer: AppColorsNew.white,
-      secondary: AppColorsNew.brandTeal300,
+      secondary: accent.secondary,
       onSecondary: AppColorsNew.black,
       secondaryContainer: AppColorsNew.surface200,
       onSecondaryContainer: AppColorsNew.foreground,
@@ -45,7 +46,7 @@ abstract final class AppTheme {
       scrim: AppColorsNew.scrim,
       inverseSurface: AppColorsNew.foreground,
       onInverseSurface: AppColorsNew.bg,
-      inversePrimary: AppColorsNew.brandTeal600,
+      inversePrimary: accent.inversePrimary,
     );
 
     final textTheme = _buildTextTheme();
@@ -63,7 +64,7 @@ abstract final class AppTheme {
       splashColor: AppColorsNew.surface200.withValues(alpha: 0.3),
       highlightColor: AppColorsNew.surface200.withValues(alpha: 0.2),
       hoverColor: AppColorsNew.surface200.withValues(alpha: 0.1),
-      focusColor: AppColorsNew.brand.withValues(alpha: 0.2),
+      focusColor: accent.primary.withValues(alpha: 0.2),
 
       // Typography
       textTheme: textTheme,
@@ -94,17 +95,17 @@ abstract final class AppTheme {
       ),
 
       // Bottom Navigation Bar
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColorsNew.surface75,
-        selectedItemColor: AppColorsNew.brand,
+        selectedItemColor: accent.primary,
         unselectedItemColor: AppColorsNew.foregroundMuted,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
-        selectedLabelStyle: TextStyle(
+        selectedLabelStyle: const TextStyle(
           fontSize: AppTokens.fontSm,
           fontWeight: FontWeight.w500,
         ),
-        unselectedLabelStyle: TextStyle(
+        unselectedLabelStyle: const TextStyle(
           fontSize: AppTokens.fontSm,
           fontWeight: FontWeight.w400,
         ),
@@ -113,14 +114,14 @@ abstract final class AppTheme {
       // Navigation Bar (Material 3)
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColorsNew.surface75,
-        indicatorColor: AppColorsNew.brand.withValues(alpha: 0.15),
+        indicatorColor: accent.primary.withValues(alpha: 0.15),
         elevation: 0,
         height: 64,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(
-              color: AppColorsNew.brand,
+            return IconThemeData(
+              color: accent.primary,
               size: AppTokens.iconLg,
             );
           }
@@ -131,8 +132,8 @@ abstract final class AppTheme {
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
-              color: AppColorsNew.brand,
+            return TextStyle(
+              color: accent.primary,
               fontSize: AppTokens.fontSm,
               fontWeight: FontWeight.w500,
             );
@@ -200,7 +201,7 @@ abstract final class AppTheme {
       // Elevated Buttons (Primary)
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColorsNew.brand,
+          backgroundColor: accent.primary,
           foregroundColor: AppColorsNew.black,
           disabledBackgroundColor: AppColorsNew.surface200,
           disabledForegroundColor: AppColorsNew.foregroundMuted,
@@ -258,7 +259,7 @@ abstract final class AppTheme {
       // Filled Buttons
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColorsNew.brand,
+          backgroundColor: accent.primary,
           foregroundColor: AppColorsNew.black,
           disabledBackgroundColor: AppColorsNew.surface200,
           disabledForegroundColor: AppColorsNew.foregroundMuted,
@@ -285,7 +286,7 @@ abstract final class AppTheme {
 
       // Floating Action Button
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: AppColorsNew.brand,
+        backgroundColor: accent.primary,
         foregroundColor: AppColorsNew.black,
         elevation: 0,
         hoverElevation: 0,
@@ -310,8 +311,8 @@ abstract final class AppTheme {
           fontSize: AppTokens.fontBase,
           fontWeight: FontWeight.w400,
         ),
-        floatingLabelStyle: const TextStyle(
-          color: AppColorsNew.brand,
+        floatingLabelStyle: TextStyle(
+          color: accent.primary,
           fontSize: AppTokens.fontSm,
           fontWeight: FontWeight.w500,
         ),
@@ -343,7 +344,7 @@ abstract final class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: AppTokens.radiusInput,
           borderSide: BorderSide(
-            color: AppColorsNew.brand.withValues(alpha: 0.5),
+            color: accent.primary.withValues(alpha: 0.5),
             width: AppTokens.focusRingWidth,
           ),
         ),
@@ -374,8 +375,8 @@ abstract final class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColorsNew.surface100,
         disabledColor: AppColorsNew.surface75,
-        selectedColor: AppColorsNew.brand.withValues(alpha: 0.15),
-        secondarySelectedColor: AppColorsNew.brand.withValues(alpha: 0.15),
+        selectedColor: accent.primary.withValues(alpha: 0.15),
+        secondarySelectedColor: accent.primary.withValues(alpha: 0.15),
         padding: const EdgeInsets.symmetric(
           horizontal: AppTokens.s3,
           vertical: AppTokens.s1,
@@ -385,8 +386,8 @@ abstract final class AppTheme {
           fontSize: AppTokens.fontSm,
           fontWeight: FontWeight.w500,
         ),
-        secondaryLabelStyle: const TextStyle(
-          color: AppColorsNew.brand,
+        secondaryLabelStyle: TextStyle(
+          color: accent.primary,
           fontSize: AppTokens.fontSm,
           fontWeight: FontWeight.w500,
         ),
@@ -410,7 +411,7 @@ abstract final class AppTheme {
             return AppColorsNew.surface200;
           }
           if (states.contains(WidgetState.selected)) {
-            return AppColorsNew.brand;
+            return accent.primary;
           }
           return AppColorsNew.surface200;
         }),
@@ -431,7 +432,7 @@ abstract final class AppTheme {
             return AppColorsNew.foregroundMuted;
           }
           if (states.contains(WidgetState.selected)) {
-            return AppColorsNew.brand;
+            return accent.primary;
           }
           return AppColorsNew.foregroundLight;
         }),
@@ -440,7 +441,7 @@ abstract final class AppTheme {
             return AppColorsNew.surface200;
           }
           if (states.contains(WidgetState.selected)) {
-            return AppColorsNew.brand.withValues(alpha: 0.3);
+            return accent.primary.withValues(alpha: 0.3);
           }
           return AppColorsNew.surface200;
         }),
@@ -459,7 +460,7 @@ abstract final class AppTheme {
             return AppColorsNew.foregroundMuted;
           }
           if (states.contains(WidgetState.selected)) {
-            return AppColorsNew.brand;
+            return accent.primary;
           }
           return AppColorsNew.foregroundLight;
         }),
@@ -467,16 +468,16 @@ abstract final class AppTheme {
 
       // Slider
       sliderTheme: SliderThemeData(
-        activeTrackColor: AppColorsNew.brand,
+        activeTrackColor: accent.primary,
         inactiveTrackColor: AppColorsNew.surface200,
-        thumbColor: AppColorsNew.brand,
-        overlayColor: AppColorsNew.brand.withValues(alpha: 0.2),
+        thumbColor: accent.primary,
+        overlayColor: accent.primary.withValues(alpha: 0.2),
         trackHeight: 4,
       ),
 
       // Progress Indicator
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColorsNew.brand,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: accent.primary,
         linearTrackColor: AppColorsNew.surface200,
         circularTrackColor: AppColorsNew.surface200,
       ),
@@ -507,7 +508,7 @@ abstract final class AppTheme {
         ),
         tileColor: AppColorsNew.transparent,
         selectedTileColor: AppColorsNew.surface100,
-        selectedColor: AppColorsNew.brand,
+        selectedColor: accent.primary,
       ),
 
       // PopupMenu
@@ -534,7 +535,7 @@ abstract final class AppTheme {
           color: AppColorsNew.foreground,
           fontSize: AppTokens.fontBase,
         ),
-        actionTextColor: AppColorsNew.brand,
+        actionTextColor: accent.primary,
         behavior: SnackBarBehavior.floating,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -566,7 +567,7 @@ abstract final class AppTheme {
       tabBarTheme: TabBarThemeData(
         labelColor: AppColorsNew.foreground,
         unselectedLabelColor: AppColorsNew.foregroundMuted,
-        indicatorColor: AppColorsNew.brand,
+        indicatorColor: accent.primary,
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: AppColorsNew.borderDefault,
         labelStyle: const TextStyle(
@@ -594,7 +595,7 @@ abstract final class AppTheme {
         dayPeriodColor: AppColorsNew.surface100,
         dayPeriodTextColor: AppColorsNew.foreground,
         dialBackgroundColor: AppColorsNew.surface100,
-        dialHandColor: AppColorsNew.brand,
+        dialHandColor: accent.primary,
         dialTextColor: AppColorsNew.foreground,
         entryModeIconColor: AppColorsNew.foregroundLight,
         shape: RoundedRectangleBorder(
@@ -610,7 +611,7 @@ abstract final class AppTheme {
         surfaceTintColor: AppColorsNew.transparent,
         dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppColorsNew.brand;
+            return accent.primary;
           }
           return AppColorsNew.transparent;
         }),
@@ -624,8 +625,8 @@ abstract final class AppTheme {
           return AppColorsNew.foreground;
         }),
         todayBackgroundColor: WidgetStateProperty.all(AppColorsNew.transparent),
-        todayForegroundColor: WidgetStateProperty.all(AppColorsNew.brand),
-        todayBorder: const BorderSide(color: AppColorsNew.brand),
+        todayForegroundColor: WidgetStateProperty.all(accent.primary),
+        todayBorder: BorderSide(color: accent.primary),
         shape: RoundedRectangleBorder(
           borderRadius: AppTokens.radiusModal,
         ),
