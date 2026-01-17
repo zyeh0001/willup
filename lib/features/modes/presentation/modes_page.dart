@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
+import 'package:willup/core/services/app_asset_sound_service.dart';
+import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_start_service.dart';
@@ -495,150 +497,286 @@ class _ModeListTile extends StatelessWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onReset;
 
+  Color _iconColorForMode(ModeType type) {
+    switch (type) {
+      case ModeType.preSleep:
+        return const Color(0xFF9C7CF4); // Purple for sleep
+      case ModeType.focus:
+        return const Color(0xFF42A5F5); // Blue for focus
+      case ModeType.custom:
+        return AppColorsNew.brand; // Teal for custom
+    }
+  }
+
+  Color _iconBgColorForMode(ModeType type) {
+    switch (type) {
+      case ModeType.preSleep:
+        return const Color(0xFF2D1F4A); // Dark purple for sleep
+      case ModeType.focus:
+        return const Color(0xFF1A2D3D); // Dark blue for focus
+      case ModeType.custom:
+        return AppColorsNew.brand.withValues(alpha: 0.15);
+    }
+  }
+
+  String _formatDuration(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    if (hours > 0 && minutes > 0) {
+      return '$hours';
+    } else if (hours > 0) {
+      return '$hours';
+    } else {
+      return '$minutes';
+    }
+  }
+
+  String _formatDurationUnit(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    if (hours > 0 && minutes > 0) {
+      return 'h ${minutes}m';
+    } else if (hours > 0) {
+      return 'h';
+    } else {
+      return ' min';
+    }
+  }
+
+  String _getAudioLabel(Mode mode) {
+    // External music takes priority
+    if (mode.externalMusicSource != null) {
+      return 'External music';
+    }
+
+    // White noise with a specific sound
+    if (mode.whiteNoise && mode.whiteNoiseSound != null) {
+      return _getSoundName(mode.whiteNoiseSound!);
+    }
+
+    // White noise enabled but no specific sound
+    if (mode.whiteNoise) {
+      return 'White noise';
+    }
+
+    return 'No audio';
+  }
+
+  String _getSoundName(AlarmSound sound) {
+    return sound.when(
+      systemRingtone: (ringtoneId, loop) => 'System sound',
+      appAsset: (assetPath, loop) {
+        final assetSounds = AppAssetSoundService.getWhiteNoiseSounds();
+        final match = assetSounds
+            .where((s) => s.assetPath == assetPath)
+            .firstOrNull;
+        return match?.title ?? 'App sound';
+      },
+      fileUri: (uri, loop) {
+        final fileName = uri.split('/').last;
+        return fileName.isNotEmpty ? fileName : 'Custom sound';
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final accentSecondary = theme.colorScheme.secondary;
+    final iconColor = _iconColorForMode(mode.type);
+    final iconBgColor = _iconBgColorForMode(mode.type);
+    final mutedColor = AppColorsNew.foregroundMuted;
+    final primaryColor = AppColorsNew.foreground;
 
-    // Card border highlights when active
-    final borderColor =
-        isActive ? theme.colorScheme.primary : AppColorsNew.borderDefault;
-    final borderWidth = isActive
-        ? AppTokens.borderWidthStrong
-        : AppTokens.borderWidth;
-
-    // Show MTWTFSS indicator only for recurring schedules (daily or selected days)
+    // Show MTWTFSS indicator only for recurring schedules
     final bool showDaysIndicator =
         scheduleEnabled &&
         (mode.schedule.daily || mode.schedule.days.isNotEmpty);
 
+    // Build feature list with active state
+    final hasAudio = mode.whiteNoise || mode.externalMusicSource != null;
+    final hasBlocking = mode.appBlockerEnabled && mode.blockedTargets.isNotEmpty;
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColorsNew.surface75,
-        borderRadius: AppTokens.radiusCard,
-        border: Border.all(color: borderColor, width: borderWidth),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColorsNew.surface100,
+            AppColorsNew.surface75,
+          ],
+        ),
+        borderRadius: AppTokens.radiusCardLg,
+        border: Border.all(
+          color: isActive
+              ? accentSecondary.withValues(alpha: 0.6)
+              : AppColorsNew.borderDefault.withValues(alpha: 0.7),
+          width: AppTokens.borderWidth,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColorsNew.borderDefault.withValues(alpha: 0.2),
+            blurRadius: 12,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Material(
         color: AppColorsNew.transparent,
         child: InkWell(
-          borderRadius: AppTokens.radiusCard,
+          borderRadius: AppTokens.radiusCardLg,
           onTap: onTap,
           hoverColor: AppColorsNew.surface200,
           child: Padding(
-            padding: AppTokens.paddingCard,
+            padding: const EdgeInsets.all(AppTokens.s4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Active badge at top (if active)
+                if (isActive) ...[
+                  _ActiveBadge(color: accentSecondary),
+                  SizedBox(height: AppTokens.s3),
+                ],
+
+                // Main content row: Icon + Name/Duration + Menu
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // LEFT: icon with "Active" badge underneath
-                    Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 24,
-                          backgroundColor: AppColorsNew.surface200,
-                          child: Icon(
-                            icon,
-                            size: 28,
-                            color: AppColorsNew.foreground,
-                          ),
-                        ),
-                        SizedBox(height: AppTokens.s2),
-                        if (isActive) const _ActiveBadge(),
-                      ],
+                    // Mode icon (rounded square)
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: iconBgColor,
+                        borderRadius: BorderRadius.circular(AppTokens.rLg),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 32,
+                        color: iconColor,
+                      ),
                     ),
-                    SizedBox(width: AppTokens.s4),
+                    SizedBox(width: AppTokens.s3),
 
-                    // RIGHT: title, subtitle, schedule section
+                    // Name and duration
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      mode.name,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    SizedBox(height: AppTokens.s1),
-                                    Text(
-                                      subtitle, // e.g., "50 min • White noise"
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: AppColorsNew.foregroundLight,
-                                          ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              // Three-dot menu: Edit + Reset (default modes) or Edit + Delete (custom modes)
-                              OverflowMenuButton(
-                                items: [
-                                  const OverflowMenuItem(
-                                    value: 'edit',
-                                    label: 'Edit',
-                                  ),
-                                  if (onReset != null)
-                                    const OverflowMenuItem(
-                                      value: 'reset',
-                                      label: 'Reset',
-                                    ),
-                                  if (onDelete != null)
-                                    const OverflowMenuItem(
-                                      value: 'delete',
-                                      label: 'Delete',
-                                    ),
-                                ],
-                                onSelected: (value) {
-                                  if (value == 'edit') {
-                                    onEdit();
-                                  } else if (value == 'delete') {
-                                    onDelete?.call();
-                                  } else if (value == 'reset') {
-                                    onReset?.call();
-                                  }
-                                },
-                              ),
-                            ],
+                          // Mode name (large, same color as icon)
+                          Text(
+                            mode.name,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: iconColor,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-
-                          // SCHEDULE ROW (no toggle, just display)
-                          if (showDaysIndicator || scheduleLabel.isNotEmpty)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
+                          // Duration (smaller, with unit - same color)
+                          RichText(
+                            text: TextSpan(
                               children: [
-                                if (showDaysIndicator) ...[
-                                  _ScheduleDaysIndicator(
-                                    schedule: mode.schedule,
-                                    enabled: scheduleEnabled,
+                                TextSpan(
+                                  text: _formatDuration(mode.duration),
+                                  style: theme.textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w400,
+                                    color: primaryColor,
                                   ),
-                                  SizedBox(width: AppTokens.s3),
-                                ],
-                                Expanded(
-                                  child: Text(
-                                    scheduleLabel,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppColorsNew.foregroundLight,
-                                    ),
+                                ),
+                                TextSpan(
+                                  text: _formatDurationUnit(mode.duration),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: primaryColor,
                                   ),
                                 ),
                               ],
                             ),
+                          ),
                         ],
                       ),
                     ),
+
+                    // Three-dot menu
+                    OverflowMenuButton(
+                      items: [
+                        const OverflowMenuItem(
+                          value: 'edit',
+                          label: 'Edit',
+                        ),
+                        if (onReset != null)
+                          const OverflowMenuItem(
+                            value: 'reset',
+                            label: 'Reset',
+                          ),
+                        if (onDelete != null)
+                          const OverflowMenuItem(
+                            value: 'delete',
+                            label: 'Delete',
+                          ),
+                      ],
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          onEdit();
+                        } else if (value == 'delete') {
+                          onDelete?.call();
+                        } else if (value == 'reset') {
+                          onReset?.call();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+
+                // Schedule row: Days indicator + time on the right (only show when schedule is set)
+                if (showDaysIndicator) ...[
+                  SizedBox(height: AppTokens.s3),
+                  Row(
+                    children: [
+                      _DaySelector(
+                        schedule: mode.schedule,
+                        enabled: scheduleEnabled,
+                        activeColor: accentSecondary,
+                        inactiveColor: mutedColor,
+                      ),
+                      if (scheduleLabel.isNotEmpty) ...[
+                        SizedBox(width: AppTokens.s3),
+                        Text(
+                          scheduleLabel,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColorsNew.foregroundLight,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+
+                SizedBox(height: AppTokens.s3),
+
+                // Settings badges row (STRICT first, then audio, then app block)
+                Wrap(
+                  spacing: AppTokens.s2,
+                  runSpacing: AppTokens.s2,
+                  children: [
+                    if (mode.strictMode)
+                      const _SettingBadge(
+                        icon: Icons.lock,
+                        label: 'Strict',
+                        color: AppColorsNew.warning,
+                      ),
+                    if (hasAudio)
+                      _SettingBadge(
+                        icon: Icons.music_note,
+                        label: _getAudioLabel(mode),
+                        color: AppColorsNew.foregroundLight,
+                      ),
+                    if (hasBlocking)
+                      _SettingBadge(
+                        icon: Icons.block,
+                        label: '${mode.blockedTargets.length} blocked',
+                        color: AppColorsNew.foregroundLight,
+                      ),
                   ],
                 ),
               ],
@@ -650,47 +788,157 @@ class _ModeListTile extends StatelessWidget {
   }
 }
 
-class _ActiveBadge extends StatelessWidget {
-  const _ActiveBadge();
+class _SettingBadge extends StatelessWidget {
+  const _SettingBadge({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
     return Container(
-      padding: EdgeInsets.symmetric(
+      padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.s2,
-        vertical: AppTokens.s1,
+        vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: AppTokens.radiusButton,
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppTokens.rFull),
         border: Border.all(
-          color: accent.withValues(alpha: 0.4),
+          color: color.withValues(alpha: 0.25),
           width: AppTokens.borderWidth,
         ),
       ),
-      child: Text(
-        'Active',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: accent,
-          fontWeight: FontWeight.w600,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: AppTokens.fontXs,
+              color: color,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ScheduleDaysIndicator extends StatelessWidget {
-  const _ScheduleDaysIndicator({required this.schedule, required this.enabled});
+class _ActiveBadge extends StatefulWidget {
+  const _ActiveBadge({required this.color});
 
-  final ModeSchedule schedule;
-  final bool enabled;
+  final Color color;
+
+  @override
+  State<_ActiveBadge> createState() => _ActiveBadgeState();
+}
+
+class _ActiveBadgeState extends State<_ActiveBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
+    _pulse = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.s2,
+        vertical: 2,
+      ),
+      decoration: BoxDecoration(
+        color: widget.color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppTokens.rFull),
+        border: Border.all(
+          color: widget.color.withValues(alpha: 0.6),
+          width: AppTokens.borderWidth,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: _pulse,
+            builder: (context, child) {
+              final scale = 0.8 + (_pulse.value * 0.4);
+              final opacity = 0.6 + (_pulse.value * 0.4);
+              return Opacity(
+                opacity: opacity,
+                child: Transform.scale(scale: scale, child: child),
+              );
+            },
+            child: Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: BorderRadius.circular(AppTokens.rFull),
+              ),
+            ),
+          ),
+          SizedBox(width: AppTokens.s1),
+          Text(
+            'ACTIVE',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: widget.color,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DaySelector extends StatelessWidget {
+  const _DaySelector({
+    required this.schedule,
+    required this.enabled,
+    required this.activeColor,
+    required this.inactiveColor,
+  });
+
+  final ModeSchedule schedule;
+  final bool enabled;
+  final Color activeColor;
+  final Color inactiveColor;
+
+  @override
+  Widget build(BuildContext context) {
+    // Display order: M T W T F S S (Monday first)
     const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-    const displayOrder = [1, 2, 3, 4, 5, 6, 0];
+    const displayOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon-Sun
+    const double daySize = AppTokens.s7;
 
     final Set<int> selectedDays;
     if (!enabled) {
@@ -701,21 +949,42 @@ class _ScheduleDaysIndicator extends StatelessWidget {
       selectedDays = schedule.days.toSet();
     }
 
+    final dayBackground = enabled
+        ? AppColorsNew.surface100.withValues(alpha: 0.55)
+        : AppColorsNew.surface100.withValues(alpha: 0.35);
+    final inactiveBorder = enabled
+        ? AppColorsNew.foregroundMuted.withValues(alpha: 0.5)
+        : inactiveColor;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: List.generate(displayOrder.length, (index) {
+      children: List.generate(7, (index) {
         final dayIndex = displayOrder[index];
-        final bool isSelected = selectedDays.contains(dayIndex);
+        final isSelected = selectedDays.contains(dayIndex);
+
         return Padding(
-          padding: EdgeInsets.only(
-            right: index < displayOrder.length - 1 ? AppTokens.s1 : 0,
-          ),
-          child: Text(
-            dayLetters[dayIndex],
-            style: TextStyle(
-              fontSize: AppTokens.fontSm,
-              color: isSelected ? accent : AppColorsNew.foregroundMuted,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+          padding: EdgeInsets.only(right: index < 6 ? AppTokens.s1 : 0),
+          child: Container(
+            width: daySize,
+            height: daySize,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? activeColor.withValues(alpha: 0.1)
+                  : dayBackground,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isSelected ? activeColor : inactiveBorder,
+                width: AppTokens.borderWidth,
+              ),
+            ),
+            child: Text(
+              dayLetters[dayIndex],
+              style: TextStyle(
+                fontSize: AppTokens.fontSm,
+                color: isSelected ? activeColor : inactiveColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         );
@@ -723,3 +992,4 @@ class _ScheduleDaysIndicator extends StatelessWidget {
     );
   }
 }
+

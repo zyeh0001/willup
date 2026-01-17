@@ -176,9 +176,7 @@ class AlarmCard extends StatelessWidget {
     final primaryColor = AppColorsNew.foreground.withValues(
       alpha: isEnabled ? 1 : 0.6,
     );
-    final brandColor = accentPrimary.withValues(
-      alpha: isEnabled ? 0.9 : 0.45,
-    );
+    final brandColor = accentPrimary.withValues(alpha: isEnabled ? 0.9 : 0.45);
     final inProgressColor = isEnabled ? accentSecondary : mutedColor;
     final activeDayColor = isEnabled ? accentSecondary : mutedColor;
     final dividerColor = AppColorsNew.borderDefault.withValues(
@@ -277,8 +275,8 @@ class AlarmCard extends StatelessWidget {
                         TextSpan(
                           text: ' $period',
                           style: TextStyle(
-                            fontSize: AppTokens.fontSm,
-                            color: mutedColor,
+                            fontSize: AppTokens.fontLg,
+                            color: AppColorsNew.foregroundLight,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -307,8 +305,8 @@ class AlarmCard extends StatelessWidget {
                                     TextSpan(
                                       text: ' $period',
                                       style: TextStyle(
-                                        fontSize: AppTokens.fontSm,
-                                        color: mutedColor,
+                                        fontSize: AppTokens.fontLg,
+                                        color: AppColorsNew.foregroundLight,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -335,7 +333,7 @@ class AlarmCard extends StatelessWidget {
                   oneTime: (dateLocal) => Text(
                     _formatDays(),
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: mutedColor,
+                      color: AppColorsNew.foregroundLight,
                     ),
                   ),
                   weekly: (days) {
@@ -343,7 +341,7 @@ class AlarmCard extends StatelessWidget {
                       return Text(
                         _formatDays(),
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: mutedColor,
+                          color: AppColorsNew.foregroundLight,
                         ),
                       );
                     }
@@ -357,8 +355,6 @@ class AlarmCard extends StatelessWidget {
                   },
                 ),
                 SizedBox(height: AppTokens.s2),
-                if (missionDisplays.isNotEmpty)
-                  Container(height: AppTokens.borderWidth, color: dividerColor),
                 if (missionDisplays.isNotEmpty) SizedBox(height: AppTokens.s3),
                 if (missionDisplays.isNotEmpty)
                   Row(
