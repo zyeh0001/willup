@@ -175,6 +175,19 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
     ref
         .read(whiteNoisePlaybackControllerProvider.notifier)
         .handleLifecycleChange(state);
+
+    // Pause/resume timer based on lifecycle to save battery
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _ticker?.cancel();
+      _ticker = null;
+    } else if (state == AppLifecycleState.resumed && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          setState(() {});
+        }
+      });
+    }
   }
 }
 
