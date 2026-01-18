@@ -25,6 +25,8 @@ class AppBlockerSessionManager {
   String? _activeModeId;
   String? _foregroundNotificationModeId;
   AppBlockerSettings? _activeSettings;
+  int _streamRetryCount = 0;
+  static const int _maxRetries = 5;
 
   Stream<BlockAttemptLog> get events => _eventsController.stream;
 
@@ -182,13 +184,64 @@ class AppBlockerSessionManager {
   }
 
   void _ensureListening() {
-    _blockSubscription ??= _channel.blockEvents().listen(
+    if (_blockSubscription != null) return;
+
+    _blockSubscription = _channel.blockEvents().listen(
       _handleBlockEvent,
       onError: (Object error, StackTrace stackTrace) {
-        debugPrint('AppBlockerSessionManager: block event stream error $error');
-        debugPrintStack(stackTrace: stackTrace);
+        if (kDebugMode) {
+          debugPrint(
+            'AppBlockerSessionManager: block event stream error $error',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+        }
+
+        // Attempt to recover with exponential backoff
+        _restartStreamWithBackoff();
+      },
+      onDone: () {
+        // Stream closed unexpectedly, try to restart
+        if (_activeModeId != null) {
+          _restartStreamWithBackoff();
+        }
       },
     );
+
+    // Reset retry count on successful connection
+    _streamRetryCount = 0;
+  }
+
+  /// Restart the stream subscription with exponential backoff
+  Future<void> _restartStreamWithBackoff() async {
+    if (_streamRetryCount >= _maxRetries) {
+      if (kDebugMode) {
+        debugPrint(
+          'AppBlockerSessionManager: max retries reached, giving up on stream',
+        );
+      }
+      return;
+    }
+
+    // Cancel existing subscription
+    await _blockSubscription?.cancel();
+    _blockSubscription = null;
+
+    // Calculate backoff delay: 100ms, 200ms, 400ms, 800ms, 1600ms
+    final delayMs = 100 * (1 << _streamRetryCount);
+    _streamRetryCount++;
+
+    if (kDebugMode) {
+      debugPrint(
+        'AppBlockerSessionManager: retrying stream in ${delayMs}ms (attempt $_streamRetryCount/$_maxRetries)',
+      );
+    }
+
+    await Future.delayed(Duration(milliseconds: delayMs));
+
+    // Only restart if there's still an active session
+    if (_activeModeId != null) {
+      _ensureListening();
+    }
   }
 
   Future<void> _handleBlockEvent(BlockAttemptLog event) async {

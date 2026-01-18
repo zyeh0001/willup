@@ -274,6 +274,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
         '📸 Validation result: success=${result.success}, error=${result.errorMessage}',
       );
 
+      // Immediately delete the photo after validation for privacy
+      await _cameraService.deletePhoto(photo);
+
       // Check mounted after async validation
       if (!mounted || isDisposing) {
         debugPrint(

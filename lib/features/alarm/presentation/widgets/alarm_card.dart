@@ -179,9 +179,6 @@ class AlarmCard extends StatelessWidget {
     final brandColor = accentPrimary.withValues(alpha: isEnabled ? 0.9 : 0.45);
     final inProgressColor = isEnabled ? accentSecondary : mutedColor;
     final activeDayColor = isEnabled ? accentSecondary : mutedColor;
-    final dividerColor = AppColorsNew.borderDefault.withValues(
-      alpha: isEnabled ? 0.25 : 0.12,
-    );
     final inactiveDayBorder = isEnabled
         ? AppColorsNew.foregroundMuted.withValues(alpha: 0.5)
         : mutedColor;

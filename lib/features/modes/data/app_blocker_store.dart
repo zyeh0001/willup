@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:willup/core/security/encryption_service.dart';
 
 import '../domain/app_blocker_settings.dart';
 import '../domain/block_attempt_log.dart';
@@ -14,9 +15,9 @@ class AppBlockerStore {
 
   static final AppBlockerStore instance = AppBlockerStore._();
 
-  static const String _settingsBoxName = 'app_blocker_settings';
-  static const String _logsBoxName = 'app_blocker_logs';
-  static const String _appsBoxName = 'app_blocker_apps';
+  static const String _settingsBoxName = 'app_blocker_settings_encrypted';
+  static const String _logsBoxName = 'app_blocker_logs_encrypted';
+  static const String _appsBoxName = 'app_blocker_apps_encrypted';
   static const String _metadataKey = '__metadata__';
 
   Box<String>? _settingsBox;
@@ -48,12 +49,14 @@ class AppBlockerStore {
 
   Future<Box<String>> _openBox(String name) async {
     try {
-      return await Hive.openBox<String>(name);
+      return await EncryptionService.instance.openEncryptedBox<String>(name);
     } catch (error, stackTrace) {
-      debugPrint('AppBlockerStore: error opening $name - recreating. $error');
-      debugPrintStack(stackTrace: stackTrace);
+      if (kDebugMode) {
+        debugPrint('AppBlockerStore: error opening $name - recreating. $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
       await Hive.deleteBoxFromDisk(name);
-      return Hive.openBox<String>(name);
+      return EncryptionService.instance.openEncryptedBox<String>(name);
     }
   }
 

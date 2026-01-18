@@ -67,6 +67,9 @@ dependencies:
   # Permissions
   permission_handler: ^11.3.1
 
+  # Security
+  flutter_secure_storage: ^9.2.4
+
   # Utilities
   freezed_annotation: ^3.1.0
   json_annotation: ^4.9.0

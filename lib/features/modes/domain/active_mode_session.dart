@@ -37,27 +37,28 @@ class ActiveModeSession {
 
   DateTime get endsAt => startedAt.add(duration);
 
-  Duration get remaining {
-    // If paused, return the stored remaining time
+  /// Calculate remaining time and expiration status atomically
+  /// to avoid race conditions between the two calculations.
+  ({Duration remaining, bool isExpired}) get timeStatus {
+    // If paused, use stored remaining time
     if (isPaused) {
-      return pausedRemaining ?? Duration.zero;
+      final remaining = pausedRemaining ?? Duration.zero;
+      return (remaining: remaining, isExpired: remaining == Duration.zero);
     }
 
-    // Otherwise calculate from endsAt
-    final difference = endsAt.difference(DateTime.now());
+    // Use single time snapshot to avoid race condition
+    final now = DateTime.now();
+    final difference = endsAt.difference(now);
+
     if (difference.isNegative) {
-      return Duration.zero;
+      return (remaining: Duration.zero, isExpired: true);
     }
-    return difference;
+    return (remaining: difference, isExpired: false);
   }
 
-  bool get isExpired {
-    // If paused, check if pausedRemaining is zero
-    if (isPaused) {
-      return pausedRemaining == Duration.zero;
-    }
-    return endsAt.isBefore(DateTime.now());
-  }
+  Duration get remaining => timeStatus.remaining;
+
+  bool get isExpired => timeStatus.isExpired;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'modeId': modeId,
@@ -70,6 +71,9 @@ class ActiveModeSession {
       'pausedRemainingMs': pausedRemaining!.inMilliseconds,
   };
 
+  /// Create a copy with updated fields.
+  /// Use [clearPausedAt] and [clearPausedRemaining] to explicitly clear
+  /// nullable fields (setting them to null).
   ActiveModeSession copyWith({
     String? modeId,
     DateTime? startedAt,
@@ -78,15 +82,22 @@ class ActiveModeSession {
     int? doNotDisturbFilter,
     DateTime? pausedAt,
     Duration? pausedRemaining,
+    bool clearPausedAt = false,
+    bool clearPausedRemaining = false,
+    bool clearDoNotDisturbFilter = false,
   }) {
     return ActiveModeSession(
       modeId: modeId ?? this.modeId,
       startedAt: startedAt ?? this.startedAt,
       duration: duration ?? this.duration,
       strictMode: strictMode ?? this.strictMode,
-      doNotDisturbFilter: doNotDisturbFilter ?? this.doNotDisturbFilter,
-      pausedAt: pausedAt ?? this.pausedAt,
-      pausedRemaining: pausedRemaining ?? this.pausedRemaining,
+      doNotDisturbFilter: clearDoNotDisturbFilter
+          ? null
+          : (doNotDisturbFilter ?? this.doNotDisturbFilter),
+      pausedAt: clearPausedAt ? null : (pausedAt ?? this.pausedAt),
+      pausedRemaining: clearPausedRemaining
+          ? null
+          : (pausedRemaining ?? this.pausedRemaining),
     );
   }
 }

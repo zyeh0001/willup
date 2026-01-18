@@ -195,9 +195,14 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
         return;
       }
 
-      final elapsed = DateTime.now()
-          .difference(timeoutStartTime!)
-          .inMilliseconds;
+      // Guard against null timeoutStartTime (race condition protection)
+      final startTime = timeoutStartTime;
+      if (startTime == null) {
+        timer.cancel();
+        return;
+      }
+
+      final elapsed = DateTime.now().difference(startTime).inMilliseconds;
       final progress = elapsed / (timeoutDuration * 1000);
 
       if (mounted) {

@@ -11,6 +11,7 @@ import 'package:willup/app/router.dart';
 import 'package:willup/app/theme/accent_color_provider.dart';
 import 'package:willup/app/theme/accent_palette.dart';
 import 'package:willup/app/theme/app_theme.dart';
+import 'package:willup/core/security/encryption_service.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
 import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
@@ -61,6 +62,9 @@ void main() async {
       stackTrace: stackTrace,
     );
   }
+
+  // Initialize encryption service before any encrypted storage
+  await EncryptionService.instance.init();
 
   await NotificationService.init();
   await AlarmSchedulerService.init();
@@ -202,7 +206,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     if (currentLocation == '/alarm-ringing') {
       return;
     }
-    final modeId = sessionState.active!.modeId;
+    final modeId = sessionState.active?.modeId;
+    if (modeId == null) return;
+
     if (currentLocation == null ||
         !currentLocation.startsWith('/modes/session')) {
       final uri = Uri(
@@ -233,7 +239,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
         if (current != null && current.startsWith('/modes/confirm-start')) {
           return;
         }
-        final String modeId = next.active!.modeId;
+        final String? modeId = next.active?.modeId;
+        if (modeId == null) return;
+
         final uri = Uri(
           path: '/modes/session',
           queryParameters: <String, String>{

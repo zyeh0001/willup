@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:willup/core/security/encryption_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/services/next_trigger_calculator.dart';
 
@@ -10,24 +11,67 @@ class AlarmRepository {
   static final AlarmRepository instance = AlarmRepository._internal();
   AlarmRepository._internal();
 
-  static const String _boxName = 'alarms';
+  static const String _boxName = 'alarms_encrypted';
+
   Box<String>? _box;
 
   /// Notifies listeners when alarms change
   final ValueNotifier<List<Alarm>> alarmsNotifier = ValueNotifier([]);
 
+  /// Helper method to ensure repository is initialized before operations.
+  void _ensureInitialized() {
+    if (_box == null) {
+      throw StateError('AlarmRepository not initialized. Call init() first.');
+    }
+  }
+
   /// Initialize the repository and load alarms from storage
   Future<void> init() async {
-    // Try to open with new String type
-    try {
-      _box = await Hive.openBox<String>(_boxName);
-    } catch (e) {
-      // If opening fails (e.g., incompatible type), delete and recreate
-      debugPrint('Error opening alarms box, recreating: $e');
-      await Hive.deleteBoxFromDisk(_boxName);
-      _box = await Hive.openBox<String>(_boxName);
+    const int maxRetries = 3;
+    int attempts = 0;
+
+    while (attempts < maxRetries) {
+      try {
+        _box = await EncryptionService.instance.openEncryptedBox<String>(
+          _boxName,
+        );
+        await _loadAlarms();
+        return;
+      } catch (e, stackTrace) {
+        attempts++;
+        if (kDebugMode) {
+          debugPrint(
+            'AlarmRepository: Error opening box (attempt $attempts/$maxRetries): $e',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+        }
+
+        if (attempts >= maxRetries) {
+          // Final fallback: delete and recreate with fresh encryption
+          try {
+            await Hive.deleteBoxFromDisk(_boxName);
+            _box = await EncryptionService.instance.openEncryptedBox<String>(
+              _boxName,
+            );
+            await _loadAlarms();
+            return;
+          } catch (recoveryError) {
+            if (kDebugMode) {
+              debugPrint(
+                'AlarmRepository: Recovery failed, starting fresh: $recoveryError',
+              );
+            }
+            // Last resort: open unencrypted box
+            _box = await Hive.openBox<String>(_boxName);
+            alarmsNotifier.value = [];
+            return;
+          }
+        }
+
+        // Wait before retry with exponential backoff
+        await Future.delayed(Duration(milliseconds: 100 * attempts));
+      }
     }
-    await _loadAlarms();
   }
 
   /// Load all alarms from storage and update notifier
@@ -38,9 +82,7 @@ class AlarmRepository {
 
   /// Get all alarms sorted by alarm time (earliest first)
   Future<List<Alarm>> getAll() async {
-    if (_box == null) {
-      throw StateError('AlarmRepository not initialized. Call init() first.');
-    }
+    _ensureInitialized();
 
     final alarms = <Alarm>[];
 
@@ -53,7 +95,9 @@ class AlarmRepository {
         final alarm = Alarm.fromJson(json);
         alarms.add(alarm);
       } catch (e) {
-        debugPrint('Error loading alarm $key: $e');
+        if (kDebugMode) {
+          debugPrint('Error loading alarm $key: $e');
+        }
       }
     }
 
@@ -81,9 +125,7 @@ class AlarmRepository {
 
   /// Get a single alarm by ID
   Future<Alarm?> getById(String id) async {
-    if (_box == null) {
-      throw StateError('AlarmRepository not initialized. Call init() first.');
-    }
+    _ensureInitialized();
 
     try {
       final jsonString = _box!.get(id);
@@ -92,7 +134,9 @@ class AlarmRepository {
       final json = jsonDecode(jsonString) as Map<String, dynamic>;
       return Alarm.fromJson(json);
     } catch (e) {
-      debugPrint('Error loading alarm $id: $e');
+      if (kDebugMode) {
+        debugPrint('Error loading alarm $id: $e');
+      }
       return null;
     }
   }
@@ -100,9 +144,7 @@ class AlarmRepository {
   /// Save or update an alarm
   /// Recalculates next trigger time and notifies listeners
   Future<void> upsert(Alarm alarm) async {
-    if (_box == null) {
-      throw StateError('AlarmRepository not initialized. Call init() first.');
-    }
+    _ensureInitialized();
 
     // Calculate next trigger time
     final nextTrigger = NextTriggerCalculator.calculateNext(alarm);
@@ -125,9 +167,7 @@ class AlarmRepository {
 
   /// Delete an alarm by ID
   Future<void> delete(String id) async {
-    if (_box == null) {
-      throw StateError('AlarmRepository not initialized. Call init() first.');
-    }
+    _ensureInitialized();
 
     await _box!.delete(id);
     await _loadAlarms();
@@ -151,9 +191,7 @@ class AlarmRepository {
   /// Update only the enabled state of an alarm
   /// Preserves nextTriggerAtLocal to maintain sort order
   Future<void> setEnabled(String id, bool enabled) async {
-    if (_box == null) {
-      throw StateError('AlarmRepository not initialized. Call init() first.');
-    }
+    _ensureInitialized();
 
     final alarm = await getById(id);
     if (alarm == null) return;
@@ -175,9 +213,7 @@ class AlarmRepository {
   /// Update alarm without recalculating nextTriggerAtLocal
   /// Used for snooze tracking to preserve the current trigger time
   Future<void> updateWithoutRecalculation(Alarm alarm) async {
-    if (_box == null) {
-      throw StateError('AlarmRepository not initialized. Call init() first.');
-    }
+    _ensureInitialized();
 
     final now = DateTime.now();
     final updatedAlarm = alarm.copyWith(
@@ -195,9 +231,7 @@ class AlarmRepository {
 
   /// Clear all alarms (useful for testing)
   Future<void> clear() async {
-    if (_box == null) {
-      throw StateError('AlarmRepository not initialized. Call init() first.');
-    }
+    _ensureInitialized();
 
     await _box!.clear();
     await _loadAlarms();
