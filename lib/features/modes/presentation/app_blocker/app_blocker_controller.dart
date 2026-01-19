@@ -82,6 +82,9 @@ class AppBlockerController extends Notifier<AppBlockerState> {
       if (cached.isEmpty) {
         return;
       }
+      if (!ref.mounted) {
+        return;
+      }
       _applyInstalledApps(cached);
     } catch (error, stackTrace) {
       debugPrint('AppBlockerController: failed to load cached apps $error');
@@ -95,16 +98,24 @@ class AppBlockerController extends Notifier<AppBlockerState> {
       final List<InstalledApp> apps = await _sessionManager.fetchInstalledApps(
         includeSystemApps: true,
       );
+      if (!ref.mounted) {
+        await _store.cacheInstalledApps(apps);
+        return;
+      }
       await _store.cacheInstalledApps(apps);
       _applyInstalledApps(apps);
     } catch (error, stackTrace) {
       debugPrint('AppBlockerController: failed to refresh apps $error');
       debugPrintStack(stackTrace: stackTrace);
-      state = state.copyWith(
-        errorMessage: state.errorMessage ?? 'Unable to load installed apps',
-      );
+      if (ref.mounted) {
+        state = state.copyWith(
+          errorMessage: state.errorMessage ?? 'Unable to load installed apps',
+        );
+      }
     } finally {
-      state = state.copyWith(appsLoading: false);
+      if (ref.mounted) {
+        state = state.copyWith(appsLoading: false);
+      }
     }
   }
 
@@ -115,6 +126,9 @@ class AppBlockerController extends Notifier<AppBlockerState> {
   }
 
   Future<void> _handleAppInventoryEvent(AppInventoryEvent event) async {
+    if (!ref.mounted) {
+      return;
+    }
     final List<InstalledApp> current = List<InstalledApp>.from(
       state.installedApps,
     );
@@ -146,6 +160,9 @@ class AppBlockerController extends Notifier<AppBlockerState> {
   }
 
   void _applyInstalledApps(List<InstalledApp> apps) {
+    if (!ref.mounted) {
+      return;
+    }
     final List<InstalledApp> sorted = _sortInstalledApps(apps);
     state = state.copyWith(
       installedApps: sorted,
@@ -195,6 +212,9 @@ class AppBlockerController extends Notifier<AppBlockerState> {
 
   Future<void> _bootstrap() async {
     await Future.wait(<Future<void>>[_loadFromStore(), _loadCachedApps()]);
+    if (!ref.mounted) {
+      return;
+    }
     final DateTime now = DateTime.now();
     final DateTime? cachedAt = await _store.lastCachedAppsAt();
     final bool hasCachedList = state.installedApps.isNotEmpty;
@@ -213,6 +233,9 @@ class AppBlockerController extends Notifier<AppBlockerState> {
     try {
       state = state.copyWith(isLoading: true, errorMessage: null);
       final stored = await _store.loadSettings(modeId);
+      if (!ref.mounted) {
+        return;
+      }
       final AppBlockerSettings resolved = _shouldUseStoredSettings(stored)
           ? stored
           : state.settings;
@@ -228,10 +251,12 @@ class AppBlockerController extends Notifier<AppBlockerState> {
     } catch (error, stackTrace) {
       debugPrint('AppBlockerController: failed to load settings $error');
       debugPrintStack(stackTrace: stackTrace);
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Unable to load App Blocker settings',
-      );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'Unable to load App Blocker settings',
+        );
+      }
     }
   }
 
@@ -273,7 +298,12 @@ class AppBlockerController extends Notifier<AppBlockerState> {
       } else {
         updated.add(target);
       }
-      _updateSettings(state.settings.copyWith(blockedTargets: updated));
+      _updateSettings(
+        state.settings.copyWith(
+          blockedTargets: updated,
+          enabled: true,
+        ),
+      );
     } else {
       _updateSettings(
         state.settings.copyWith(
@@ -286,7 +316,12 @@ class AppBlockerController extends Notifier<AppBlockerState> {
   }
 
   void replaceTargets(List<BlockedTarget> targets) {
-    _updateSettings(state.settings.copyWith(blockedTargets: targets));
+    _updateSettings(
+      state.settings.copyWith(
+        blockedTargets: targets,
+        enabled: targets.isNotEmpty ? true : state.settings.enabled,
+      ),
+    );
   }
 
   void removeTarget(String targetId) {
@@ -485,6 +520,9 @@ class AppBlockerController extends Notifier<AppBlockerState> {
   Future<void> _applyPermissionSnapshot(PermissionSnapshot snapshot) async {
     final updatedSettings = state.settings.copyWith(permissionState: snapshot);
     await _store.saveSettings(modeId, updatedSettings);
+    if (!ref.mounted) {
+      return;
+    }
     state = state.copyWith(
       permissionInProgress: false,
       settings: updatedSettings,

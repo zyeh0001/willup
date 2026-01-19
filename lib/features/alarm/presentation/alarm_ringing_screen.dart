@@ -342,7 +342,15 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       return;
     }
 
-    _cachedAlarm ??= match;
+    // Always update _cachedAlarm to the currently ringing alarm (from native ID)
+    // This ensures we show the correct alarm even if a different one was cached before
+    if (_cachedAlarm != match) {
+      setState(() {
+        _cachedAlarm = match;
+      });
+    } else {
+      _cachedAlarm = match;
+    }
   }
 
   Future<void> _stopAlarmServiceSafely() async {
@@ -392,25 +400,31 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Get snooze configuration from alarms
-    final alarmsAsync = ref.watch(alarmsProvider);
-    final alarms = alarmsAsync.maybeWhen(
-      data: (alarms) => alarms,
-      orElse: () => const <Alarm>[],
-    );
-    final fallbackAlarm = alarms.isEmpty
-        ? null
-        : ActiveAlarmResolver(alarms).resolveByScheduleOnly();
-    final displayAlarm = _cachedAlarm ?? fallbackAlarm;
+    // Watch alarms provider to trigger rebuilds when alarms change
+    ref.watch(alarmsProvider);
+
+    // If _cachedAlarm is null and we're not already resolving, trigger re-sync
+    // This handles the case where a new alarm triggers while screen is showing
+    if (_cachedAlarm == null && !_isResolvingAlarm) {
+      // Schedule re-sync after this frame
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _cachedAlarm == null && !_isResolvingAlarm) {
+          _synchronizeWithNativeAlarm();
+        }
+      });
+    }
+
+    // Use _cachedAlarm for display - it's the source of truth after sync
+    final displayAlarm = _cachedAlarm;
     final missions = displayAlarm?.missions ?? [];
     final hasMissions = missions.isNotEmpty;
     final missionButtonLabel = hasMissions ? 'START MISSION' : 'DISMISS ALARM';
 
-    final snoozeEnabled = fallbackAlarm?.snooze.enabled ?? false;
-    final snoozeInterval = fallbackAlarm?.snooze.intervalMinutes ?? 5;
-    final canSnooze = fallbackAlarm == null
+    final snoozeEnabled = displayAlarm?.snooze.enabled ?? false;
+    final snoozeInterval = displayAlarm?.snooze.intervalMinutes ?? 5;
+    final canSnooze = displayAlarm == null
         ? false
-        : (fallbackAlarm.snooze.maxCount - fallbackAlarm.currentSnoozeCount) >
+        : (displayAlarm.snooze.maxCount - displayAlarm.currentSnoozeCount) >
               0;
 
     return PopScope(

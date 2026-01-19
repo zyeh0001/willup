@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/accent_color_provider.dart';
 import 'package:willup/app/theme/accent_palette.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
@@ -55,6 +56,21 @@ class SettingsScreen extends ConsumerWidget {
                       .setAccentColor(option),
                 );
               }).toList(),
+            ),
+          ),
+          const SizedBox(height: AppTokens.s6),
+          // Support section
+          Text(
+            'Support',
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppTokens.s3),
+          SettingsCard(
+            child: ListTile(
+              leading: const Icon(Icons.feedback_outlined),
+              title: const Text('Send feedback'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go('/settings/feedback'),
             ),
           ),
         ],

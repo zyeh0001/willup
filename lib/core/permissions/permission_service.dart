@@ -12,7 +12,6 @@ import 'package:willup/core/services/app_blocker_channel.dart' as app_blocker;
 import 'package:willup/shared/permissions/models/permission_snapshot.dart';
 import 'package:willup/shared/permissions/models/permission_step.dart';
 import 'package:willup/shared/permissions/services/permission_manager.dart';
-import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
 import 'package:willup/features/modes/domain/permission_snapshot.dart' as modes;
 
 /// Unified permission service for all features

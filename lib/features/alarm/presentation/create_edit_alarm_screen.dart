@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
+import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
@@ -19,6 +20,7 @@ import 'package:willup/features/alarm/models/volume_ramp.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/widgets/mission_chip.dart';
 import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
+import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:willup/shared/utils/date_time_utils.dart';
 import 'package:willup/shared/utils/duration_formatter.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
@@ -348,6 +350,20 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     if (!_validate()) {
       return;
     }
+
+    // Check permissions before saving
+    final hasPermissions = await ensurePermissions(
+      context: context,
+      ref: ref,
+      permissionKeys: PermissionKeys.basicAlarmPermissions,
+    );
+
+    if (!hasPermissions) {
+      // User declined permissions - cannot save
+      return;
+    }
+
+    if (!mounted) return;
 
     // Convert to 24-hour format
     final hour24 = DateTimeUtils.to24Hour(_selectedHour, _isAM);

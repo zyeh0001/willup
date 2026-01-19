@@ -25,9 +25,7 @@ import 'package:willup/shared/widgets/discard_changes_dialog.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
-import 'package:willup/core/permissions/permission_provider.dart';
-import 'package:willup/shared/permissions/widgets/permission_wizard.dart';
-import 'package:willup/features/modes/models/mode_permission_steps.dart';
+import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
@@ -119,36 +117,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   /// Request notification permission for scheduled modes
   /// Returns true if permission granted, false otherwise
   Future<bool> _requestNotificationPermission() async {
-    final service = ref.read(permissionServiceProvider);
-
-    // Check if notification permission is already granted
-    final snapshot = await service.checkPermissions([
-      PermissionKeys.alarmNotification,
-    ]);
-
-    if (snapshot.granted[PermissionKeys.alarmNotification] == true) {
-      return true;
-    }
-
-    if (!mounted) return false;
-
-    // Show permission wizard to request notification permission
-    final granted = await showPermissionWizard(
+    return await ensurePermissions(
       context: context,
-      steps: scheduledModePermissionSteps,
-      initialSnapshot: snapshot,
-      requestPermissions: (keys) async {
-        return await service.requestPermissions(keys);
-      },
-      loadPermissions: () async {
-        return await service.checkPermissions([
-          PermissionKeys.alarmNotification,
-        ]);
-      },
-      dismissible: true,
+      ref: ref,
+      permissionKeys: [PermissionKeys.alarmNotification],
     );
-
-    return granted == true;
   }
 
   Future<void> _selectDuration() async {
@@ -377,54 +350,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   }
 
   Future<bool> _ensureAppBlockerPermissions() async {
-    final service = ref.read(permissionServiceProvider);
-
-    // Check if permissions already granted
-    final hasAll = await service.hasAppBlockerPermissions();
-    if (!mounted) {
-      return false;
-    }
-    if (hasAll) {
-      await service.setFeatureOnboarded('appBlocker');
-      return true;
-    }
-
-    // Load initial permission snapshot
-    final initialSnapshot = await service.checkPermissions(
-      PermissionKeys.appBlockerPermissions,
-    );
-
-    if (!mounted) {
-      return false;
-    }
-
-    // Show permission wizard
-    final bool? granted = await showPermissionWizard(
+    return await ensurePermissions(
       context: context,
-      steps: service.appBlockerPermissionSteps,
-      initialSnapshot: initialSnapshot,
-      requestPermissions: (keys) async {
-        return await service.requestPermissions(keys);
-      },
-      loadPermissions: () async {
-        return await service.checkPermissions(
-          PermissionKeys.appBlockerPermissions,
-        );
-      },
-      onComplete: () async {
-        await service.setFeatureOnboarded('appBlocker');
-      },
+      ref: ref,
+      permissionKeys: PermissionKeys.appBlockerPermissions,
     );
-
-    if (!mounted) {
-      return false;
-    }
-
-    if (granted == true) {
-      final refreshed = await service.hasAppBlockerPermissions();
-      return refreshed;
-    }
-    return false;
   }
 
   bool _hasScheduleConflict(List<Mode> existing, Mode candidate) {

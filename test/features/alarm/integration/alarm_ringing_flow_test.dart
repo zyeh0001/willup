@@ -67,7 +67,7 @@ void main() {
       );
     }
 
-    testWidgets('displays alarm ringing screen with correct time and quote',
+    testWidgets('displays alarm ringing screen with time and tagline',
         (tester) async {
       // Arrange
       final alarm = createTestAlarm(
@@ -96,7 +96,7 @@ void main() {
 
       // Assert: Check that basic elements are displayed
       expect(find.byType(AlarmRingingScreen), findsOneWidget);
-      expect(find.byIcon(Icons.alarm), findsOneWidget);
+      expect(find.text('RISE AND CONQUER'), findsOneWidget);
 
       // Verify time display exists (format: HH:MM)
       expect(
@@ -109,16 +109,6 @@ void main() {
         findsAtLeastNWidgets(1),
       );
 
-      // Verify a motivational quote is displayed
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Text &&
-              widget.data != null &&
-              widget.data!.length > 20, // Quotes are longer than 20 chars
-        ),
-        findsAtLeastNWidgets(1),
-      );
     });
 
     testWidgets('displays start mission button when alarm has missions',
@@ -148,8 +138,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Assert: Verify "Start Mission" button is displayed
-      expect(find.text('Start Mission'), findsOneWidget);
+      // Assert: Verify "START MISSION" button is displayed
+      expect(find.text('START MISSION'), findsOneWidget);
     });
 
     testWidgets('displays dismiss alarm button when alarm has no missions',
@@ -179,8 +169,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Assert: Verify "Dismiss Alarm" button is displayed
-      expect(find.text('Dismiss Alarm'), findsOneWidget);
+      // Assert: Verify "DISMISS ALARM" button is displayed
+      expect(find.text('DISMISS ALARM'), findsOneWidget);
     });
 
     testWidgets('displays snooze button when snooze is enabled',
@@ -212,7 +202,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert: Verify snooze button is displayed
-      expect(find.text('Snooze'), findsOneWidget);
+      expect(find.text('SNOOZE 5:00'), findsOneWidget);
     });
 
     testWidgets('does not display snooze button when snooze is disabled',
@@ -244,7 +234,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert: Verify snooze button is NOT displayed
-      expect(find.text('Snooze'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.data != null &&
+              widget.data!.startsWith('SNOOZE'),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('prevents back navigation', (tester) async {
@@ -283,7 +281,7 @@ void main() {
       );
     });
 
-    testWidgets('displays weather information', (tester) async {
+    testWidgets('displays date information', (tester) async {
       // Arrange
       final alarm = createTestAlarm(
         id: 'test-alarm-7',
@@ -309,13 +307,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Assert: Verify weather display (temperature)
+      // Assert: Verify date display (e.g., Monday, Jan 1)
       expect(
         find.byWidgetPredicate(
           (widget) =>
               widget is Text &&
               widget.data != null &&
-              widget.data!.contains('°C'),
+              RegExp(r'^[A-Za-z]+, [A-Za-z]{3} \d{1,2}$')
+                  .hasMatch(widget.data!),
         ),
         findsOneWidget,
       );

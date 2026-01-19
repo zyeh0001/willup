@@ -23,6 +23,7 @@ import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/modes_page.dart';
 import 'package:willup/features/settings/settings_screen.dart';
+import 'package:willup/features/settings/send_feedback_screen.dart';
 
 GoRouter createRouter(WidgetRef ref) {
   return GoRouter(
@@ -134,6 +135,12 @@ GoRouter createRouter(WidgetRef ref) {
               GoRoute(
                 path: '/settings',
                 builder: (context, state) => const SettingsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'feedback',
+                    builder: (context, state) => const SendFeedbackScreen(),
+                  ),
+                ],
               ),
             ],
           ),

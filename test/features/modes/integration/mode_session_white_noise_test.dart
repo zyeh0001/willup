@@ -319,4 +319,109 @@ void main() {
       expect(find.byIcon(Icons.volume_off_rounded), findsOneWidget);
     },
   );
+
+  testWidgets('ModeSessionScreen hides pause/stop in strict mode', (tester) async {
+    final mode = createTestMode(
+      name: 'Strict Mode',
+      type: ModeType.focus,
+      duration: const Duration(minutes: 20),
+      whiteNoise: true,
+      whiteNoiseSound: ModeTestSounds.campfire,
+      strictMode: true,
+    );
+    final session = ActiveModeSession(
+      modeId: mode.id,
+      startedAt: DateTime.now(),
+      duration: mode.duration,
+      strictMode: true,
+    );
+
+    final state = ModeSessionState(
+      active: session,
+      mode: mode,
+      permissionSnapshot: PermissionSnapshot.initial(),
+      recentBlocks: const [],
+      restoring: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          modeSessionControllerProvider.overrideWith(
+            () => _TestModeSessionController(state),
+          ),
+          whiteNoisePlaybackControllerProvider.overrideWith(
+            () => _FakeWhiteNoisePlaybackController(
+              WhiteNoisePlaybackState(
+                modeId: mode.id,
+                status: WhiteNoiseStatus.playing,
+                sound: mode.whiteNoiseSound,
+                available: true,
+              ),
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byIcon(Icons.pause_rounded), findsNothing);
+    expect(find.byIcon(Icons.stop_rounded), findsNothing);
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+  });
+
+  testWidgets('ModeSessionScreen allows stop when strict mode expires', (
+    tester,
+  ) async {
+    final mode = createTestMode(
+      name: 'Strict Mode',
+      type: ModeType.focus,
+      duration: const Duration(minutes: 1),
+      whiteNoise: true,
+      whiteNoiseSound: ModeTestSounds.campfire,
+      strictMode: true,
+    );
+    final session = ActiveModeSession(
+      modeId: mode.id,
+      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      duration: mode.duration,
+      strictMode: true,
+    );
+
+    final state = ModeSessionState(
+      active: session,
+      mode: mode,
+      permissionSnapshot: PermissionSnapshot.initial(),
+      recentBlocks: const [],
+      restoring: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          modeSessionControllerProvider.overrideWith(
+            () => _TestModeSessionController(state),
+          ),
+          whiteNoisePlaybackControllerProvider.overrideWith(
+            () => _FakeWhiteNoisePlaybackController(
+              WhiteNoisePlaybackState(
+                modeId: mode.id,
+                status: WhiteNoiseStatus.playing,
+                sound: mode.whiteNoiseSound,
+                available: true,
+              ),
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+  });
 }

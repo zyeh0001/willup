@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,9 +13,8 @@ import 'package:willup/features/modes/presentation/mode_session_screen.dart';
 import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/widgets/mode_list_tile.dart';
 import 'package:willup/features/modes/presentation/widgets/mode_start_confirmation_dialog.dart';
-import 'package:willup/features/modes/providers/modes_permissions_provider.dart';
+import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:willup/shared/utils/duration_formatter.dart';
-import 'package:willup/shared/permissions/helpers/permission_wizard_helper.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
 
@@ -282,7 +282,27 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       return;
     }
 
-    // Show confirmation dialog
+    // Check App Blocker permissions BEFORE showing confirmation (Android only)
+    final bool isAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    if (mode.appBlocker.enabled && isAndroid) {
+      final hasPermissions = await ensurePermissions(
+        context: context,
+        ref: ref,
+        permissionKeys: PermissionKeys.appBlockerPermissions,
+      );
+
+      if (!hasPermissions) {
+        // User declined permissions - don't proceed
+        return;
+      }
+
+      if (!mounted) {
+        return;
+      }
+    }
+
+    // Show confirmation dialog (permissions already granted at this point)
     final confirmed = await ModeStartConfirmationDialog.show(
       context: context,
       mode: mode,
@@ -293,7 +313,7 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       return;
     }
 
-    // Start the mode
+    // Start the mode (no permission check needed - already done above)
     await _startMode(mode);
   }
 
@@ -316,104 +336,15 @@ class _ModesPageState extends ConsumerState<ModesPage> {
     final ModeSessionState sessionState = ref.watch(
       modeSessionControllerProvider,
     );
-    final permissionsAsync = ref.watch(hasAllModesPermissionsProvider);
-    final onboardingCompletedAsync = ref.watch(
-      modesPermissionOnboardingCompletedProvider,
-    );
-
-    // Determine if we should show FAB (only when showing modes list)
-    final shouldShowFab = permissionsAsync.maybeWhen(
-      data: (hasAllPermissions) => hasAllPermissions,
-      orElse: () => false,
-    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Modes')),
-      body: SafeArea(
-        child: permissionsAsync.when(
-          data: (hasAllPermissions) {
-            return onboardingCompletedAsync.when(
-              data: (onboardingCompleted) {
-                // If permissions missing and onboarding not completed, show setup screen
-                if (!hasAllPermissions && !onboardingCompleted) {
-                  return _buildPermissionSetup(context, ref);
-                }
-
-                // If permissions revoked after onboarding, show setup screen again
-                if (!hasAllPermissions && onboardingCompleted) {
-                  return _buildPermissionSetup(context, ref);
-                }
-
-                // All permissions granted or user skipped - show modes list
-                return _buildModesList(context, sessionState);
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stackTrace) =>
-                  const Center(child: CircularProgressIndicator()),
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) =>
-              const Center(child: CircularProgressIndicator()),
-        ),
+      body: SafeArea(child: _buildModesList(context, sessionState)),
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'modes_fab',
+        onPressed: _createMode,
+        child: const Icon(Icons.add),
       ),
-      floatingActionButton: shouldShowFab
-          ? FloatingActionButton(
-              heroTag: 'modes_fab',
-              onPressed: _createMode,
-              child: const Icon(Icons.add),
-            )
-          : null,
-    );
-  }
-
-  /// Build permission setup screen (shows button to open modal)
-  Widget _buildPermissionSetup(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(AppTokens.s6),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.block, size: 80, color: theme.colorScheme.primary),
-            SizedBox(height: AppTokens.s6),
-            Text(
-              'Permissions Required',
-              style: Theme.of(context).textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: AppTokens.s3),
-            Text(
-              'WillUp needs special permissions to block apps and keep you focused.',
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: AppTokens.s7),
-            FilledButton.icon(
-              onPressed: () => _showPermissionModal(context, ref),
-              icon: const Icon(Icons.security),
-              label: const Text('Setup Permissions'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Show permission wizard modal
-  Future<void> _showPermissionModal(BuildContext context, WidgetRef ref) async {
-    await showFeaturePermissionWizard(
-      context: context,
-      ref: ref,
-      permissionKeys: PermissionKeys.appBlockerPermissions,
-      featureName: 'appBlocker',
-      permissionStepsGetter: (service) => service.appBlockerPermissionSteps,
-      onPermissionGranted: (ref) {
-        ref.invalidate(hasAllModesPermissionsProvider);
-        ref.invalidate(modesPermissionOnboardingCompletedProvider);
-        ref.invalidate(modesPermissionsSnapshotProvider);
-      },
     );
   }
 

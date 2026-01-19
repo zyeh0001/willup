@@ -31,3 +31,17 @@ abstract class PermissionSnapshot with _$PermissionSnapshot {
       .map((entry) => entry.key)
       .toList();
 }
+
+/// Result of a permission request operation
+class PermissionRequestResult {
+  const PermissionRequestResult({
+    required this.snapshot,
+    required this.missing,
+  });
+
+  /// Updated permission snapshot after request
+  final PermissionSnapshot snapshot;
+
+  /// List of permission keys that are still missing/denied
+  final List<String> missing;
+}
