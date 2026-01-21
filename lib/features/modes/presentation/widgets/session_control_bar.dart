@@ -115,8 +115,9 @@ class _ControlButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final buttonColor =
-        isDestructive ? AppColorsNew.destructive : theme.colorScheme.primary;
+    final buttonColor = isDestructive
+        ? AppColorsNew.destructive
+        : theme.colorScheme.primary;
 
     // Use smaller sizes in compact mode
     final double iconSize = isCompact ? AppTokens.iconMd : AppTokens.iconLg;

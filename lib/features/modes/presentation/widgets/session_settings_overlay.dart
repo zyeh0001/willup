@@ -45,7 +45,9 @@ class SessionSettingsOverlay extends StatelessWidget {
       context: context,
       backgroundColor: AppColorsNew.surface100,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTokens.rXl)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTokens.rXl),
+        ),
       ),
       isScrollControlled: true,
       builder: (context) => const _SettingsSheet(),
@@ -165,7 +167,10 @@ class _SettingsSheet extends ConsumerWidget {
                           (app) => ListTile(
                             dense: true,
                             visualDensity: VisualDensity.compact,
-                            leading: Icon(Icons.phone_android, size: AppTokens.iconMd),
+                            leading: Icon(
+                              Icons.phone_android,
+                              size: AppTokens.iconMd,
+                            ),
                             title: Text(app.id),
                             contentPadding: EdgeInsets.symmetric(
                               horizontal: AppTokens.s4,
@@ -177,7 +182,9 @@ class _SettingsSheet extends ConsumerWidget {
                         Padding(
                           padding: EdgeInsets.only(
                             left: AppTokens.s4,
-                            top: blockedApps.isNotEmpty ? AppTokens.s3 : AppTokens.s2,
+                            top: blockedApps.isNotEmpty
+                                ? AppTokens.s3
+                                : AppTokens.s2,
                             bottom: AppTokens.s1,
                           ),
                           child: Align(
@@ -195,7 +202,10 @@ class _SettingsSheet extends ConsumerWidget {
                           (website) => ListTile(
                             dense: true,
                             visualDensity: VisualDensity.compact,
-                            leading: Icon(Icons.language, size: AppTokens.iconMd),
+                            leading: Icon(
+                              Icons.language,
+                              size: AppTokens.iconMd,
+                            ),
                             title: Text(website.id),
                             contentPadding: EdgeInsets.symmetric(
                               horizontal: AppTokens.s4,

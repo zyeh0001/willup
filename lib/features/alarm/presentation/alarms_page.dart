@@ -224,8 +224,8 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
             final activeId = snapshot.data?.first ?? -1;
             final activeMissionId =
                 snapshot.data != null && snapshot.data!.length > 1
-                    ? snapshot.data![1]
-                    : -1;
+                ? snapshot.data![1]
+                : -1;
             final now = DateTime.now();
             // Build the list of widgets
             final List<Widget> children = [];

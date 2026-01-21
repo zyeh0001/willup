@@ -71,7 +71,7 @@ class SelfieConfigurationWidgetState extends State<SelfieConfigurationWidget> {
                   value: 'smile',
                   title: const Text(
                     'Take a selfie with a big smile',
-                    style: TextStyle(fontSize: 16),
+                    style: TextStyle(fontSize: AppTokens.fontLg),
                   ),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -81,7 +81,7 @@ class SelfieConfigurationWidgetState extends State<SelfieConfigurationWidget> {
                   value: 'mirror',
                   title: const Text(
                     'Take a selfie in front of a mirror',
-                    style: TextStyle(fontSize: 16),
+                    style: TextStyle(fontSize: AppTokens.fontLg),
                   ),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -195,7 +195,7 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               return SizedBox(
-                height: 20,
+                height: AppTokens.iconMd,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -215,7 +215,7 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
                               color: AppColorsNew.missionShake.withValues(
                                 alpha: 0.6,
                               ),
-                              fontSize: 11,
+                              fontSize: AppTokens.fontXs,
                             ),
                           ),
                         ),
@@ -236,7 +236,11 @@ class ShakeConfigurationWidgetState extends State<ShakeConfigurationWidget> {
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline, size: 20, color: AppColorsNew.foregroundMuted),
+              Icon(
+                Icons.info_outline,
+                size: AppTokens.iconMd,
+                color: AppColorsNew.foregroundMuted,
+              ),
               SizedBox(width: AppTokens.s3),
               Expanded(
                 child: Text(

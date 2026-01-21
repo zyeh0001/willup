@@ -74,7 +74,9 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
   ///
   /// Set [setupTimeout] to false if you want to handle timeout setup manually.
   void initMissionExecution({bool setupTimeout = true}) {
-    lifecycleObserver = MissionLifecycleObserver(onResume: checkTimeoutOnResume);
+    lifecycleObserver = MissionLifecycleObserver(
+      onResume: checkTimeoutOnResume,
+    );
     WidgetsBinding.instance.addObserver(lifecycleObserver!);
 
     if (!previewMode && setupTimeout) {
@@ -332,7 +334,7 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
     }
 
     return Container(
-      height: 4,
+      height: AppTokens.s1,
       color: AppColorsNew.overlay,
       child: LinearProgressIndicator(
         value: timeoutProgress,
@@ -352,14 +354,14 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
           children: [
             const Icon(
               Icons.check_circle,
-              size: 80,
-              color: Colors.white,
+              size: AppTokens.iconDisplay,
+              color: AppColorsNew.white,
             ),
             SizedBox(height: AppTokens.s4),
             Text(
               'Mission Complete!',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: Colors.white,
+                color: AppColorsNew.white,
                 fontWeight: FontWeight.w600,
               ),
             ),

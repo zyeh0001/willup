@@ -377,22 +377,22 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     return mission.when(
       selfie: (requireMirror, successThreshold, inactivityTimeoutSeconds) =>
           const _MissionDisplayInfo(
-        icon: Icons.camera_alt,
-        color: AppColorsNew.missionSelfie,
-        label: 'Selfie',
-      ),
+            icon: Icons.camera_alt,
+            color: AppColorsNew.missionSelfie,
+            label: 'Selfie',
+          ),
       shape: (eligibleShapes, passingScore, inactivityTimeoutSeconds) =>
           const _MissionDisplayInfo(
-        icon: Icons.brush,
-        color: AppColorsNew.missionShape,
-        label: 'Draw',
-      ),
+            icon: Icons.brush,
+            color: AppColorsNew.missionShape,
+            label: 'Draw',
+          ),
       shake: (targetCount, inactivityTimeoutSeconds, sensitivity) =>
           const _MissionDisplayInfo(
-        icon: Icons.vibration,
-        color: AppColorsNew.missionShake,
-        label: 'Shake',
-      ),
+            icon: Icons.vibration,
+            color: AppColorsNew.missionShake,
+            label: 'Shake',
+          ),
     );
   }
 
@@ -424,8 +424,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     final snoozeInterval = displayAlarm?.snooze.intervalMinutes ?? 5;
     final canSnooze = displayAlarm == null
         ? false
-        : (displayAlarm.snooze.maxCount - displayAlarm.currentSnoozeCount) >
-              0;
+        : (displayAlarm.snooze.maxCount - displayAlarm.currentSnoozeCount) > 0;
 
     return PopScope(
       canPop: false, // Disable back button - must take action
@@ -435,18 +434,13 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                AppColorsNew.lightBg,
-                AppColorsNew.lightTeal,
-              ],
+              colors: [AppColorsNew.lightBg, AppColorsNew.lightTeal],
               stops: [0.3, 1.0],
             ),
           ),
           child: SafeArea(
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppTokens.s6,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: AppTokens.s6),
               child: Column(
                 children: [
                   SizedBox(height: AppTokens.s8),
@@ -468,7 +462,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                     _timeText,
                     style: TextStyle(
                       color: AppColorsNew.lightForeground,
-                      fontSize: 96,
+                      fontSize:
+                          96, // Extra large display (2x fontDisplay for alarm emphasis)
                       fontWeight: FontWeight.w300,
                       letterSpacing: -2,
                       height: 1.0,
@@ -505,8 +500,9 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                       children: missions.map((mission) {
                         final display = _getMissionDisplay(mission);
                         return Padding(
-                          padding:
-                              EdgeInsets.symmetric(horizontal: AppTokens.s2),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppTokens.s2,
+                          ),
                           child: _MissionCardLight(
                             icon: display.icon,
                             label: display.label,
@@ -526,16 +522,14 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                       onPressed: _isResolvingAlarm
                           ? null
                           : hasMissions
-                              ? _goToMissions
-                              : _dismissAlarmWithoutMissions,
+                          ? _goToMissions
+                          : _dismissAlarmWithoutMissions,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: theme.colorScheme.primary,
                         foregroundColor: AppColorsNew.lightForeground,
-                        disabledBackgroundColor:
-                            theme.colorScheme.primary.withValues(alpha: 0.5),
-                        padding: EdgeInsets.symmetric(
-                          vertical: AppTokens.s4,
-                        ),
+                        disabledBackgroundColor: theme.colorScheme.primary
+                            .withValues(alpha: 0.5),
+                        padding: EdgeInsets.symmetric(vertical: AppTokens.s4),
                         shape: RoundedRectangleBorder(
                           borderRadius: AppTokens.radiusCard,
                         ),
@@ -616,10 +610,7 @@ class _MissionDisplayInfo {
 
 /// Mission card widget for light background (alarm ringing screen)
 class _MissionCardLight extends StatelessWidget {
-  const _MissionCardLight({
-    required this.icon,
-    required this.label,
-  });
+  const _MissionCardLight({required this.icon, required this.label});
 
   final IconData icon;
   final String label;

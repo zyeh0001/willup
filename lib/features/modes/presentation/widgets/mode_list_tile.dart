@@ -130,23 +130,19 @@ class ModeListTile extends StatelessWidget {
         scheduleEnabled &&
         (mode.schedule.daily || mode.schedule.days.isNotEmpty);
     final bool hasOneTimeSchedule =
-        scheduleEnabled &&
-        !mode.schedule.daily &&
-        mode.schedule.days.isEmpty;
+        scheduleEnabled && !mode.schedule.daily && mode.schedule.days.isEmpty;
 
     // Build feature list with active state
     final hasAudio = mode.whiteNoise || mode.externalMusicSource != null;
-    final hasBlocking = mode.appBlockerEnabled && mode.blockedTargets.isNotEmpty;
+    final hasBlocking =
+        mode.appBlockerEnabled && mode.blockedTargets.isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            AppColorsNew.surface100,
-            AppColorsNew.surface75,
-          ],
+          colors: [AppColorsNew.surface100, AppColorsNew.surface75],
         ),
         borderRadius: AppTokens.radiusCardLg,
         border: Border.all(
@@ -155,13 +151,7 @@ class ModeListTile extends StatelessWidget {
               : AppColorsNew.borderDefault.withValues(alpha: 0.7),
           width: AppTokens.borderWidth,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColorsNew.borderDefault.withValues(alpha: 0.2),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        // Using layered surfaces instead of shadows (per design system)
       ),
       child: Material(
         color: AppColorsNew.transparent,
@@ -186,15 +176,15 @@ class ModeListTile extends StatelessWidget {
                   children: [
                     // Mode icon (rounded square)
                     Container(
-                      width: 56,
-                      height: 56,
+                      width: AppTokens.sizeIconContainerLg,
+                      height: AppTokens.sizeIconContainerLg,
                       decoration: BoxDecoration(
                         color: iconBgColor,
                         borderRadius: BorderRadius.circular(AppTokens.rLg),
                       ),
                       child: Icon(
                         icon,
-                        size: 32,
+                        size: AppTokens.iconXl,
                         color: iconColor,
                       ),
                     ),
@@ -220,10 +210,11 @@ class ModeListTile extends StatelessWidget {
                               children: [
                                 TextSpan(
                                   text: _formatDuration(mode.duration),
-                                  style: theme.textTheme.headlineSmall?.copyWith(
-                                    fontWeight: FontWeight.w400,
-                                    color: primaryColor,
-                                  ),
+                                  style: theme.textTheme.headlineSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w400,
+                                        color: primaryColor,
+                                      ),
                                 ),
                                 TextSpan(
                                   text: _formatDurationUnit(mode.duration),
@@ -241,10 +232,7 @@ class ModeListTile extends StatelessWidget {
                     // Three-dot menu
                     OverflowMenuButton(
                       items: [
-                        const OverflowMenuItem(
-                          value: 'edit',
-                          label: 'Edit',
-                        ),
+                        const OverflowMenuItem(value: 'edit', label: 'Edit'),
                         if (onReset != null)
                           const OverflowMenuItem(
                             value: 'reset',
@@ -369,12 +357,8 @@ class ModeSettingBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 14,
-            color: color,
-          ),
-          const SizedBox(width: 4),
+          Icon(icon, size: AppTokens.iconXs, color: color),
+          SizedBox(width: AppTokens.s1),
           Text(
             label,
             style: TextStyle(
@@ -450,8 +434,8 @@ class _ModeActiveBadgeState extends State<ModeActiveBadge>
               );
             },
             child: Container(
-              width: 6,
-              height: 6,
+              width: AppTokens.sizePulse,
+              height: AppTokens.sizePulse,
               decoration: BoxDecoration(
                 color: widget.color,
                 borderRadius: BorderRadius.circular(AppTokens.rFull),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/alarm/models/snooze_config.dart';
 import 'package:willup/shared/widgets/primary_button.dart';
 
@@ -110,10 +111,10 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
               style: theme.textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppTokens.s6),
             // Max count selector
             Text('Snooze Count', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.s2),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: List.generate(5, (index) {
@@ -153,10 +154,10 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
                 );
               }),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppTokens.s4),
             // Interval selector
             Text('Snooze Duration', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.s2),
             DropdownButtonFormField<int>(
               key: ValueKey(_intervalMinutes),
               initialValue: _intervalMinutes,
@@ -177,7 +178,7 @@ class _SnoozeConfigModalState extends State<SnoozeConfigModal> {
               },
               decoration: const InputDecoration(border: OutlineInputBorder()),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppTokens.s4),
             if (!widget.autoApply)
               PrimaryButton(label: 'Save', onPressed: _onSave),
           ],

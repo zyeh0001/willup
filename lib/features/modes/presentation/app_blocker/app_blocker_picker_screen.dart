@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/modes/presentation/app_blocker/app_blocker_controller.dart';
 import 'package:willup/features/modes/domain/app_blocker_settings.dart';
 import 'package:willup/features/modes/domain/blocked_target.dart';
@@ -114,14 +115,14 @@ class _AppBlockerPickerScreenState
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: LinearProgressIndicator(),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.s2),
             const TabBar(
               tabs: [
                 Tab(text: 'Apps'),
                 Tab(text: 'Webs'),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.s2),
             Expanded(
               child: TabBarView(
                 children: [
@@ -218,7 +219,7 @@ class _AppBlockerPickerScreenState
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppTokens.s2),
         Expanded(
           child: _TargetListView(
             targets: targets,

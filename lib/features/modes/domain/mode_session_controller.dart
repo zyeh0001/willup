@@ -264,10 +264,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
       return;
     }
-    state = state.copyWith(
-      mode: mode,
-      isPaused: session.isPaused,
-    );
+    state = state.copyWith(mode: mode, isPaused: session.isPaused);
     await _syncWhiteNoise(mode);
     await _refreshDoNotDisturbState();
     _scheduleExpiration(session);
@@ -283,10 +280,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       await stop();
       return;
     }
-    state = state.copyWith(
-      mode: mode,
-      isPaused: session.isPaused,
-    );
+    state = state.copyWith(mode: mode, isPaused: session.isPaused);
     await _syncWhiteNoise(mode);
     await _refreshDoNotDisturbState();
     if (session.isExpired) {
@@ -704,10 +698,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     await _store.save(pausedSession);
 
     // Update state
-    state = state.copyWith(
-      active: pausedSession,
-      isPaused: true,
-    );
+    state = state.copyWith(active: pausedSession, isPaused: true);
     _cancelExpirationTimer();
 
     // Pause white noise if playing
@@ -753,10 +744,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     await _store.save(resumedSession);
 
     // Update state
-    state = state.copyWith(
-      active: resumedSession,
-      isPaused: false,
-    );
+    state = state.copyWith(active: resumedSession, isPaused: false);
 
     // Resume white noise if it was paused by the session
     try {
@@ -862,10 +850,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
       clearExternalMusicSource: clearExternalMusicSource,
     );
     await ModesRepository.instance.upsert(updatedMode);
-    state = state.copyWith(
-      mode: updatedMode,
-      externalAudioPaused: false,
-    );
+    state = state.copyWith(mode: updatedMode, externalAudioPaused: false);
     await _syncWhiteNoise(updatedMode);
   }
 }

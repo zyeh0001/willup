@@ -42,14 +42,8 @@ class _AnimatedTimerDisplayState extends State<AnimatedTimerDisplay>
     )..repeat(reverse: true);
 
     // Subtle pulse from 0.95 to 1.05 scale (or glow intensity)
-    _pulseAnimation = Tween<double>(
-      begin: 0.95,
-      end: 1.05,
-    ).animate(
-      CurvedAnimation(
-        parent: _breathingController,
-        curve: Curves.easeInOut,
-      ),
+    _pulseAnimation = Tween<double>(begin: 0.95, end: 1.05).animate(
+      CurvedAnimation(parent: _breathingController, curve: Curves.easeInOut),
     );
   }
 
@@ -83,9 +77,7 @@ class _AnimatedTimerDisplayState extends State<AnimatedTimerDisplay>
 
     // If reduced motion is enabled, show static timer
     if (reduceMotion) {
-      return Center(
-        child: _buildTimerText(timerFontSize, theme),
-      );
+      return Center(child: _buildTimerText(timerFontSize, theme));
     }
 
     // Build with animation

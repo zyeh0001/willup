@@ -36,11 +36,17 @@ class MissionChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: AppTokens.s3, vertical: AppTokens.s2),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppTokens.s3,
+          vertical: AppTokens.s2,
+        ),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.15),
           borderRadius: AppTokens.radiusPill,
-          border: Border.all(color: color.withValues(alpha: 0.4), width: AppTokens.borderWidthStrong),
+          border: Border.all(
+            color: color.withValues(alpha: 0.4),
+            width: AppTokens.borderWidthStrong,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -59,12 +65,12 @@ class MissionChip extends StatelessWidget {
                   ),
                 ),
                 if (configSummary != null) ...[
-                  const SizedBox(height: 2),
+                  SizedBox(height: AppTokens.s1 / 2), // 2px spacing
                   Text(
                     configSummary!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: AppColorsNew.foregroundMuted,
-                      fontSize: 11,
+                      fontSize: AppTokens.fontXs,
                       height: 1.2,
                     ),
                   ),
@@ -75,7 +81,11 @@ class MissionChip extends StatelessWidget {
               SizedBox(width: AppTokens.s2),
               GestureDetector(
                 onTap: onRemove,
-                child: Icon(Icons.close, size: 18, color: AppColorsNew.foregroundMuted),
+                child: Icon(
+                  Icons.close,
+                  size: AppTokens.icon2Xs,
+                  color: AppColorsNew.foregroundMuted,
+                ),
               ),
             ],
           ],
@@ -104,16 +114,26 @@ class AddMissionButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: AppTokens.s3, vertical: AppTokens.s2),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppTokens.s3,
+          vertical: AppTokens.s2,
+        ),
         decoration: BoxDecoration(
           color: AppColorsNew.surface100,
           borderRadius: AppTokens.radiusPill,
-          border: Border.all(color: AppColorsNew.borderStrong, width: AppTokens.borderWidthStrong),
+          border: Border.all(
+            color: AppColorsNew.borderStrong,
+            width: AppTokens.borderWidthStrong,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.add, size: AppTokens.iconMd, color: AppColorsNew.foregroundMuted),
+            Icon(
+              Icons.add,
+              size: AppTokens.iconMd,
+              color: AppColorsNew.foregroundMuted,
+            ),
             SizedBox(width: AppTokens.s1),
             Text(
               label,

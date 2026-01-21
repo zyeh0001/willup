@@ -30,6 +30,27 @@ abstract final class AppTokens {
   /// 48px - Extra large spacing
   static const double s8 = 48.0;
 
+  /// 60px - Huge spacing (mission screens, large gaps)
+  static const double s9 = 60.0;
+
+  /// 80px - Icon container size
+  static const double s10 = 80.0;
+
+  /// 90px - Result display areas
+  static const double s11 = 90.0;
+
+  /// 120px - Hero icon containers
+  static const double s12 = 120.0;
+
+  /// 160px - Large mission icons (shake)
+  static const double s13 = 160.0;
+
+  /// 250px - Wide progress bars
+  static const double s14 = 250.0;
+
+  /// 320px - Image picker height
+  static const double s15 = 320.0;
+
   // ===== Border Radius =====
   /// 6px - Small elements (badges, small buttons)
   static const double rSm = 6.0;
@@ -58,6 +79,12 @@ abstract final class AppTokens {
 
   /// 2px - Emphasized border width
   static const double borderWidthStrong = 2.0;
+
+  /// 3px - Heavy border width (hero elements)
+  static const double borderWidthHeavy = 3.0;
+
+  /// 4px - Extra heavy border width (mission success, important states)
+  static const double borderWidthExtra = 4.0;
 
   // ===== Typography Scale =====
   /// 11px - Extra small labels
@@ -98,8 +125,14 @@ abstract final class AppTokens {
   static const Duration durationSlow = Duration(milliseconds: 300);
 
   // ===== Icon Sizes =====
+  /// 14px - Tiny icons (badges, mini indicators)
+  static const double iconXs = 14.0;
+
   /// 16px - Small icons
   static const double iconSm = 16.0;
+
+  /// 18px - Close icons, small action buttons
+  static const double icon2Xs = 18.0;
 
   /// 20px - Default icons
   static const double iconMd = 20.0;
@@ -107,8 +140,42 @@ abstract final class AppTokens {
   /// 24px - Large icons
   static const double iconLg = 24.0;
 
-  /// 32px - Extra large icons
+  /// 28px - Extra large icons (mission configs)
+  static const double icon2Xl = 28.0;
+
+  /// 32px - Hero icons (mode icons)
   static const double iconXl = 32.0;
+
+  /// 40px - Large action icons
+  static const double icon3Xl = 40.0;
+
+  /// 48px - Empty state icons
+  static const double icon4Xl = 48.0;
+
+  /// 60px - Hero modal icons
+  static const double icon5Xl = 60.0;
+
+  /// 80px - Huge display icons (mission success)
+  static const double iconDisplay = 80.0;
+
+  // ===== Container Sizes =====
+  /// 6px - Pulse indicator dot
+  static const double sizePulse = 6.0;
+
+  /// 46px - Small icon container (settings)
+  static const double sizeIconContainerSm = 46.0;
+
+  /// 48px - Medium icon container (snooze config)
+  static const double sizeIconContainerMd = 48.0;
+
+  /// 52px - Medium-large icon container (settings avatar)
+  static const double sizeIconContainerMdLg = 52.0;
+
+  /// 56px - Large icon container (mode cards)
+  static const double sizeIconContainerLg = 56.0;
+
+  /// 72px - Mission card size (alarm ringing screen)
+  static const double sizeMissionCard = 72.0;
 
   // ===== Commonly Used EdgeInsets =====
   /// Card padding: 16px all sides
@@ -143,20 +210,30 @@ abstract final class AppTokens {
 
   // ===== Commonly Used BorderRadius =====
   /// Button radius: 8px
-  static const BorderRadius radiusButton = BorderRadius.all(Radius.circular(rMd));
+  static const BorderRadius radiusButton = BorderRadius.all(
+    Radius.circular(rMd),
+  );
 
   /// Card radius: 12px
   static const BorderRadius radiusCard = BorderRadius.all(Radius.circular(rLg));
 
   /// Premium/hero card radius: 20px
-  static const BorderRadius radiusCardLg = BorderRadius.all(Radius.circular(rXxl));
+  static const BorderRadius radiusCardLg = BorderRadius.all(
+    Radius.circular(rXxl),
+  );
 
   /// Input radius: 8px
-  static const BorderRadius radiusInput = BorderRadius.all(Radius.circular(rMd));
+  static const BorderRadius radiusInput = BorderRadius.all(
+    Radius.circular(rMd),
+  );
 
   /// Modal radius: 12px
-  static const BorderRadius radiusModal = BorderRadius.all(Radius.circular(rLg));
+  static const BorderRadius radiusModal = BorderRadius.all(
+    Radius.circular(rLg),
+  );
 
   /// Pill radius: 999px
-  static const BorderRadius radiusPill = BorderRadius.all(Radius.circular(rFull));
+  static const BorderRadius radiusPill = BorderRadius.all(
+    Radius.circular(rFull),
+  );
 }

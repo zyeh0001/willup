@@ -202,13 +202,7 @@ class AlarmCard extends StatelessWidget {
           ),
           width: AppTokens.borderWidth,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColorsNew.borderDefault.withValues(alpha: 0.2),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        // Using layered surfaces instead of shadows (per design system)
       ),
       child: Material(
         color: AppColorsNew.transparent,
@@ -506,7 +500,7 @@ class _InProgressChipState extends State<_InProgressChip>
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.s2,
-        vertical: 2,
+        vertical: AppTokens.s1 / 2, // 2px vertical padding
       ),
       decoration: BoxDecoration(
         color: widget.color.withValues(alpha: 0.15),
@@ -530,8 +524,8 @@ class _InProgressChipState extends State<_InProgressChip>
               );
             },
             child: Container(
-              width: 6,
-              height: 6,
+              width: AppTokens.sizePulse,
+              height: AppTokens.sizePulse,
               decoration: BoxDecoration(
                 color: widget.color,
                 borderRadius: BorderRadius.circular(AppTokens.rFull),

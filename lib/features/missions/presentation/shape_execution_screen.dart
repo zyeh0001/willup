@@ -235,19 +235,21 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
 
                     // Target shape icon
                     Container(
-                      width: 80,
-                      height: 80,
+                      width: AppTokens.s10,
+                      height: AppTokens.s10,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColorsNew.missionShape.withValues(alpha: 0.15),
+                        color: AppColorsNew.missionShape.withValues(
+                          alpha: 0.15,
+                        ),
                         border: Border.all(
                           color: AppColorsNew.missionShape,
-                          width: 2,
+                          width: AppTokens.borderWidthStrong,
                         ),
                       ),
                       child: Icon(
                         _getShapeIcon(_targetShape),
-                        size: 40,
+                        size: AppTokens.icon3Xl,
                         color: AppColorsNew.missionShape,
                       ),
                     ),
@@ -289,7 +291,10 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
                     SizedBox(height: AppTokens.s6),
 
                     // Result display area
-                    SizedBox(height: 90, child: _buildResultDisplay()),
+                    SizedBox(
+                      height: AppTokens.s11,
+                      child: _buildResultDisplay(),
+                    ),
 
                     if (_failedAttempts >= 10) ...[
                       SizedBox(height: AppTokens.s3),
@@ -302,9 +307,7 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
 
             // Intermediate success overlay
             if (showingIntermediateSuccess)
-              Positioned.fill(
-                child: buildIntermediateSuccessOverlay(context),
-              ),
+              Positioned.fill(child: buildIntermediateSuccessOverlay(context)),
           ],
         ),
       ),
@@ -332,8 +335,10 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
         children: [
           Icon(
             result.passed ? Icons.check_circle : Icons.cancel,
-            color: result.passed ? AppColorsNew.success : AppColorsNew.destructive,
-            size: 32,
+            color: result.passed
+                ? AppColorsNew.success
+                : AppColorsNew.destructive,
+            size: AppTokens.iconXl,
           ),
           SizedBox(width: AppTokens.s3),
           Text(
@@ -341,7 +346,9 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
                 ? '$scorePercent% - Great!'
                 : '$scorePercent% - Try again',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: result.passed ? AppColorsNew.success : AppColorsNew.destructive,
+              color: result.passed
+                  ? AppColorsNew.success
+                  : AppColorsNew.destructive,
               fontWeight: FontWeight.w600,
             ),
           ),

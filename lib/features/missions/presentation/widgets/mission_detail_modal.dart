@@ -65,14 +65,21 @@ class MissionDetailModal extends StatelessWidget {
             color: AppColorsNew.surface100,
             child: Center(
               child: Container(
-                width: 120,
-                height: 120,
+                width: AppTokens.s12,
+                height: AppTokens.s12,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: effectiveIconColor.withValues(alpha: 0.15),
-                  border: Border.all(color: effectiveIconColor, width: 3),
+                  border: Border.all(
+                    color: effectiveIconColor,
+                    width: AppTokens.borderWidthHeavy,
+                  ),
                 ),
-                child: Icon(exampleIcon, size: 60, color: effectiveIconColor),
+                child: Icon(
+                  exampleIcon,
+                  size: AppTokens.icon5Xl,
+                  color: effectiveIconColor,
+                ),
               ),
             ),
           ),
@@ -97,7 +104,7 @@ class MissionDetailModal extends StatelessWidget {
                         children: [
                           Icon(
                             Icons.settings,
-                            size: 48,
+                            size: AppTokens.icon4Xl,
                             color: AppColorsNew.foregroundMuted,
                           ),
                           SizedBox(height: AppTokens.s3),
@@ -130,17 +137,20 @@ class MissionDetailModal extends StatelessWidget {
                                   vertical: AppTokens.s4,
                                 ),
                                 backgroundColor: effectiveIconColor,
-                                foregroundColor: Colors.black,
+                                foregroundColor: AppColorsNew.black,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(AppTokens.rLg),
+                                  borderRadius: BorderRadius.circular(
+                                    AppTokens.rLg,
+                                  ),
                                 ),
                               ),
                               child: const Text(
                                 'Confirm',
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: AppTokens.fontLg,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: 1.2,
+                                  letterSpacing:
+                                      1.2, // Custom spacing for emphasis
                                 ),
                               ),
                             ),
@@ -206,15 +216,17 @@ class _TryOutButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         padding: EdgeInsets.symmetric(vertical: AppTokens.s4),
         foregroundColor: color,
-        side: BorderSide(color: color, width: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTokens.rLg)),
+        side: BorderSide(color: color, width: AppTokens.borderWidthStrong),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTokens.rLg),
+        ),
       ),
       child: const Text(
         'Try Out',
         style: TextStyle(
-          fontSize: 16,
+          fontSize: AppTokens.fontLg,
           fontWeight: FontWeight.w600,
-          letterSpacing: 1.2,
+          letterSpacing: 1.2, // Custom spacing for emphasis
         ),
       ),
     );

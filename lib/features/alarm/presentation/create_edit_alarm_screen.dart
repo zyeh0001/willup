@@ -162,8 +162,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     final activeMissionId = await NativeAlarmService.getActiveMissionId();
     if (!mounted) return;
     final isMissionActive =
-        activeMissionId != -1 &&
-        widget.alarm!.id.hashCode == activeMissionId;
+        activeMissionId != -1 && widget.alarm!.id.hashCode == activeMissionId;
     final isPendingSnooze =
         editingAlarm != null &&
         editingAlarm.currentSnoozeCount > 0 &&
@@ -457,7 +456,12 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(AppTokens.s4, AppTokens.s3, AppTokens.s4, AppTokens.s4),
+                padding: EdgeInsets.fromLTRB(
+                  AppTokens.s4,
+                  AppTokens.s3,
+                  AppTokens.s4,
+                  AppTokens.s4,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -479,7 +483,9 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
                     // Alarm Options
                     _buildAlarmOptions(),
-                    SizedBox(height: AppTokens.s8 * 2), // Space for fixed button
+                    SizedBox(
+                      height: AppTokens.s8 * 2,
+                    ), // Space for fixed button
                   ],
                 ),
               ),
@@ -568,9 +574,9 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             ),
             Text(
               '${_selectedMissions.length}/3',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(color: AppColorsNew.foregroundMuted),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppColorsNew.foregroundMuted,
+              ),
             ),
           ],
         ),
@@ -748,7 +754,12 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       builder: (sheetContext) {
         return SafeArea(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(AppTokens.s4, AppTokens.s3, AppTokens.s4, AppTokens.s6),
+            padding: EdgeInsets.fromLTRB(
+              AppTokens.s4,
+              AppTokens.s3,
+              AppTokens.s4,
+              AppTokens.s6,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

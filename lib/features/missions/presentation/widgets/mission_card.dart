@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme/app_tokens.dart';
+
 /// Mission card widget that displays a mission type with its details
 class MissionCard extends StatelessWidget {
   final IconData icon;
@@ -21,27 +23,29 @@ class MissionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final isAvailable = status == null || status == 'Available';
 
     return Card(
-      elevation: 2,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppTokens.radiusCard,
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: AppTokens.paddingCard,
           child: Row(
             children: [
               // Mission icon
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppTokens.s3),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
+                  color: color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(AppTokens.rLg),
                 ),
-                child: Icon(icon, color: color, size: 32),
+                child: Icon(icon, color: color, size: AppTokens.iconXl),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppTokens.s4),
               // Mission details
               Expanded(
                 child: Column(
@@ -50,45 +54,40 @@ class MissionCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          child: Text(title, style: textTheme.titleLarge),
                         ),
                         if (!isAvailable && status != null)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                              horizontal: AppTokens.s2,
+                              vertical: AppTokens.s1,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.grey.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(12),
+                              color: colorScheme.surfaceContainer,
+                              borderRadius: BorderRadius.circular(
+                                AppTokens.rSm,
+                              ),
                             ),
                             child: Text(
                               status!,
-                              style: TextStyle(
-                                fontSize: 8,
-                                color: Colors.grey[400],
-                                fontWeight: FontWeight.w400,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: TextStyle(fontSize: 14, color: Colors.grey[400]),
-                    ),
+                    const SizedBox(height: AppTokens.s1),
+                    Text(description, style: textTheme.bodyMedium),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(Icons.arrow_forward_ios, color: Colors.grey[600], size: 16),
+              const SizedBox(width: AppTokens.s2),
+              Icon(
+                Icons.arrow_forward_ios,
+                color: colorScheme.onSurfaceVariant,
+                size: AppTokens.iconSm,
+              ),
             ],
           ),
         ),

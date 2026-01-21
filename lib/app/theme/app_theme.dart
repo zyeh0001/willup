@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'accent_palette.dart';
 import 'app_colors_new.dart';
@@ -54,7 +55,8 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      fontFamily: 'SF Pro Display',
+      textTheme: GoogleFonts.interTextTheme(textTheme),
+      primaryTextTheme: GoogleFonts.interTextTheme(textTheme),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColorsNew.bg,
       canvasColor: AppColorsNew.surface75,
@@ -65,10 +67,6 @@ abstract final class AppTheme {
       highlightColor: AppColorsNew.surface200.withValues(alpha: 0.2),
       hoverColor: AppColorsNew.surface200.withValues(alpha: 0.1),
       focusColor: accent.primary.withValues(alpha: 0.2),
-
-      // Typography
-      textTheme: textTheme,
-      primaryTextTheme: textTheme,
 
       // AppBar
       appBarTheme: AppBarTheme(

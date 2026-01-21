@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/app_blocker_channel.dart';
 import 'package:willup/features/modes/data/app_blocker_store.dart';
 import 'package:willup/features/modes/domain/app_blocker_session_manager.dart';
@@ -89,12 +90,12 @@ class _AppBlockerSetupWizardState extends State<AppBlockerSetupWizard>
                     'Grant permissions so WillUp can block apps and websites even in split-screen or pop-up views.',
                     style: theme.textTheme.bodyMedium,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppTokens.s4),
                   Expanded(
                     child: ListView.separated(
                       itemCount: defaultAppBlockerPermissionSteps.length,
                       separatorBuilder: (context, _) =>
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppTokens.s3),
                       itemBuilder: (context, index) {
                         final step = defaultAppBlockerPermissionSteps[index];
                         final granted = _granted.contains(step.key);

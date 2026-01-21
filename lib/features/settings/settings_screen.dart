@@ -23,10 +23,7 @@ class SettingsScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Accent Color',
-                style: theme.textTheme.titleMedium,
-              ),
+              Text('Accent Color', style: theme.textTheme.titleMedium),
               Flexible(
                 child: Text(
                   selected.label,
@@ -60,10 +57,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppTokens.s6),
           // Support section
-          Text(
-            'Support',
-            style: theme.textTheme.titleMedium,
-          ),
+          Text('Support', style: theme.textTheme.titleMedium),
           const SizedBox(height: AppTokens.s3),
           SettingsCard(
             child: ListTile(

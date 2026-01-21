@@ -301,11 +301,11 @@ class WhiteNoisePlaybackController extends Notifier<WhiteNoisePlaybackState> {
       }
       return;
     }
-      if (!state.sessionOverride && mode.whiteNoiseSound != null) {
-        final bool soundChanged = mode.whiteNoiseSound != previousSound;
-        final bool volumeChanged = (previousVolume - _volume).abs() > 0.0001;
-        if (soundChanged) {
-          _currentSound = mode.whiteNoiseSound;
+    if (!state.sessionOverride && mode.whiteNoiseSound != null) {
+      final bool soundChanged = mode.whiteNoiseSound != previousSound;
+      final bool volumeChanged = (previousVolume - _volume).abs() > 0.0001;
+      if (soundChanged) {
+        _currentSound = mode.whiteNoiseSound;
       }
       if (state.status == WhiteNoiseStatus.playing &&
           _currentSound != null &&

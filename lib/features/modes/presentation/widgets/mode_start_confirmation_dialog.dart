@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_display_formatter.dart';
 import 'package:willup/shared/app_strings.dart';
@@ -47,22 +49,24 @@ class ModeStartConfirmationDialog {
           ),
           // Simplified strict mode warning (icon + softer colored text)
           if (mode.strictMode) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: AppTokens.s2),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.warning_rounded,
-                  color: Color(0xFFE57373), // Softer red
-                  size: 16,
+                  color: AppColorsNew.destructive.withValues(
+                    alpha: 0.8,
+                  ), // Softer destructive red
+                  size: AppTokens.iconSm,
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: AppTokens.s2 / 1.33), // ~6px
                 Expanded(
                   child: Text(
                     'Strict mode — cannot be paused or stopped',
                     style: TextStyle(
-                      color: const Color(0xFFE57373), // Softer red
-                      fontSize: 12,
+                      color: AppColorsNew.destructive.withValues(alpha: 0.8),
+                      fontSize: AppTokens.fontSm,
                       height: 1.3,
                     ),
                   ),

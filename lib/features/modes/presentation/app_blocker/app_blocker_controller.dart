@@ -299,10 +299,7 @@ class AppBlockerController extends Notifier<AppBlockerState> {
         updated.add(target);
       }
       _updateSettings(
-        state.settings.copyWith(
-          blockedTargets: updated,
-          enabled: true,
-        ),
+        state.settings.copyWith(blockedTargets: updated, enabled: true),
       );
     } else {
       _updateSettings(

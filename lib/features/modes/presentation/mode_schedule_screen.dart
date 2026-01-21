@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
 import 'package:willup/shared/widgets/time_picker.dart';
@@ -69,7 +70,7 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Time', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppTokens.s3),
               TimePicker(
                 initialHour: _selectedHour,
                 initialMinute: _selectedMinute,
@@ -82,7 +83,7 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
                   });
                 },
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppTokens.s6),
               DaySelector(
                 initialSelectedDays: _days.toSet(),
                 dailyLabel: 'Daily',
@@ -97,7 +98,7 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
                   });
                 },
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppTokens.s6),
             ],
           ),
         ),

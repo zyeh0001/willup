@@ -100,23 +100,30 @@ class ShapeSelectionWidget extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppTokens.rLg),
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: AppTokens.s4, vertical: AppTokens.s3),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppTokens.s4,
+          vertical: AppTokens.s3,
+        ),
         decoration: BoxDecoration(
           color: isSelected
               ? AppColorsNew.missionShape.withValues(alpha: 0.15)
               : AppColorsNew.surface100,
           borderRadius: BorderRadius.circular(AppTokens.rLg),
           border: Border.all(
-            color: isSelected ? AppColorsNew.missionShape : Colors.transparent,
-            width: 2,
+            color: isSelected
+                ? AppColorsNew.missionShape
+                : AppColorsNew.transparent,
+            width: AppTokens.borderWidthStrong,
           ),
         ),
         child: Row(
           children: [
             Icon(
               icon,
-              color: isSelected ? AppColorsNew.missionShape : AppColorsNew.foregroundMuted,
-              size: 28,
+              color: isSelected
+                  ? AppColorsNew.missionShape
+                  : AppColorsNew.foregroundMuted,
+              size: AppTokens.icon2Xl,
             ),
             SizedBox(width: AppTokens.s4),
             Expanded(
@@ -127,7 +134,9 @@ class ShapeSelectionWidget extends StatelessWidget {
                     label,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? AppColorsNew.missionShape : Colors.white,
+                      color: isSelected
+                          ? AppColorsNew.missionShape
+                          : AppColorsNew.foreground,
                     ),
                   ),
                   Text(
@@ -164,15 +173,20 @@ class ShapeSelectionWidget extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(AppTokens.rLg),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: AppTokens.s4, vertical: AppTokens.s3),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppTokens.s4,
+            vertical: AppTokens.s3,
+          ),
           decoration: BoxDecoration(
             color: isSelected
                 ? AppColorsNew.missionShape.withValues(alpha: 0.15)
                 : AppColorsNew.surface100,
             borderRadius: BorderRadius.circular(AppTokens.rLg),
             border: Border.all(
-              color: isSelected ? AppColorsNew.missionShape : Colors.transparent,
-              width: 2,
+              color: isSelected
+                  ? AppColorsNew.missionShape
+                  : AppColorsNew.transparent,
+              width: AppTokens.borderWidthStrong,
             ),
           ),
           child: Row(
@@ -182,7 +196,7 @@ class ShapeSelectionWidget extends StatelessWidget {
                 color: isSelected
                     ? AppColorsNew.missionShape
                     : AppColorsNew.foregroundMuted,
-                size: 28,
+                size: AppTokens.icon2Xl,
               ),
               SizedBox(width: AppTokens.s4),
               Expanded(
@@ -190,12 +204,17 @@ class ShapeSelectionWidget extends StatelessWidget {
                   label,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: isSelected ? AppColorsNew.missionShape : Colors.white,
+                    color: isSelected
+                        ? AppColorsNew.missionShape
+                        : AppColorsNew.foreground,
                   ),
                 ),
               ),
               if (isSelected)
-                const Icon(Icons.check_circle, color: AppColorsNew.missionShape),
+                const Icon(
+                  Icons.check_circle,
+                  color: AppColorsNew.missionShape,
+                ),
             ],
           ),
         ),
@@ -262,8 +281,8 @@ class PassingScoreSelector extends StatelessWidget {
                       border: Border.all(
                         color: isSelected
                             ? AppColorsNew.missionShape
-                            : Colors.transparent,
-                        width: 2,
+                            : AppColorsNew.transparent,
+                        width: AppTokens.borderWidthStrong,
                       ),
                     ),
                     child: Column(
@@ -274,7 +293,7 @@ class PassingScoreSelector extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                             color: isSelected
                                 ? AppColorsNew.missionShape
-                                : Colors.white,
+                                : AppColorsNew.foreground,
                           ),
                         ),
                         SizedBox(height: AppTokens.s1),
@@ -282,7 +301,8 @@ class PassingScoreSelector extends StatelessWidget {
                           difficulty,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: AppColorsNew.foregroundMuted,
-                            fontSize: 10,
+                            fontSize:
+                                10, // Smaller than fontXs for compact display
                           ),
                         ),
                       ],

@@ -377,12 +377,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
         Positioned.fill(child: CameraPreview(_controller!)),
 
         // Thin progress bar at very top
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: buildTimeoutProgressBar(),
-        ),
+        Positioned(top: 0, left: 0, right: 0, child: buildTimeoutProgressBar()),
 
         // Instruction text at top
         Positioned(
@@ -424,9 +419,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
 
         // Intermediate success overlay (between missions)
         if (showingIntermediateSuccess)
-          Positioned.fill(
-            child: buildIntermediateSuccessOverlay(context),
-          ),
+          Positioned.fill(child: buildIntermediateSuccessOverlay(context)),
       ],
     );
   }
@@ -457,7 +450,10 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
           // Info icon button to show tips
           IconButton(
             onPressed: _showTipsDialog,
-            icon: const Icon(Icons.info_outline, color: AppColorsNew.foreground),
+            icon: const Icon(
+              Icons.info_outline,
+              color: AppColorsNew.foreground,
+            ),
             tooltip: 'Show tips',
           ),
         ],
@@ -484,7 +480,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
           ];
 
     final tipItems = <Widget>[
-      const SizedBox(height: 12), // Space between title and first tip
+      const SizedBox(height: AppTokens.s3), // Space between title and first tip
       ...tips.asMap().entries.map(
         (entry) => Padding(
           padding: EdgeInsets.only(
@@ -542,12 +538,17 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
       child: GestureDetector(
         onTap: _isValidating ? null : _captureAndValidate,
         child: Container(
-          width: 80,
-          height: 80,
+          width: AppTokens.s10,
+          height: AppTokens.s10,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: _isValidating ? AppColorsNew.borderStrong : AppColorsNew.foreground,
-            border: Border.all(color: AppColorsNew.foreground, width: 4),
+            color: _isValidating
+                ? AppColorsNew.borderStrong
+                : AppColorsNew.foreground,
+            border: Border.all(
+              color: AppColorsNew.foreground,
+              width: AppTokens.borderWidthExtra,
+            ),
           ),
           child: _isValidating
               ? const Center(
@@ -558,7 +559,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
               : const Icon(
                   Icons.camera_alt,
                   color: AppColorsNew.foreground,
-                  size: 40,
+                  size: AppTokens.icon3Xl,
                 ),
         ),
       ),
@@ -580,7 +581,10 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColorsNew.destructive,
               foregroundColor: AppColorsNew.white,
-              padding: EdgeInsets.symmetric(horizontal: AppTokens.s6, vertical: AppTokens.s4),
+              padding: EdgeInsets.symmetric(
+                horizontal: AppTokens.s6,
+                vertical: AppTokens.s4,
+              ),
             ),
           ),
 
@@ -595,7 +599,10 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
                 color: _isValidating
                     ? AppColorsNew.borderStrong
                     : AppColorsNew.foreground,
-                border: Border.all(color: AppColorsNew.foreground, width: 4),
+                border: Border.all(
+                  color: AppColorsNew.foreground,
+                  width: AppTokens.borderWidthExtra,
+                ),
               ),
               child: _isValidating
                   ? const Center(
@@ -606,7 +613,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
                   : const Icon(
                       Icons.camera_alt,
                       color: AppColorsNew.foreground,
-                      size: 40,
+                      size: AppTokens.icon3Xl,
                     ),
             ),
           ),
@@ -661,7 +668,7 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
           children: [
             const Icon(
               Icons.camera_alt_outlined,
-              size: 80,
+              size: AppTokens.iconDisplay,
               color: AppColorsNew.destructive,
             ),
             SizedBox(height: AppTokens.s6),

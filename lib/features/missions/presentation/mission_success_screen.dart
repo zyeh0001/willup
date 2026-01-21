@@ -110,22 +110,20 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
               ScaleTransition(
                 scale: _scaleAnimation,
                 child: Container(
-                  width: 120,
-                  height: 120,
+                  width: AppTokens.s12,
+                  height: AppTokens.s12,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
+                    color: AppColorsNew.white,
+                    // Using border instead of shadow (per design system)
+                    border: Border.all(
+                      color: AppColorsNew.white.withValues(alpha: 0.3),
+                      width: AppTokens.borderWidthExtra,
+                    ),
                   ),
                   child: const Icon(
                     Icons.check_rounded,
-                    size: 80,
+                    size: AppTokens.iconDisplay,
                     color: AppColorsNew.success,
                   ),
                 ),
@@ -137,7 +135,7 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
               Text(
                 'All Missions Complete!',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: Colors.white,
+                  color: AppColorsNew.white,
                   fontWeight: FontWeight.w600,
                 ),
               ),

@@ -203,7 +203,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           ),
                           // Hours label
                           Padding(
-                            padding: EdgeInsets.symmetric(horizontal: AppTokens.s1),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppTokens.s1,
+                            ),
                             child: Text(
                               'hr',
                               style: TextStyle(
@@ -257,7 +259,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                           ),
                           // Minutes label
                           Padding(
-                            padding: EdgeInsets.symmetric(horizontal: AppTokens.s1),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppTokens.s1,
+                            ),
                             child: Text(
                               'min',
                               style: TextStyle(
@@ -421,8 +425,8 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     }
 
     // Check app blocker
-    final appBlockerIsInvalid = _draft.appBlocker.enabled &&
-        _draft.appBlocker.blockedTargets.isEmpty;
+    final appBlockerIsInvalid =
+        _draft.appBlocker.enabled && _draft.appBlocker.blockedTargets.isEmpty;
 
     // Update all error states at once
     setState(() {
@@ -433,8 +437,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     });
 
     // If any validation failed, don't proceed
-    hasErrors = nameIsEmpty || durationIsInvalid ||
-                scheduleHasConflict || appBlockerIsInvalid;
+    hasErrors =
+        nameIsEmpty ||
+        durationIsInvalid ||
+        scheduleHasConflict ||
+        appBlockerIsInvalid;
     if (hasErrors) {
       return;
     }
@@ -678,7 +685,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         labelText: 'Mode name',
                         hintText: 'Please fill in the mode name',
                         suffixIcon: const Icon(Icons.clear),
-                        errorText: _nameInvalid ? 'Mode name is required' : null,
+                        errorText: _nameInvalid
+                            ? 'Mode name is required'
+                            : null,
                         onSuffixIconTap: () {
                           setState(() {
                             _nameController.clear();
@@ -847,13 +856,14 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                     if (_draft.type == ModeType.preSleep &&
                         _currentAudioMode != AudioMode.none)
                       Padding(
-                        padding: EdgeInsets.only(top: AppTokens.s2, left: AppTokens.s1),
+                        padding: EdgeInsets.only(
+                          top: AppTokens.s2,
+                          left: AppTokens.s1,
+                        ),
                         child: Text(
                           'Sleep mode behavior: Audio will automatically stop when the session ends.',
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: AppColorsNew.foregroundLight,
-                              ),
+                              ?.copyWith(color: AppColorsNew.foregroundLight),
                         ),
                       ),
                     SizedBox(height: AppTokens.s3),
@@ -888,7 +898,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                             ? const SizedBox(
                                 width: 24,
                                 height: 24,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : Switch.adaptive(
                                 value: _draft.appBlocker.enabled,
@@ -965,7 +977,9 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                         });
                       },
                     ),
-                    SizedBox(height: AppTokens.s8 * 2), // Space for fixed button
+                    SizedBox(
+                      height: AppTokens.s8 * 2,
+                    ), // Space for fixed button
                   ],
                 ),
               ),

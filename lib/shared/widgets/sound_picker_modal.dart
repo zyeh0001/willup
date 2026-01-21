@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
@@ -232,25 +232,21 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
         await SystemRingtoneService.playRingtone(id);
       },
       appAsset: (path, loop) async {
-        // Play app asset sound using audioplayers
+        // Play app asset sound using just_audio
         try {
           debugPrint('Attempting to play asset: $path');
 
           // Reset player to clean state
           await _audioPlayer.stop();
 
-          // audioplayers expects path WITHOUT 'assets/' prefix
-          // e.g., "assets/audio/alarm/campfire.mp3" -> "audio/alarm/campfire.mp3"
-          final assetPath = path.replaceFirst('assets/', '');
-          debugPrint('Loading asset with path: $assetPath');
-
-          // Set release mode (loop or not)
-          await _audioPlayer.setReleaseMode(
-            loop ? ReleaseMode.loop : ReleaseMode.release,
+          // Set loop mode
+          await _audioPlayer.setLoopMode(
+            loop ? LoopMode.one : LoopMode.off,
           );
 
-          // Play the asset
-          await _audioPlayer.play(AssetSource(assetPath));
+          // Load and play the asset (just_audio expects full asset path)
+          await _audioPlayer.setAsset(path);
+          await _audioPlayer.play();
           debugPrint('Asset playback started successfully');
         } catch (e, stackTrace) {
           // Handle error (e.g., asset not found)

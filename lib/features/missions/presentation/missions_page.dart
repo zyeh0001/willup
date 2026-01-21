@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_card.dart';
 import 'package:willup/features/missions/presentation/widgets/mission_configuration_sheet.dart';
@@ -58,7 +59,8 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: missions.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      separatorBuilder: (context, index) =>
+          const SizedBox(height: AppTokens.s3),
       itemBuilder: (context, index) {
         final mission = missions[index];
         return MissionCard(

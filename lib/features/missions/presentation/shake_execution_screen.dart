@@ -214,7 +214,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                       textAlign: TextAlign.center,
                     ),
 
-                    const SizedBox(height: 60),
+                    const SizedBox(height: AppTokens.s9),
 
                     // Animated phone icon
                     AnimatedBuilder(
@@ -223,8 +223,8 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                         return Transform.rotate(
                           angle: _shakeAnimation.value,
                           child: Container(
-                            width: 160,
-                            height: 160,
+                            width: AppTokens.s13,
+                            height: AppTokens.s13,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: AppColorsNew.missionShake.withValues(
@@ -232,12 +232,12 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                               ),
                               border: Border.all(
                                 color: AppColorsNew.missionShake,
-                                width: 3,
+                                width: AppTokens.borderWidthHeavy,
                               ),
                             ),
                             child: Icon(
                               Icons.phone_android,
-                              size: 80,
+                              size: AppTokens.iconDisplay,
                               color: AppColorsNew.missionShake,
                             ),
                           ),
@@ -245,7 +245,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
                       },
                     ),
 
-                    const SizedBox(height: 60),
+                    const SizedBox(height: AppTokens.s9),
 
                     // Shake count display
                     Text(
@@ -260,7 +260,7 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
 
                     // Progress indicator
                     SizedBox(
-                      width: 250,
+                      width: AppTokens.s14,
                       child: LinearProgressIndicator(
                         value: progress,
                         backgroundColor: AppColorsNew.missionShake.withValues(
@@ -288,13 +288,10 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
               ),
             ),
             if (showingIntermediateSuccess)
-              Positioned.fill(
-                child: buildIntermediateSuccessOverlay(context),
-              ),
+              Positioned.fill(child: buildIntermediateSuccessOverlay(context)),
           ],
         ),
       ),
     );
   }
-
 }
