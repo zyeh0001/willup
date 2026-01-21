@@ -1,5 +1,11 @@
 {
   "dart.flutterHotReloadOnSave": "all",
   "dart.flutterHotRestartOnSave": "never",
-  "cmake.ignoreCMakeListsMissing": true
+  "cmake.ignoreCMakeListsMissing": true,
+  "cSpell.words": [
+    "openspec",
+    "pubspec",
+    "Riverpod",
+    "willup"
+  ]
 }

@@ -71,8 +71,8 @@ void main() async {
   await ModesRepository.instance.init();
   await AlarmRepository.instance.init();
 
-  final prefs = await SharedPreferences.getInstance();
-  final accentStorage = AccentColorStorage(prefs);
+  final preference = await SharedPreferences.getInstance();
+  final accentStorage = AccentColorStorage(preference);
   final initialAccent =
       accentStorage.loadAccentColor() ?? defaultAccentColorOption;
 

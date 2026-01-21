@@ -164,36 +164,36 @@ class _SendFeedbackScreenState extends State<SendFeedbackScreen> {
           ),
           const SizedBox(height: AppTokens.s4),
           SettingsCard(
-            child: Column(
-              children: FeedbackType.values.map((type) {
-                final isLast = type == FeedbackType.values.last;
-                return Column(
-                  children: [
-                    ListTile(
-                      leading: Radio<FeedbackType>(
-                        value: type,
-                        groupValue: _selectedType,
-                        onChanged: (value) {
-                          setState(() => _selectedType = value);
+            child: RadioGroup<FeedbackType>(
+              groupValue: _selectedType,
+              onChanged: (value) {
+                setState(() => _selectedType = value);
+              },
+              child: Column(
+                children: FeedbackType.values.map((type) {
+                  final isLast = type == FeedbackType.values.last;
+                  return Column(
+                    children: [
+                      ListTile(
+                        leading: Radio<FeedbackType>(value: type),
+                        title: Text(type.label),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.s3,
+                        ),
+                        onTap: () {
+                          setState(() => _selectedType = type);
                         },
                       ),
-                      title: Text(type.label),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.s3,
-                      ),
-                      onTap: () {
-                        setState(() => _selectedType = type);
-                      },
-                    ),
-                    if (!isLast)
-                      Divider(
-                        height: 1,
-                        indent: AppTokens.s4,
-                        endIndent: AppTokens.s4,
-                      ),
-                  ],
-                );
-              }).toList(),
+                      if (!isLast)
+                        Divider(
+                          height: 1,
+                          indent: AppTokens.s4,
+                          endIndent: AppTokens.s4,
+                        ),
+                    ],
+                  );
+                }).toList(),
+              ),
             ),
           ),
         ],
