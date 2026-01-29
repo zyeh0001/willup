@@ -11,10 +11,7 @@ import 'package:willup/features/alarm/models/vibration_config.dart';
 import 'package:willup/features/alarm/models/volume_ramp.dart';
 import 'package:willup/features/alarm/services/next_trigger_calculator.dart';
 
-Alarm _alarm({
-  required RecurrenceRule recurrence,
-  bool enabled = true,
-}) {
+Alarm _alarm({required RecurrenceRule recurrence, bool enabled = true}) {
   return Alarm(
     id: 'alarm-1',
     label: 'Test Alarm',
@@ -22,11 +19,7 @@ Alarm _alarm({
     timezone: 'America/New_York',
     recurrence: recurrence,
     enabled: enabled,
-    snooze: const SnoozeConfig(
-      enabled: true,
-      intervalMinutes: 5,
-      maxCount: 3,
-    ),
+    snooze: const SnoozeConfig(enabled: true, intervalMinutes: 5, maxCount: 3),
     volumeRamp: const VolumeRamp(enabled: false),
     vibration: const VibrationConfig(enabled: true),
     sound: const AlarmSound.systemRingtone(ringtoneId: 'default'),

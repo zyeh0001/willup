@@ -108,6 +108,14 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
           selfie: (mission) => mission.requireMirror,
           orElse: () => null,
         ),
+        initialSkipAfterAttempts: initialMission?.maybeMap(
+          selfie: (mission) => mission.skipAfterAttempts,
+          orElse: () => null,
+        ),
+        initialDisableSkip: initialMission?.maybeMap(
+          selfie: (mission) => mission.disableSkip,
+          orElse: () => null,
+        ),
       );
       break;
     case MissionKind.shake:
@@ -130,6 +138,14 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
           shape: (mission) => mission.passingScore,
           orElse: () => null,
         ),
+        initialSkipAfterAttempts: initialMission?.maybeMap(
+          shape: (mission) => mission.skipAfterAttempts,
+          orElse: () => null,
+        ),
+        initialDisableSkip: initialMission?.maybeMap(
+          shape: (mission) => mission.disableSkip,
+          orElse: () => null,
+        ),
       );
       break;
     case MissionKind.photo:
@@ -141,7 +157,14 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
     switch (mission.kind) {
       case MissionKind.selfie:
         final requireMirror = selfieKey.currentState?.requireMirror ?? false;
-        return MissionRequirement.selfie(requireMirror: requireMirror);
+        final skipAfterAttempts =
+            selfieKey.currentState?.skipAfterAttempts ?? 8;
+        final disableSkip = selfieKey.currentState?.disableSkip ?? false;
+        return MissionRequirement.selfie(
+          requireMirror: requireMirror,
+          skipAfterAttempts: skipAfterAttempts,
+          disableSkip: disableSkip,
+        );
       case MissionKind.shake:
         final count = shakeKey.currentState?.shakeCount ?? 20;
         return MissionRequirement.shake(targetCount: count);
@@ -150,9 +173,13 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
             shapeKey.currentState?.selectedShapes ??
             {ShapeType.circle, ShapeType.triangle, ShapeType.square};
         final score = shapeKey.currentState?.passingScore ?? 0.7;
+        final skipAfterAttempts = shapeKey.currentState?.skipAfterAttempts ?? 8;
+        final disableSkip = shapeKey.currentState?.disableSkip ?? false;
         return MissionRequirement.shape(
           eligibleShapes: shapes.toList(),
           passingScore: score,
+          skipAfterAttempts: skipAfterAttempts,
+          disableSkip: disableSkip,
         );
       case MissionKind.photo:
         return null;
@@ -226,11 +253,15 @@ Future<Map<String, dynamic>?> showMissionConfigurationSheet({
 class _ShapeConfigurationWidget extends StatefulWidget {
   final Set<ShapeType>? initialShapes;
   final double? initialScore;
+  final int? initialSkipAfterAttempts;
+  final bool? initialDisableSkip;
 
   const _ShapeConfigurationWidget({
     super.key,
     this.initialShapes,
     this.initialScore,
+    this.initialSkipAfterAttempts,
+    this.initialDisableSkip,
   });
 
   @override
@@ -242,6 +273,15 @@ class _ShapeConfigurationWidgetState extends State<_ShapeConfigurationWidget> {
   late Set<ShapeType> selectedShapes;
   late double passingScore;
   late bool isRandom;
+  late int _skipAfterAttempts;
+  late bool _disableSkip;
+  final GlobalKey<AdvancedMissionSettingsWidgetState> _advancedKey =
+      GlobalKey<AdvancedMissionSettingsWidgetState>();
+
+  int get skipAfterAttempts =>
+      _advancedKey.currentState?.skipAfterAttempts ?? _skipAfterAttempts;
+  bool get disableSkip =>
+      _advancedKey.currentState?.disableSkip ?? _disableSkip;
 
   @override
   void initState() {
@@ -255,6 +295,8 @@ class _ShapeConfigurationWidgetState extends State<_ShapeConfigurationWidget> {
     if (!isRandom && selectedShapes.length > 1) {
       selectedShapes = {selectedShapes.first};
     }
+    _skipAfterAttempts = widget.initialSkipAfterAttempts ?? 8;
+    _disableSkip = widget.initialDisableSkip ?? false;
   }
 
   @override
@@ -283,6 +325,23 @@ class _ShapeConfigurationWidgetState extends State<_ShapeConfigurationWidget> {
           onScoreChanged: (score) {
             setState(() {
               passingScore = score;
+            });
+          },
+        ),
+        // Advanced settings
+        AdvancedMissionSettingsWidget(
+          key: _advancedKey,
+          initialSkipAfterAttempts: _skipAfterAttempts,
+          initialDisableSkip: _disableSkip,
+          accentColor: AppColorsNew.missionShape,
+          onSkipAfterAttemptsChanged: (value) {
+            setState(() {
+              _skipAfterAttempts = value;
+            });
+          },
+          onDisableSkipChanged: (value) {
+            setState(() {
+              _disableSkip = value;
             });
           },
         ),

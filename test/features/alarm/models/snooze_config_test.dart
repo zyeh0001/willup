@@ -59,10 +59,7 @@ void main() {
       );
 
       // Act
-      final updated = original.copyWith(
-        enabled: false,
-        intervalMinutes: 10,
-      );
+      final updated = original.copyWith(enabled: false, intervalMinutes: 10);
 
       // Assert
       expect(updated.enabled, isFalse);
@@ -138,11 +135,15 @@ void main() {
       final original = DateTime(2024, 1, 1, 7, 0); // 7:00 AM
 
       // Act
-      final firstSnooze = original.add(Duration(minutes: config.intervalMinutes));
-      final secondSnooze =
-          firstSnooze.add(Duration(minutes: config.intervalMinutes));
-      final thirdSnooze =
-          secondSnooze.add(Duration(minutes: config.intervalMinutes));
+      final firstSnooze = original.add(
+        Duration(minutes: config.intervalMinutes),
+      );
+      final secondSnooze = firstSnooze.add(
+        Duration(minutes: config.intervalMinutes),
+      );
+      final thirdSnooze = secondSnooze.add(
+        Duration(minutes: config.intervalMinutes),
+      );
 
       // Assert
       expect(firstSnooze.minute, equals(5)); // 7:05

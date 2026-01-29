@@ -210,63 +210,62 @@ void main() {
     expect(fakeController.togglePauseCalled, isTrue);
   });
 
-  testWidgets(
-    'ModeSessionScreen shows Mute control for external audio',
-    (tester) async {
-      final externalMode = createTestMode(
-        name: 'External Audio',
-        type: ModeType.focus,
-        duration: const Duration(minutes: 20),
-        externalMusicSource: ModeTestSounds.externalMusic,
-      );
+  testWidgets('ModeSessionScreen shows Mute control for external audio', (
+    tester,
+  ) async {
+    final externalMode = createTestMode(
+      name: 'External Audio',
+      type: ModeType.focus,
+      duration: const Duration(minutes: 20),
+      externalMusicSource: ModeTestSounds.externalMusic,
+    );
 
-      final session = ActiveModeSession(
-        modeId: externalMode.id,
-        startedAt: DateTime.now(),
-        duration: externalMode.duration,
-        strictMode: false,
-      );
+    final session = ActiveModeSession(
+      modeId: externalMode.id,
+      startedAt: DateTime.now(),
+      duration: externalMode.duration,
+      strictMode: false,
+    );
 
-      final state = ModeSessionState(
-        active: session,
-        mode: externalMode,
-        permissionSnapshot: PermissionSnapshot.initial(),
-        recentBlocks: const [],
-        restoring: false,
-        externalAudioPaused: false,
-      );
+    final state = ModeSessionState(
+      active: session,
+      mode: externalMode,
+      permissionSnapshot: PermissionSnapshot.initial(),
+      recentBlocks: const [],
+      restoring: false,
+      externalAudioPaused: false,
+    );
 
-      late _TestModeSessionController fakeController;
+    late _TestModeSessionController fakeController;
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            modeSessionControllerProvider.overrideWith(() {
-              fakeController = _TestModeSessionController(state);
-              return fakeController;
-            }),
-            whiteNoisePlaybackControllerProvider.overrideWith(
-              () => _FakeWhiteNoisePlaybackController(
-                const WhiteNoisePlaybackState(),
-              ),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          modeSessionControllerProvider.overrideWith(() {
+            fakeController = _TestModeSessionController(state);
+            return fakeController;
+          }),
+          whiteNoisePlaybackControllerProvider.overrideWith(
+            () => _FakeWhiteNoisePlaybackController(
+              const WhiteNoisePlaybackState(),
             ),
-          ],
-          child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
-        ),
-      );
-      // Pump multiple frames to let the widget tree build without waiting for
-      // infinite animations (countdown timer, white noise visualization)
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+          ),
+        ],
+        child: const MaterialApp(home: ModeSessionScreen(popOnStop: false)),
+      ),
+    );
+    // Pump multiple frames to let the widget tree build without waiting for
+    // infinite animations (countdown timer, white noise visualization)
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
-      // External audio shows Mute button (volume_up icon when not muted)
-      expect(find.text('Mute'), findsOneWidget);
-      expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.volume_up_rounded));
-      await tester.pump();
-      expect(fakeController.toggleSessionAudioCalled, isTrue);
-    },
-  );
+    // External audio shows Mute button (volume_up icon when not muted)
+    expect(find.text('Mute'), findsOneWidget);
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.volume_up_rounded));
+    await tester.pump();
+    expect(fakeController.toggleSessionAudioCalled, isTrue);
+  });
 
   testWidgets(
     'ModeSessionScreen shows Unmute control when external audio is paused',
@@ -320,7 +319,9 @@ void main() {
     },
   );
 
-  testWidgets('ModeSessionScreen hides pause/stop in strict mode', (tester) async {
+  testWidgets('ModeSessionScreen hides pause/stop in strict mode', (
+    tester,
+  ) async {
     final mode = createTestMode(
       name: 'Strict Mode',
       type: ModeType.focus,

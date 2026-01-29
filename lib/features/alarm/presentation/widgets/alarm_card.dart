@@ -136,14 +136,26 @@ class AlarmCard extends StatelessWidget {
 
   _MissionDisplay _missionDisplay(MissionRequirement mission) {
     return mission.when(
-      selfie: (requireMirror, successThreshold, inactivityTimeoutSeconds) =>
-          const _MissionDisplay(
+      selfie:
+          (
+            requireMirror,
+            successThreshold,
+            inactivityTimeoutSeconds,
+            skipAfterAttempts,
+            disableSkip,
+          ) => const _MissionDisplay(
             icon: Icons.camera_alt,
             color: AppColorsNew.missionSelfie,
             label: 'Selfie',
           ),
-      shape: (eligibleShapes, passingScore, inactivityTimeoutSeconds) =>
-          const _MissionDisplay(
+      shape:
+          (
+            eligibleShapes,
+            passingScore,
+            inactivityTimeoutSeconds,
+            skipAfterAttempts,
+            disableSkip,
+          ) => const _MissionDisplay(
             icon: Icons.brush,
             color: AppColorsNew.missionShape,
             label: 'Draw',

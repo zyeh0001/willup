@@ -67,8 +67,9 @@ void main() {
       );
     }
 
-    testWidgets('displays alarm ringing screen with time and tagline',
-        (tester) async {
+    testWidgets('displays alarm ringing screen with time and tagline', (
+      tester,
+    ) async {
       // Arrange
       final alarm = createTestAlarm(
         id: 'test-alarm-1',
@@ -87,9 +88,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: AlarmRingingScreen(),
-          ),
+          child: const MaterialApp(home: AlarmRingingScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -108,11 +107,11 @@ void main() {
         ),
         findsAtLeastNWidgets(1),
       );
-
     });
 
-    testWidgets('displays start mission button when alarm has missions',
-        (tester) async {
+    testWidgets('displays start mission button when alarm has missions', (
+      tester,
+    ) async {
       // Arrange
       final alarm = createTestAlarm(
         id: 'test-alarm-2',
@@ -131,9 +130,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: AlarmRingingScreen(),
-          ),
+          child: const MaterialApp(home: AlarmRingingScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -142,8 +139,9 @@ void main() {
       expect(find.text('START MISSION'), findsOneWidget);
     });
 
-    testWidgets('displays dismiss alarm button when alarm has no missions',
-        (tester) async {
+    testWidgets('displays dismiss alarm button when alarm has no missions', (
+      tester,
+    ) async {
       // Arrange
       final alarm = createTestAlarm(
         id: 'test-alarm-3',
@@ -162,9 +160,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: AlarmRingingScreen(),
-          ),
+          child: const MaterialApp(home: AlarmRingingScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -173,8 +169,9 @@ void main() {
       expect(find.text('DISMISS ALARM'), findsOneWidget);
     });
 
-    testWidgets('displays snooze button when snooze is enabled',
-        (tester) async {
+    testWidgets('displays snooze button when snooze is enabled', (
+      tester,
+    ) async {
       // Arrange
       final alarm = createTestAlarm(
         id: 'test-alarm-4',
@@ -194,9 +191,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: AlarmRingingScreen(),
-          ),
+          child: const MaterialApp(home: AlarmRingingScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -205,8 +200,9 @@ void main() {
       expect(find.text('SNOOZE 5:00'), findsOneWidget);
     });
 
-    testWidgets('does not display snooze button when snooze is disabled',
-        (tester) async {
+    testWidgets('does not display snooze button when snooze is disabled', (
+      tester,
+    ) async {
       // Arrange
       final alarm = createTestAlarm(
         id: 'test-alarm-5',
@@ -226,9 +222,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: AlarmRingingScreen(),
-          ),
+          child: const MaterialApp(home: AlarmRingingScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -264,9 +258,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: AlarmRingingScreen(),
-          ),
+          child: const MaterialApp(home: AlarmRingingScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -300,9 +292,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: AlarmRingingScreen(),
-          ),
+          child: const MaterialApp(home: AlarmRingingScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -313,8 +303,9 @@ void main() {
           (widget) =>
               widget is Text &&
               widget.data != null &&
-              RegExp(r'^[A-Za-z]+, [A-Za-z]{3} \d{1,2}$')
-                  .hasMatch(widget.data!),
+              RegExp(
+                r'^[A-Za-z]+, [A-Za-z]{3} \d{1,2}$',
+              ).hasMatch(widget.data!),
         ),
         findsOneWidget,
       );

@@ -29,6 +29,8 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
     this.missionIndex,
     this.totalMissions,
     this.previewMode = false,
+    this.skipAfterAttempts = 8,
+    this.disableSkip = false,
   });
 
   final bool requireMirror;
@@ -38,6 +40,8 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
   final int? totalMissions; // Total number of missions for progress indicator
   final bool
   previewMode; // When true, runs in preview mode without alarm dismissal
+  final int skipAfterAttempts; // Number of failed attempts before skip appears
+  final bool disableSkip; // If true, skip button never appears
 
   @override
   ConsumerState<SelfieExecutionScreen> createState() =>
@@ -398,12 +402,14 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
             child: _buildErrorMessage(),
           ),
 
-        // Capture button at bottom (with skip button if 8+ attempts)
+        // Capture button at bottom (with skip button based on configuration)
         Positioned(
           bottom: 40,
           left: 0,
           right: 0,
-          child: _failedAttempts >= 8
+          child:
+              (_failedAttempts >= widget.skipAfterAttempts &&
+                  !widget.disableSkip)
               ? _buildCaptureAndSkipButtons()
               : _buildCaptureButton(),
         ),

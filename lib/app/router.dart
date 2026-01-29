@@ -323,6 +323,8 @@ Widget _buildMissionExecutionScreen(
       missionIndex: missionIndex,
       totalMissions: totalMissions,
       previewMode: previewMode,
+      skipAfterAttempts: missionRequirement.skipAfterAttempts,
+      disableSkip: missionRequirement.disableSkip,
     );
   } else if (missionRequirement is ShakeMission) {
     return ShakeExecutionScreen(
@@ -343,6 +345,8 @@ Widget _buildMissionExecutionScreen(
       missionIndex: missionIndex,
       totalMissions: totalMissions,
       previewMode: previewMode,
+      skipAfterAttempts: missionRequirement.skipAfterAttempts,
+      disableSkip: missionRequirement.disableSkip,
     );
   }
 

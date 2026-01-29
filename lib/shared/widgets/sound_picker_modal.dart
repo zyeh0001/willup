@@ -240,9 +240,7 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
           await _audioPlayer.stop();
 
           // Set loop mode
-          await _audioPlayer.setLoopMode(
-            loop ? LoopMode.one : LoopMode.off,
-          );
+          await _audioPlayer.setLoopMode(loop ? LoopMode.one : LoopMode.off);
 
           // Load and play the asset (just_audio expects full asset path)
           await _audioPlayer.setAsset(path);
@@ -545,7 +543,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                         widget.showExternalOption &&
                         widget.onSelectExternal != null) ...[
                       Padding(
-                        padding: const EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
+                        padding: const EdgeInsets.only(
+                          bottom: AppTokens.s2,
+                          left: AppTokens.s2,
+                        ),
                         child: Text(
                           'Use External Music',
                           style: const TextStyle(
@@ -573,7 +574,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                         widget.extraOptions!.isNotEmpty) ...[
                       if (widget.extraSectionTitle != null)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
+                          padding: const EdgeInsets.only(
+                            bottom: AppTokens.s2,
+                            left: AppTokens.s2,
+                          ),
                           child: Text(
                             widget.extraSectionTitle!,
                             style: const TextStyle(
@@ -614,7 +618,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                     if (_appAssetSounds != null &&
                         _appAssetSounds!.isNotEmpty) ...[
                       Padding(
-                        padding: const EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
+                        padding: const EdgeInsets.only(
+                          bottom: AppTokens.s2,
+                          left: AppTokens.s2,
+                        ),
                         child: Text(
                           isWhiteNoise ? 'Available Sounds' : 'Willup Sounds',
                           style: const TextStyle(
@@ -633,7 +640,10 @@ class _SoundPickerModalState extends State<SoundPickerModal> {
                         _systemAlarmTones != null &&
                         _systemAlarmTones!.isNotEmpty) ...[
                       const Padding(
-                        padding: EdgeInsets.only(bottom: AppTokens.s2, left: AppTokens.s2),
+                        padding: EdgeInsets.only(
+                          bottom: AppTokens.s2,
+                          left: AppTokens.s2,
+                        ),
                         child: Text(
                           'System Sounds',
                           style: TextStyle(

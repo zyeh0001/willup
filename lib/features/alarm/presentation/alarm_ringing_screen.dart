@@ -375,14 +375,26 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   /// Get mission display info (icon, color, label)
   _MissionDisplayInfo _getMissionDisplay(MissionRequirement mission) {
     return mission.when(
-      selfie: (requireMirror, successThreshold, inactivityTimeoutSeconds) =>
-          const _MissionDisplayInfo(
+      selfie:
+          (
+            requireMirror,
+            successThreshold,
+            inactivityTimeoutSeconds,
+            skipAfterAttempts,
+            disableSkip,
+          ) => const _MissionDisplayInfo(
             icon: Icons.camera_alt,
             color: AppColorsNew.missionSelfie,
             label: 'Selfie',
           ),
-      shape: (eligibleShapes, passingScore, inactivityTimeoutSeconds) =>
-          const _MissionDisplayInfo(
+      shape:
+          (
+            eligibleShapes,
+            passingScore,
+            inactivityTimeoutSeconds,
+            skipAfterAttempts,
+            disableSkip,
+          ) => const _MissionDisplayInfo(
             icon: Icons.brush,
             color: AppColorsNew.missionShape,
             label: 'Draw',

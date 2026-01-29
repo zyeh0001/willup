@@ -57,10 +57,7 @@ android/build/
 pubspec.lock
 
 # Codex sessions files
-.codex/sessions/
-.codex/history.jsonl
-.codex/auth.json
-.codex/config.toml
-.codex/log
-.codex/version.json
-
+openspec/
+.codex/
+CLAUDE.md
+.claude/

@@ -84,12 +84,18 @@ class ScaffoldWithNavBar extends StatelessWidget {
             currentIndex: navigationShell.currentIndex,
             onTap: _goBranch,
             items: [
-              const BottomNavigationBarItem(icon: Icon(Icons.alarm), label: 'Alarms'),
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.alarm),
+                label: 'Alarms',
+              ),
               const BottomNavigationBarItem(
                 icon: Icon(Icons.flag),
                 label: 'Missions',
               ),
-              const BottomNavigationBarItem(icon: Icon(Icons.tune), label: 'Modes'),
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.tune),
+                label: 'Modes',
+              ),
               const BottomNavigationBarItem(
                 icon: Icon(Icons.settings),
                 label: 'Settings',

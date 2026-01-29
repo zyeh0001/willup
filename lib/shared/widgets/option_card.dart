@@ -68,14 +68,14 @@ class OptionCard extends StatelessWidget {
             ),
           )
         : (flat
-            ? const RoundedRectangleBorder()
-            : RoundedRectangleBorder(
-                borderRadius: AppTokens.radiusCard,
-                side: const BorderSide(
-                  color: AppColorsNew.borderDefault,
-                  width: AppTokens.borderWidth,
-                ),
-              ));
+              ? const RoundedRectangleBorder()
+              : RoundedRectangleBorder(
+                  borderRadius: AppTokens.radiusCard,
+                  side: const BorderSide(
+                    color: AppColorsNew.borderDefault,
+                    width: AppTokens.borderWidth,
+                  ),
+                ));
 
     final card = Card(
       color: cardColor,
@@ -85,7 +85,8 @@ class OptionCard extends StatelessWidget {
       surfaceTintColor: AppColorsNew.transparent,
       shape: cardShape,
       child: ListTile(
-        contentPadding: contentPadding ??
+        contentPadding:
+            contentPadding ??
             const EdgeInsets.symmetric(
               horizontal: AppTokens.s4,
               vertical: AppTokens.s2,
@@ -102,9 +103,7 @@ class OptionCard extends StatelessWidget {
         title: Text(
           title,
           style: theme.textTheme.titleSmall?.copyWith(
-            color: hasError
-                ? theme.colorScheme.error
-                : AppColorsNew.foreground,
+            color: hasError ? theme.colorScheme.error : AppColorsNew.foreground,
           ),
         ),
         subtitle: subtitle != null

@@ -124,10 +124,7 @@ void main() {
 
     test('snooze count can be tracked', () {
       // Arrange & Act
-      final alarm = createTestAlarm(
-        currentSnoozeCount: 2,
-        maxSnoozeCount: 3,
-      );
+      final alarm = createTestAlarm(currentSnoozeCount: 2, maxSnoozeCount: 3);
 
       // Assert
       expect(alarm.currentSnoozeCount, equals(2));
@@ -137,10 +134,7 @@ void main() {
 
     test('alarm can reach max snooze count', () {
       // Arrange & Act
-      final alarm = createTestAlarm(
-        currentSnoozeCount: 3,
-        maxSnoozeCount: 3,
-      );
+      final alarm = createTestAlarm(currentSnoozeCount: 3, maxSnoozeCount: 3);
 
       // Assert
       expect(alarm.currentSnoozeCount, equals(alarm.snooze.maxCount));
@@ -182,9 +176,7 @@ void main() {
 
     test('weekly recurrence supports all days', () {
       // Arrange & Act
-      final everyday = createTestAlarm(
-        days: const {0, 1, 2, 3, 4, 5, 6},
-      );
+      final everyday = createTestAlarm(days: const {0, 1, 2, 3, 4, 5, 6});
 
       // Assert
       expect((everyday.recurrence as WeeklyRecurrence).days.length, equals(7));
@@ -200,9 +192,7 @@ void main() {
 
     test('weekly recurrence supports weekdays only', () {
       // Arrange & Act
-      final weekdays = createTestAlarm(
-        days: const {1, 2, 3, 4, 5},
-      );
+      final weekdays = createTestAlarm(days: const {1, 2, 3, 4, 5});
 
       // Assert
       expect((weekdays.recurrence as WeeklyRecurrence).days.length, equals(5));

@@ -179,10 +179,7 @@ Future<SequentialPermissionResult> requestPermissionsSequentially({
     }
 
     // Show the permission modal
-    final modalResult = await PermissionRequestModal.show(
-      context,
-      info: info,
-    );
+    final modalResult = await PermissionRequestModal.show(context, info: info);
 
     if (modalResult == PermissionModalResult.maybeLater) {
       // User declined - stop the flow
@@ -280,10 +277,7 @@ Future<void> _waitForAppResume() async {
 
 /// Observer to detect app lifecycle changes
 class _AppLifecycleObserver extends WidgetsBindingObserver {
-  _AppLifecycleObserver({
-    required this.onPaused,
-    required this.onResumed,
-  });
+  _AppLifecycleObserver({required this.onPaused, required this.onResumed});
 
   final VoidCallback onPaused;
   final VoidCallback onResumed;

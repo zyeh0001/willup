@@ -41,10 +41,7 @@ enum PermissionModalResult {
 
 /// A modal dialog for requesting a single permission
 class PermissionRequestModal extends StatelessWidget {
-  const PermissionRequestModal({
-    super.key,
-    required this.info,
-  });
+  const PermissionRequestModal({super.key, required this.info});
 
   final PermissionDisplayInfo info;
 
@@ -171,11 +168,7 @@ class PermissionRequestModal extends StatelessWidget {
             color: AppColorsNew.surface200,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            info.icon,
-            size: 36,
-            color: AppColorsNew.brand,
-          ),
+          child: Icon(info.icon, size: 36, color: AppColorsNew.brand),
         ),
         // Badge
         Positioned(
@@ -187,16 +180,9 @@ class PermissionRequestModal extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColorsNew.brand,
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColorsNew.surface100,
-                width: 3,
-              ),
+              border: Border.all(color: AppColorsNew.surface100, width: 3),
             ),
-            child: Icon(
-              Icons.check,
-              size: 14,
-              color: AppColorsNew.black,
-            ),
+            child: Icon(Icons.check, size: 14, color: AppColorsNew.black),
           ),
         ),
       ],

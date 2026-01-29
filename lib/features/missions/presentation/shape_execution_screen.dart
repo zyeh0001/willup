@@ -24,6 +24,8 @@ class ShapeExecutionScreen extends ConsumerStatefulWidget {
     this.missions,
     this.missionIndex,
     this.totalMissions,
+    this.skipAfterAttempts = 8,
+    this.disableSkip = false,
   });
 
   final String alarmId;
@@ -33,6 +35,8 @@ class ShapeExecutionScreen extends ConsumerStatefulWidget {
   final List<MissionRequirement>? missions;
   final int? missionIndex;
   final int? totalMissions;
+  final int skipAfterAttempts; // Number of failed attempts before skip appears
+  final bool disableSkip; // If true, skip button never appears
 
   @override
   ConsumerState<ShapeExecutionScreen> createState() =>
@@ -296,7 +300,8 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
                       child: _buildResultDisplay(),
                     ),
 
-                    if (_failedAttempts >= 10) ...[
+                    if (_failedAttempts >= widget.skipAfterAttempts &&
+                        !widget.disableSkip) ...[
                       SizedBox(height: AppTokens.s3),
                       _buildSkipButton(),
                     ],

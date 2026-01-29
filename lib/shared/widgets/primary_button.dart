@@ -38,11 +38,13 @@ class PrimaryButton extends StatelessWidget {
 
     // Use token-based sizing
     final double verticalPadding = size == PrimaryButtonSize.compact
-        ? AppTokens.s3 // 12px
+        ? AppTokens
+              .s3 // 12px
         : 14.0; // Standard button padding
     final TextStyle textStyle = TextStyle(
       fontSize: size == PrimaryButtonSize.compact
-          ? AppTokens.fontBase // 14px
+          ? AppTokens
+                .fontBase // 14px
           : AppTokens.fontLg, // 16px
       fontWeight: FontWeight.w500, // Use w500 per design system
     );
@@ -75,9 +77,7 @@ class PrimaryButton extends StatelessWidget {
             padding: EdgeInsets.symmetric(vertical: verticalPadding),
             elevation: 0, // No elevation per design system
             textStyle: textStyle,
-            shape: RoundedRectangleBorder(
-              borderRadius: AppTokens.radiusButton,
-            ),
+            shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusButton),
           ),
           child: child,
         );
@@ -94,9 +94,7 @@ class PrimaryButton extends StatelessWidget {
               color: AppColorsNew.borderStrong,
               width: AppTokens.borderWidth,
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppTokens.radiusButton,
-            ),
+            shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusButton),
           ),
           child: child,
         );

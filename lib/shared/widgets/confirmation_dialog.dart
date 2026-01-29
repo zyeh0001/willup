@@ -87,7 +87,8 @@ Future<bool?> showConfirmationDialog({
         AppTokens.s6,
         AppTokens.s4,
       ),
-      content: content ??
+      content:
+          content ??
           Text(
             message!,
             style: const TextStyle(

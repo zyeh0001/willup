@@ -204,21 +204,33 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
   ) {
     return mission.when(
       selfie:
-          (requireMirror, unusedSuccessThreshold, unusedSelfieTimeoutSeconds) =>
-              {
-                'type': 'Selfie',
-                'color': AppColorsNew.missionSelfie,
-                'icon': Icons.sentiment_satisfied_alt,
-                'name': 'Selfie',
-                'configSummary': requireMirror ? 'With mirror' : 'With smile',
-              },
-      shape: (eligibleShapes, passingScore, unusedShapeTimeoutSeconds) => {
-        'type': 'Perfect Shape',
-        'color': AppColorsNew.missionShape,
-        'icon': Icons.gesture,
-        'name': 'Perfect Shape',
-        'configSummary': '${(passingScore * 100).toInt()}% accuracy',
-      },
+          (
+            requireMirror,
+            unusedSuccessThreshold,
+            unusedSelfieTimeoutSeconds,
+            unusedSkipAfterAttempts,
+            unusedDisableSkip,
+          ) => {
+            'type': 'Selfie',
+            'color': AppColorsNew.missionSelfie,
+            'icon': Icons.sentiment_satisfied_alt,
+            'name': 'Selfie',
+            'configSummary': requireMirror ? 'With mirror' : 'With smile',
+          },
+      shape:
+          (
+            eligibleShapes,
+            passingScore,
+            unusedShapeTimeoutSeconds,
+            unusedSkipAfterAttempts,
+            unusedDisableSkip,
+          ) => {
+            'type': 'Perfect Shape',
+            'color': AppColorsNew.missionShape,
+            'icon': Icons.gesture,
+            'name': 'Perfect Shape',
+            'configSummary': '${(passingScore * 100).toInt()}% accuracy',
+          },
       shake: (targetCount, unusedShakeTimeoutSeconds, unusedSensitivity) => {
         'type': 'Shake Phone',
         'color': AppColorsNew.missionShake,

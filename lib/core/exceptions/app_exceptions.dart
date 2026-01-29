@@ -15,7 +15,7 @@ class CameraException extends AppException {
 
   /// No cameras available on the device
   const CameraException.notAvailable()
-      : super('No cameras available on this device');
+    : super('No cameras available on this device');
 
   /// Camera is not initialized
   const CameraException.notInitialized() : super('Camera not initialized');
@@ -35,7 +35,7 @@ class StorageException extends AppException {
 
   /// Storage is not initialized
   const StorageException.notInitialized()
-      : super('Storage not initialized. Call init() first.');
+    : super('Storage not initialized. Call init() first.');
 
   /// Failed to read data
   factory StorageException.readFailed(String key, Object error) {
@@ -81,15 +81,17 @@ class PermissionException extends AppException {
 
   /// Permission was denied by user
   const PermissionException.denied(String permission)
-      : super('$permission permission denied');
+    : super('$permission permission denied');
 
   /// Permission is permanently denied
   const PermissionException.permanentlyDenied(String permission)
-      : super('$permission permission permanently denied. Please enable in Settings.');
+    : super(
+        '$permission permission permanently denied. Please enable in Settings.',
+      );
 
   /// Permission is restricted by system
   const PermissionException.restricted(String permission)
-      : super('$permission permission restricted by device policy');
+    : super('$permission permission restricted by device policy');
 }
 
 /// Exception thrown when alarm operations fail.
@@ -98,7 +100,7 @@ class AlarmException extends AppException {
 
   /// Alarm not found
   const AlarmException.notFound(String alarmId)
-      : super('Alarm not found: $alarmId');
+    : super('Alarm not found: $alarmId');
 
   /// Failed to schedule alarm
   factory AlarmException.scheduleFailed(String alarmId, Object error) {
@@ -116,15 +118,16 @@ class ModeException extends AppException {
   const ModeException(super.message);
 
   /// Mode not found
-  const ModeException.notFound(String modeId) : super('Mode not found: $modeId');
+  const ModeException.notFound(String modeId)
+    : super('Mode not found: $modeId');
 
   /// Cannot delete built-in mode
   const ModeException.cannotDeleteBuiltIn()
-      : super('Cannot delete built-in mode');
+    : super('Cannot delete built-in mode');
 
   /// Mode session already active
   const ModeException.sessionAlreadyActive()
-      : super('An active session is already running.');
+    : super('An active session is already running.');
 }
 
 /// Exception thrown when image processing fails.
@@ -133,13 +136,13 @@ class ImageProcessingException extends AppException {
 
   /// Failed to decode image
   const ImageProcessingException.decodeFailed()
-      : super('Failed to decode image');
+    : super('Failed to decode image');
 
   /// Image is too dark
   const ImageProcessingException.tooDark()
-      : super('Image is too dark for processing');
+    : super('Image is too dark for processing');
 
   /// No face detected
   const ImageProcessingException.noFaceDetected()
-      : super('No face detected in image');
+    : super('No face detected in image');
 }

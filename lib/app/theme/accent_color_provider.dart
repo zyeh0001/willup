@@ -37,8 +37,8 @@ final accentColorInitialProvider = Provider<AccentColorOption>((ref) {
 
 final accentColorProvider =
     NotifierProvider<AccentColorController, AccentColorOption>(
-  AccentColorController.new,
-);
+      AccentColorController.new,
+    );
 
 class AccentColorController extends Notifier<AccentColorOption> {
   late final AccentColorStorage _storage;

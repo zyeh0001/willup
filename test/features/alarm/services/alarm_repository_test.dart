@@ -45,15 +45,18 @@ void main() {
       test('alarms are sorted by next trigger time (soonest first)', () {
         // Arrange
         final now = DateTime.now();
-        final alarm1 = createTestAlarm(id: 'alarm-1', hour: 8).copyWith(
-          nextTriggerAtLocal: now.add(const Duration(hours: 2)),
-        );
-        final alarm2 = createTestAlarm(id: 'alarm-2', hour: 6).copyWith(
-          nextTriggerAtLocal: now.add(const Duration(hours: 1)),
-        );
-        final alarm3 = createTestAlarm(id: 'alarm-3', hour: 10).copyWith(
-          nextTriggerAtLocal: now.add(const Duration(hours: 3)),
-        );
+        final alarm1 = createTestAlarm(
+          id: 'alarm-1',
+          hour: 8,
+        ).copyWith(nextTriggerAtLocal: now.add(const Duration(hours: 2)));
+        final alarm2 = createTestAlarm(
+          id: 'alarm-2',
+          hour: 6,
+        ).copyWith(nextTriggerAtLocal: now.add(const Duration(hours: 1)));
+        final alarm3 = createTestAlarm(
+          id: 'alarm-3',
+          hour: 10,
+        ).copyWith(nextTriggerAtLocal: now.add(const Duration(hours: 3)));
 
         final alarms = [alarm1, alarm2, alarm3];
 
@@ -118,10 +121,14 @@ void main() {
       test('alarms with trigger time come before those without', () {
         // Arrange
         final now = DateTime.now();
-        final alarmWithTrigger = createTestAlarm(id: 'alarm-with', hour: 10)
-            .copyWith(nextTriggerAtLocal: now.add(const Duration(hours: 5)));
-        final alarmWithoutTrigger =
-            createTestAlarm(id: 'alarm-without', hour: 6);
+        final alarmWithTrigger = createTestAlarm(
+          id: 'alarm-with',
+          hour: 10,
+        ).copyWith(nextTriggerAtLocal: now.add(const Duration(hours: 5)));
+        final alarmWithoutTrigger = createTestAlarm(
+          id: 'alarm-without',
+          hour: 6,
+        );
 
         final alarms = [alarmWithoutTrigger, alarmWithTrigger];
 
@@ -203,16 +210,28 @@ void main() {
         );
 
         // Act & Assert
-        expect(remainingSnoozes(alarm.snooze, alarm.currentSnoozeCount), equals(3));
+        expect(
+          remainingSnoozes(alarm.snooze, alarm.currentSnoozeCount),
+          equals(3),
+        );
 
         final snoozed1 = alarm.copyWith(currentSnoozeCount: 1);
-        expect(remainingSnoozes(snoozed1.snooze, snoozed1.currentSnoozeCount), equals(2));
+        expect(
+          remainingSnoozes(snoozed1.snooze, snoozed1.currentSnoozeCount),
+          equals(2),
+        );
 
         final snoozed2 = alarm.copyWith(currentSnoozeCount: 2);
-        expect(remainingSnoozes(snoozed2.snooze, snoozed2.currentSnoozeCount), equals(1));
+        expect(
+          remainingSnoozes(snoozed2.snooze, snoozed2.currentSnoozeCount),
+          equals(1),
+        );
 
         final snoozed3 = alarm.copyWith(currentSnoozeCount: 3);
-        expect(remainingSnoozes(snoozed3.snooze, snoozed3.currentSnoozeCount), equals(0));
+        expect(
+          remainingSnoozes(snoozed3.snooze, snoozed3.currentSnoozeCount),
+          equals(0),
+        );
       });
 
       test('snooze count resets when alarm is updated', () {

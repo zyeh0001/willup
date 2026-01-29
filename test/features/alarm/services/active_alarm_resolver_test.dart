@@ -21,11 +21,7 @@ Alarm _alarm({
     timezone: 'America/New_York',
     recurrence: const RecurrenceRule.weekly(days: {1, 2, 3}),
     enabled: enabled,
-    snooze: const SnoozeConfig(
-      enabled: true,
-      intervalMinutes: 5,
-      maxCount: 3,
-    ),
+    snooze: const SnoozeConfig(enabled: true, intervalMinutes: 5, maxCount: 3),
     volumeRamp: const VolumeRamp(enabled: false),
     vibration: const VibrationConfig(enabled: true),
     sound: const AlarmSound.systemRingtone(ringtoneId: 'default'),

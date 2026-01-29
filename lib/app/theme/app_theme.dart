@@ -118,10 +118,7 @@ abstract final class AppTheme {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(
-              color: accent.primary,
-              size: AppTokens.iconLg,
-            );
+            return IconThemeData(color: accent.primary, size: AppTokens.iconLg);
           }
           return const IconThemeData(
             color: AppColorsNew.foregroundMuted,
@@ -205,9 +202,7 @@ abstract final class AppTheme {
           disabledForegroundColor: AppColorsNew.foregroundMuted,
           elevation: 0,
           padding: AppTokens.paddingButton,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppTokens.radiusButton,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusButton),
           textStyle: const TextStyle(
             fontSize: AppTokens.fontBase,
             fontWeight: FontWeight.w500,
@@ -225,9 +220,7 @@ abstract final class AppTheme {
             color: AppColorsNew.borderStrong,
             width: AppTokens.borderWidth,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: AppTokens.radiusButton,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusButton),
           textStyle: const TextStyle(
             fontSize: AppTokens.fontBase,
             fontWeight: FontWeight.w500,
@@ -244,9 +237,7 @@ abstract final class AppTheme {
             horizontal: AppTokens.s4,
             vertical: AppTokens.s3,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: AppTokens.radiusButton,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusButton),
           textStyle: const TextStyle(
             fontSize: AppTokens.fontBase,
             fontWeight: FontWeight.w500,
@@ -262,9 +253,7 @@ abstract final class AppTheme {
           disabledBackgroundColor: AppColorsNew.surface200,
           disabledForegroundColor: AppColorsNew.foregroundMuted,
           padding: AppTokens.paddingButton,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppTokens.radiusButton,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusButton),
           textStyle: const TextStyle(
             fontSize: AppTokens.fontBase,
             fontWeight: FontWeight.w500,
@@ -501,9 +490,7 @@ abstract final class AppTheme {
           fontSize: AppTokens.fontBase,
           fontWeight: FontWeight.w500,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppTokens.radiusButton,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusButton),
         tileColor: AppColorsNew.transparent,
         selectedTileColor: AppColorsNew.surface100,
         selectedColor: accent.primary,
@@ -596,9 +583,7 @@ abstract final class AppTheme {
         dialHandColor: accent.primary,
         dialTextColor: AppColorsNew.foreground,
         entryModeIconColor: AppColorsNew.foregroundLight,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppTokens.radiusModal,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusModal),
       ),
 
       // Date Picker
@@ -625,9 +610,7 @@ abstract final class AppTheme {
         todayBackgroundColor: WidgetStateProperty.all(AppColorsNew.transparent),
         todayForegroundColor: WidgetStateProperty.all(accent.primary),
         todayBorder: BorderSide(color: accent.primary),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppTokens.radiusModal,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppTokens.radiusModal),
       ),
 
       // Expansion Tile

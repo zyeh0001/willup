@@ -12,6 +12,10 @@ abstract class MissionRequirement with _$MissionRequirement {
     @Default(true) bool requireMirror, // Must be mirror selfie
     @Default(0.7) double successThreshold, // AI validation threshold (stubbed)
     @Default(30) int inactivityTimeoutSeconds, // 30s timeout
+    @Default(8)
+    int
+    skipAfterAttempts, // Number of failed attempts before skip button appears
+    @Default(false) bool disableSkip, // If true, skip button never appears
   }) = SelfieMission;
 
   const factory MissionRequirement.shape({
@@ -20,6 +24,10 @@ abstract class MissionRequirement with _$MissionRequirement {
     @Default(0.7)
     double passingScore, // Accuracy threshold (0.6, 0.7, 0.8, 0.9)
     @Default(30) int inactivityTimeoutSeconds, // 30s timeout
+    @Default(8)
+    int
+    skipAfterAttempts, // Number of failed attempts before skip button appears
+    @Default(false) bool disableSkip, // If true, skip button never appears
   }) = ShapeMission;
 
   const factory MissionRequirement.shake({
