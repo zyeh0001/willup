@@ -5,6 +5,7 @@ import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/shared/widgets/overflow_menu_button.dart';
+import 'package:willup/shared/widgets/pulsing_status_badge.dart';
 
 /// A list tile widget for displaying a mode in the modes list.
 class ModeListTile extends StatelessWidget {
@@ -137,191 +138,213 @@ class ModeListTile extends StatelessWidget {
     final hasBlocking =
         mode.appBlockerEnabled && mode.blockedTargets.isNotEmpty;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColorsNew.surface100, AppColorsNew.surface75],
-        ),
-        borderRadius: AppTokens.radiusCardLg,
-        border: Border.all(
-          color: isActive
-              ? accentSecondary.withValues(alpha: 0.6)
-              : AppColorsNew.borderDefault.withValues(alpha: 0.7),
-          width: AppTokens.borderWidth,
-        ),
-        // Using layered surfaces instead of shadows (per design system)
-      ),
-      child: Material(
-        color: AppColorsNew.transparent,
-        child: InkWell(
-          borderRadius: AppTokens.radiusCardLg,
-          onTap: onTap,
-          hoverColor: AppColorsNew.surface200,
-          child: Padding(
-            padding: const EdgeInsets.all(AppTokens.s4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Active badge at top (if active)
-                if (isActive) ...[
-                  ModeActiveBadge(color: accentSecondary),
-                  SizedBox(height: AppTokens.s3),
-                ],
+    // Badge height for positioning calculation
+    const badgeHeight = 22.0;
+    const badgeOffset = badgeHeight / 2;
 
-                // Main content row: Icon + Name/Duration + Menu
-                Row(
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          // Add top margin when badge is shown to prevent content overlap
+          margin: isActive
+              ? const EdgeInsets.only(top: badgeOffset)
+              : EdgeInsets.zero,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColorsNew.surface100, AppColorsNew.surface75],
+            ),
+            borderRadius: AppTokens.radiusCardLg,
+            border: Border.all(
+              color: isActive
+                  ? accentSecondary.withValues(alpha: 0.6)
+                  : AppColorsNew.borderDefault.withValues(alpha: 0.7),
+              width: AppTokens.borderWidth,
+            ),
+            // Using layered surfaces instead of shadows (per design system)
+          ),
+          child: Material(
+            color: AppColorsNew.transparent,
+            child: InkWell(
+              borderRadius: AppTokens.radiusCardLg,
+              onTap: onTap,
+              hoverColor: AppColorsNew.surface200,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppTokens.s4,
+                  isActive ? AppTokens.s5 : AppTokens.s4,
+                  AppTokens.s4,
+                  AppTokens.s4,
+                ),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Mode icon (rounded square)
-                    Container(
-                      width: AppTokens.sizeIconContainerLg,
-                      height: AppTokens.sizeIconContainerLg,
-                      decoration: BoxDecoration(
-                        color: iconBgColor,
-                        borderRadius: BorderRadius.circular(AppTokens.rLg),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: AppTokens.iconXl,
-                        color: iconColor,
-                      ),
-                    ),
-                    SizedBox(width: AppTokens.s3),
-
-                    // Name and duration
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Mode name (large, same color as icon)
-                          Text(
-                            mode.name,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: iconColor,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+                    // Main content row: Icon + Name/Duration + Menu
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Mode icon (rounded square)
+                        Container(
+                          width: AppTokens.sizeIconContainerLg,
+                          height: AppTokens.sizeIconContainerLg,
+                          decoration: BoxDecoration(
+                            color: iconBgColor,
+                            borderRadius: BorderRadius.circular(AppTokens.rLg),
                           ),
-                          // Duration (smaller, with unit - same color)
-                          RichText(
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: _formatDuration(mode.duration),
-                                  style: theme.textTheme.headlineSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w400,
-                                        color: primaryColor,
-                                      ),
-                                ),
-                                TextSpan(
-                                  text: _formatDurationUnit(mode.duration),
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: primaryColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Three-dot menu
-                    OverflowMenuButton(
-                      items: [
-                        const OverflowMenuItem(value: 'edit', label: 'Edit'),
-                        if (onReset != null)
-                          const OverflowMenuItem(
-                            value: 'reset',
-                            label: 'Reset',
-                          ),
-                        if (onDelete != null)
-                          const OverflowMenuItem(
-                            value: 'delete',
-                            label: 'Delete',
-                          ),
-                      ],
-                      onSelected: (value) {
-                        if (value == 'edit') {
-                          onEdit();
-                        } else if (value == 'delete') {
-                          onDelete?.call();
-                        } else if (value == 'reset') {
-                          onReset?.call();
-                        }
-                      },
-                    ),
-                  ],
-                ),
-
-                // Schedule row: Days indicator + time on the right for recurring schedules.
-                if (hasRecurringSchedule) ...[
-                  SizedBox(height: AppTokens.s3),
-                  Row(
-                    children: [
-                      ModeDaySelector(
-                        schedule: mode.schedule,
-                        enabled: scheduleEnabled,
-                        activeColor: accentSecondary,
-                        inactiveColor: mutedColor,
-                      ),
-                      if (scheduleLabel.isNotEmpty) ...[
-                        SizedBox(width: AppTokens.s3),
-                        Text(
-                          scheduleLabel,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColorsNew.foregroundLight,
+                          child: Icon(
+                            icon,
+                            size: AppTokens.iconXl,
+                            color: iconColor,
                           ),
                         ),
+                        SizedBox(width: AppTokens.s3),
+
+                        // Name and duration
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Mode name (large, same color as icon)
+                              Text(
+                                mode.name,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: iconColor,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              // Duration (smaller, with unit - same color)
+                              RichText(
+                                text: TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: _formatDuration(mode.duration),
+                                      style: theme.textTheme.headlineSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w400,
+                                            color: primaryColor,
+                                          ),
+                                    ),
+                                    TextSpan(
+                                      text: _formatDurationUnit(mode.duration),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(color: primaryColor),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Three-dot menu
+                        OverflowMenuButton(
+                          items: [
+                            const OverflowMenuItem(
+                              value: 'edit',
+                              label: 'Edit',
+                            ),
+                            if (onReset != null)
+                              const OverflowMenuItem(
+                                value: 'reset',
+                                label: 'Reset',
+                              ),
+                            if (onDelete != null)
+                              const OverflowMenuItem(
+                                value: 'delete',
+                                label: 'Delete',
+                              ),
+                          ],
+                          onSelected: (value) {
+                            if (value == 'edit') {
+                              onEdit();
+                            } else if (value == 'delete') {
+                              onDelete?.call();
+                            } else if (value == 'reset') {
+                              onReset?.call();
+                            }
+                          },
+                        ),
                       ],
-                    ],
-                  ),
-                ],
-                if (hasOneTimeSchedule && scheduleLabel.isNotEmpty) ...[
-                  SizedBox(height: AppTokens.s3),
-                  Text(
-                    scheduleLabel,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColorsNew.foregroundLight,
                     ),
-                  ),
-                ],
 
-                SizedBox(height: AppTokens.s3),
+                    // Schedule row: Days indicator + time on the right for recurring schedules.
+                    if (hasRecurringSchedule) ...[
+                      SizedBox(height: AppTokens.s3),
+                      Row(
+                        children: [
+                          ModeDaySelector(
+                            schedule: mode.schedule,
+                            enabled: scheduleEnabled,
+                            activeColor: accentSecondary,
+                            inactiveColor: mutedColor,
+                          ),
+                          if (scheduleLabel.isNotEmpty) ...[
+                            SizedBox(width: AppTokens.s3),
+                            Text(
+                              scheduleLabel,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColorsNew.foregroundLight,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                    if (hasOneTimeSchedule && scheduleLabel.isNotEmpty) ...[
+                      SizedBox(height: AppTokens.s3),
+                      Text(
+                        scheduleLabel,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColorsNew.foregroundLight,
+                        ),
+                      ),
+                    ],
 
-                // Settings badges row (STRICT first, then audio, then app block)
-                Wrap(
-                  spacing: AppTokens.s2,
-                  runSpacing: AppTokens.s2,
-                  children: [
-                    if (mode.strictMode)
-                      const ModeSettingBadge(
-                        icon: Icons.lock,
-                        label: 'Strict',
-                        color: AppColorsNew.warning,
-                      ),
-                    if (hasAudio)
-                      ModeSettingBadge(
-                        icon: Icons.music_note,
-                        label: _getAudioLabel(mode),
-                        color: AppColorsNew.foregroundLight,
-                      ),
-                    if (hasBlocking)
-                      ModeSettingBadge(
-                        icon: Icons.block,
-                        label: '${mode.blockedTargets.length} blocked',
-                        color: AppColorsNew.foregroundLight,
-                      ),
+                    SizedBox(height: AppTokens.s3),
+
+                    // Settings badges row (STRICT first, then audio, then app block)
+                    Wrap(
+                      spacing: AppTokens.s2,
+                      runSpacing: AppTokens.s2,
+                      children: [
+                        if (mode.strictMode)
+                          const ModeSettingBadge(
+                            icon: Icons.lock,
+                            label: 'Strict',
+                            color: AppColorsNew.warning,
+                          ),
+                        if (hasAudio)
+                          ModeSettingBadge(
+                            icon: Icons.music_note,
+                            label: _getAudioLabel(mode),
+                            color: AppColorsNew.foregroundLight,
+                          ),
+                        if (hasBlocking)
+                          ModeSettingBadge(
+                            icon: Icons.block,
+                            label: '${mode.blockedTargets.length} blocked',
+                            color: AppColorsNew.foregroundLight,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+
+        // Floating "Active" badge positioned at top-left
+        if (isActive)
+          Positioned(
+            top: 0,
+            left: AppTokens.s4,
+            child: ModeActiveBadge(color: accentSecondary),
+          ),
+      ],
     );
   }
 }
@@ -374,84 +397,21 @@ class ModeSettingBadge extends StatelessWidget {
 }
 
 /// An animated badge showing that a mode session is currently active.
-class ModeActiveBadge extends StatefulWidget {
+class ModeActiveBadge extends StatelessWidget {
   const ModeActiveBadge({super.key, required this.color});
 
   final Color color;
 
   @override
-  State<ModeActiveBadge> createState() => _ModeActiveBadgeState();
-}
-
-class _ModeActiveBadgeState extends State<ModeActiveBadge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    _pulse = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s2,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: widget.color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppTokens.rFull),
-        border: Border.all(
-          color: widget.color.withValues(alpha: 0.6),
-          width: AppTokens.borderWidth,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, child) {
-              final scale = 0.8 + (_pulse.value * 0.4);
-              final opacity = 0.6 + (_pulse.value * 0.4);
-              return Opacity(
-                opacity: opacity,
-                child: Transform.scale(scale: scale, child: child),
-              );
-            },
-            child: Container(
-              width: AppTokens.sizePulse,
-              height: AppTokens.sizePulse,
-              decoration: BoxDecoration(
-                color: widget.color,
-                borderRadius: BorderRadius.circular(AppTokens.rFull),
-              ),
-            ),
-          ),
-          SizedBox(width: AppTokens.s1),
-          Text(
-            'ACTIVE',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: widget.color,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ],
+    return PulsingStatusBadge(
+      color: color,
+      label: 'Active',
+      labelStyle: theme.textTheme.labelSmall?.copyWith(
+        color: AppColorsNew.textOnPrimary,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.8,
       ),
     );
   }

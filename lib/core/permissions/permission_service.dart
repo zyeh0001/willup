@@ -122,15 +122,20 @@ class PermissionService {
         'Native check result: usage=${modesSnapshot.usageAccessGranted}, notification=${modesSnapshot.notificationListenerGranted}, accessibility=${modesSnapshot.accessibilityGranted}',
       );
 
-      // Convert modes snapshot to shared format
-      return PermissionSnapshot(
-        granted: {
-          PermissionKeys.usageAccess: modesSnapshot.usageAccessGranted,
-          PermissionKeys.notificationListener:
-              modesSnapshot.notificationListenerGranted,
-          PermissionKeys.accessibility: modesSnapshot.accessibilityGranted,
-        },
-      );
+      // Build a map with ONLY the requested keys (not all app blocker permissions)
+      final Map<String, bool> grantedMap = {};
+      for (final key in keys) {
+        switch (key) {
+          case PermissionKeys.usageAccess:
+            grantedMap[key] = modesSnapshot.usageAccessGranted;
+          case PermissionKeys.notificationListener:
+            grantedMap[key] = modesSnapshot.notificationListenerGranted;
+          case PermissionKeys.accessibility:
+            grantedMap[key] = modesSnapshot.accessibilityGranted;
+        }
+      }
+
+      return PermissionSnapshot(granted: grantedMap);
     } catch (e) {
       _permissionLog('Error checking app blocker permissions: $e');
       // Return all denied on error
@@ -216,19 +221,41 @@ class PermissionService {
         'Native result - granted: usage=${result.snapshot.usageAccessGranted}, notification=${result.snapshot.notificationListenerGranted}, accessibility=${result.snapshot.accessibilityGranted}',
       );
 
-      // Convert modes snapshot to shared format
-      final sharedSnapshot = PermissionSnapshot(
-        granted: {
-          PermissionKeys.usageAccess: result.snapshot.usageAccessGranted,
-          PermissionKeys.notificationListener:
-              result.snapshot.notificationListenerGranted,
-          PermissionKeys.accessibility: result.snapshot.accessibilityGranted,
-        },
-      );
+      // Build a map with ONLY the requested keys (not all app blocker permissions)
+      final Map<String, bool> grantedMap = {};
+      for (final key in keys) {
+        switch (key) {
+          case PermissionKeys.usageAccess:
+            grantedMap[key] = result.snapshot.usageAccessGranted;
+          case PermissionKeys.notificationListener:
+            grantedMap[key] = result.snapshot.notificationListenerGranted;
+          case PermissionKeys.accessibility:
+            grantedMap[key] = result.snapshot.accessibilityGranted;
+        }
+      }
+
+      final sharedSnapshot = PermissionSnapshot(granted: grantedMap);
+
+      // Filter missing to only include keys we requested
+      final filteredMissing = result.missing
+          .map((legacyKey) {
+            switch (legacyKey) {
+              case 'usage':
+                return PermissionKeys.usageAccess;
+              case 'notification':
+                return PermissionKeys.notificationListener;
+              case 'accessibility':
+                return PermissionKeys.accessibility;
+              default:
+                return legacyKey;
+            }
+          })
+          .where((key) => keys.contains(key))
+          .toList();
 
       return PermissionRequestResult(
         snapshot: sharedSnapshot,
-        missing: result.missing,
+        missing: filteredMissing,
       );
     } catch (e) {
       _permissionLog('Error requesting app blocker permissions: $e');

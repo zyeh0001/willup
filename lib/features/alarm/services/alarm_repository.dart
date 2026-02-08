@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:willup/core/security/encryption_service.dart';
+import 'package:willup/core/services/alarm_scheduler_service.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/services/next_trigger_calculator.dart';
 
@@ -78,6 +79,23 @@ class AlarmRepository {
   Future<void> _loadAlarms() async {
     final alarms = await getAll();
     alarmsNotifier.value = alarms;
+  }
+
+  /// Re-schedule all enabled alarms with the native alarm manager.
+  /// Called on app startup to recover from device reboots or missed schedules.
+  Future<void> resyncAllAlarms() async {
+    final alarms = alarmsNotifier.value;
+    for (final alarm in alarms) {
+      if (alarm.enabled) {
+        try {
+          await AlarmSchedulerService.scheduleAlarmFromModel(alarm);
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('AlarmRepository: Failed to resync alarm ${alarm.id}: $e');
+          }
+        }
+      }
+    }
   }
 
   /// Get all alarms sorted by alarm time (earliest first)

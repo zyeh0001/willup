@@ -2,7 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:willup/shared/providers/unsaved_changes_provider.dart';
+import 'package:willup/shared/widgets/discard_changes_dialog.dart';
 
 /// Scaffold with bottom navigation bar for primary feature pages
 ///
@@ -11,7 +14,7 @@ import 'package:go_router/go_router.dart';
 ///
 /// Design: Clean, flat aesthetic with no elevation or indicators.
 /// All colors are derived from Theme.of(context) - NO hardcoded colors.
-class ScaffoldWithNavBar extends StatelessWidget {
+class ScaffoldWithNavBar extends ConsumerWidget {
   /// The navigation shell provided by StatefulShellRoute
   final StatefulNavigationShell navigationShell;
   static const MethodChannel _platformChannel = MethodChannel(
@@ -20,8 +23,21 @@ class ScaffoldWithNavBar extends StatelessWidget {
 
   const ScaffoldWithNavBar({super.key, required this.navigationShell});
 
-  /// Navigate to a specific tab by index
-  void _goBranch(int index) {
+  /// Navigate to a specific tab by index, with unsaved changes guard
+  Future<void> _goBranch(BuildContext context, WidgetRef ref, int index) async {
+    // If switching to a different tab, check for unsaved changes
+    if (index != navigationShell.currentIndex) {
+      final hasUnsaved = ref.read(unsavedChangesProvider).isNotEmpty;
+      if (hasUnsaved) {
+        final shouldDiscard = await showDiscardChangesDialog(context);
+        if (shouldDiscard != true) {
+          return; // User cancelled, stay on current tab
+        }
+        // User confirmed discard, clear unsaved state
+        ref.read(unsavedChangesProvider.notifier).clearAll();
+      }
+    }
+
     navigationShell.goBranch(
       index,
       // Preserve the current location when switching branches
@@ -53,7 +69,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final router = GoRouter.of(context);
 
@@ -82,7 +98,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
             elevation: 0, // Flat design, no shadow
             enableFeedback: false, // Disable haptic feedback
             currentIndex: navigationShell.currentIndex,
-            onTap: _goBranch,
+            onTap: (index) => _goBranch(context, ref, index),
             items: [
               const BottomNavigationBarItem(
                 icon: Icon(Icons.alarm),

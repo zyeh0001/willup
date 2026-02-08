@@ -22,6 +22,7 @@ import 'package:willup/features/alarm/widgets/mission_chip.dart';
 import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.dart';
 import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:willup/shared/utils/date_time_utils.dart';
+import 'package:willup/features/alarm/services/next_trigger_calculator.dart';
 import 'package:willup/shared/utils/duration_formatter.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
@@ -34,6 +35,7 @@ import 'package:willup/shared/widgets/fixed_save_button.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
 import 'package:willup/shared/widgets/discard_changes_dialog.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
+import 'package:willup/shared/providers/unsaved_changes_provider.dart';
 
 /// CreateEditAlarmScreen for creating or editing alarms
 /// - alarm == null: Create mode with default values
@@ -49,11 +51,12 @@ class CreateEditAlarmScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
+  static const _unsavedChangesKey = 'create_edit_alarm';
+
   late int _selectedHour; // 1-12
   late int _selectedMinute; // 0-59
   late bool _isAM;
   late Set<int> _selectedDays;
-  late String _label;
   late AlarmSound _sound;
   late SnoozeConfig _snoozeConfig;
   late bool _vibrationEnabled;
@@ -66,6 +69,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
   // Track if user has made any edits (to prevent auto-save of empty alarms)
   bool _hasEdited = false;
+  bool _markedUnsaved = false;
   bool _checkedInProgressLock = false;
 
   @override
@@ -84,10 +88,9 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
       _selectedDays = alarm.recurrence.when(
         oneTime: (_) => <int>{},
-        weekly: (days) => days,
+        weekly: (days) => Set<int>.from(days),
       );
-      _label = alarm.label;
-      _labelController.text = _label;
+      _labelController.text = alarm.label;
       _sound = alarm.sound;
       _snoozeConfig = alarm.snooze;
       _vibrationEnabled = alarm.vibration.enabled;
@@ -106,7 +109,6 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       _isAM = true;
 
       _selectedDays = <int>{};
-      _label = '';
       _sound = const AlarmSound.systemRingtone(
         ringtoneId: 'default',
         loop: true,
@@ -131,6 +133,34 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     super.dispose();
   }
 
+  @override
+  void deactivate() {
+    // Clear unsaved changes tracking when leaving the screen
+    // Done in deactivate() because ref is unsafe in dispose()
+    ref.read(unsavedChangesProvider.notifier).markSaved(_unsavedChangesKey);
+    super.deactivate();
+  }
+
+  /// Dismiss keyboard by unfocusing current input
+  void _unfocus() {
+    FocusScope.of(context).unfocus();
+  }
+
+  /// Mark screen as having unsaved changes for bottom nav guard
+  void _markUnsaved() {
+    if (_hasEdited && !_markedUnsaved) {
+      _markedUnsaved = true;
+      // Defer provider update to avoid modifying during build
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref
+              .read(unsavedChangesProvider.notifier)
+              .markUnsaved(_unsavedChangesKey);
+        }
+      });
+    }
+  }
+
   Future<void> _loadSystemAlarmTones() async {
     try {
       final tones = await SystemRingtoneService.getSystemAlarmTones();
@@ -140,7 +170,8 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         });
       }
     } catch (e) {
-      // Ignore errors, will show default name
+      // System tones unavailable - will show default name
+      debugPrint('Failed to load system alarm tones: $e');
     }
   }
 
@@ -183,7 +214,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     );
 
     if (mounted) {
-      Navigator.of(context).pop();
+      context.pop();
     }
   }
 
@@ -352,16 +383,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     );
   }
 
-  bool _validate() {
-    // Alarm name is optional, no validation needed
-    return true;
-  }
-
   Future<void> _save() async {
-    if (!_validate()) {
-      return;
-    }
-
     // Check permissions before saving
     final hasPermissions = await ensurePermissions(
       context: context,
@@ -379,17 +401,30 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     // Convert to 24-hour format
     final hour24 = DateTimeUtils.to24Hour(_selectedHour, _isAM);
 
-    // Debug: Print sound before saving
-    debugPrint('🎵 CreateEditAlarm: Saving alarm with sound: $_sound');
-    debugPrint('🎵 CreateEditAlarm: Sound type: ${_sound.runtimeType}');
+    // For one-time alarms, determine the correct date
+    // If the selected time has already passed today, use tomorrow
+    final now = DateTime.now();
+    DateTime oneTimeDate = now;
+    if (_selectedDays.isEmpty) {
+      final alarmTimeToday = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        hour24,
+        _selectedMinute,
+      );
+      if (alarmTimeToday.isBefore(now) || alarmTimeToday.isAtSameMomentAs(now)) {
+        oneTimeDate = now.add(const Duration(days: 1));
+      }
+    }
 
     final alarm = Alarm(
       id: widget.alarm?.id ?? const Uuid().v4(),
-      label: _label.trim(),
+      label: _labelController.text.trim(),
       timeLocal: TimeLocal(hour: hour24, minute: _selectedMinute),
       timezone: tz.local.name,
       recurrence: _selectedDays.isEmpty
-          ? RecurrenceRule.oneTime(dateLocal: DateTime.now())
+          ? RecurrenceRule.oneTime(dateLocal: oneTimeDate)
           : RecurrenceRule.weekly(days: _selectedDays),
       enabled: true, // Always enable alarm when saving
       snooze: _snoozeConfig,
@@ -415,35 +450,37 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
       if (!mounted) return;
 
-      // Calculate time until alarm and show appropriate message
-      final now = DateTime.now();
-      // Create alarm time in local timezone (using regular DateTime)
-      final alarmTime = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        hour24,
-        _selectedMinute,
-      );
-
-      // If alarm time has passed today, it's for tomorrow
-      final nextAlarmTime = alarmTime.isBefore(now)
-          ? alarmTime.add(const Duration(days: 1))
-          : alarmTime;
-
-      final difference = nextAlarmTime.difference(now);
+      // Calculate time until alarm using the proper scheduler logic
+      final nextAlarmTime = NextTriggerCalculator.calculateNext(alarm);
 
       final String message;
-      if (difference.inMinutes < 1) {
-        message = 'Alarm set to ring in less than a minute';
+      if (nextAlarmTime == null) {
+        // Fallback: should not happen for enabled alarms, but handle gracefully
+        message = 'Alarm saved';
       } else {
-        final timeUntil = DurationFormatter.formatTimeUntil(difference);
-        message = 'Alarm will ring in $timeUntil';
+        final difference = nextAlarmTime.difference(DateTime.now());
+        final totalMinutes = difference.inMinutes;
+
+        if (totalMinutes < 1) {
+          message = 'Alarm set to ring in less than a minute';
+        } else if (difference.inHours >= 24) {
+          // Show day and time for alarms more than 24 hours away
+          final formattedTime = DurationFormatter.formatFutureDateTime(
+            nextAlarmTime,
+          );
+          message = 'Alarm set for $formattedTime';
+        } else {
+          final timeUntil = DurationFormatter.formatTimeUntil(difference);
+          message = 'Alarm will ring in $timeUntil';
+        }
       }
 
       showSnackBar(context, message);
 
-      Navigator.of(context).pop(true);
+      // Clear unsaved changes before navigating away
+      ref.read(unsavedChangesProvider.notifier).markSaved(_unsavedChangesKey);
+
+      context.pop(true);
     } catch (error) {
       if (!mounted) return;
 
@@ -453,6 +490,9 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Update unsaved changes provider for bottom nav guard
+    _markUnsaved();
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -460,14 +500,16 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
         await _handleNavigationAttempt();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.alarm == null ? 'Set Alarm' : 'Edit Alarm'),
-        ),
-        body: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
+      child: Listener(
+        onPointerDown: (_) => _unfocus(),
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(widget.alarm == null ? 'Set Alarm' : 'Edit Alarm'),
+          ),
+          body: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   AppTokens.s4,
                   AppTokens.s3,
@@ -507,6 +549,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             FixedSaveButton(onPressed: _save),
           ],
         ),
+        ),
       ),
     );
   }
@@ -521,6 +564,7 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
     final shouldDiscard = await showDiscardChangesDialog(context);
     if (shouldDiscard == true && mounted) {
+      ref.read(unsavedChangesProvider.notifier).markSaved(_unsavedChangesKey);
       context.pop();
     }
   }
@@ -562,10 +606,11 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         hintText: 'Alarm name (optional)',
         textCapitalization: TextCapitalization.sentences,
         onChanged: (value) {
-          setState(() {
-            _hasEdited = true;
-            _label = value;
-          });
+          if (!_hasEdited) {
+            setState(() {
+              _hasEdited = true;
+            });
+          }
         },
       ),
     );
@@ -587,15 +632,15 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             Text(
               '${_selectedMissions.length}/3',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppColorsNew.foregroundMuted,
+                color: AppColorsNew.foregroundLight,
               ),
             ),
           ],
         ),
         SizedBox(height: AppTokens.s4),
         ReorderableWrap(
-          spacing: 10,
-          runSpacing: 12,
+          spacing: AppTokens.s2 + 2,
+          runSpacing: AppTokens.s3,
           needsLongPressDraggable: true,
           onReorder: _onMissionReorder,
           footer: _selectedMissions.length < 3

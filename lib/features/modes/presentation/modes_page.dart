@@ -282,23 +282,26 @@ class _ModesPageState extends ConsumerState<ModesPage> {
       return;
     }
 
-    // Check App Blocker permissions BEFORE showing confirmation (Android only)
+    // Check required permissions based on mode configuration (Android only)
     final bool isAndroid =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    if (mode.appBlocker.enabled && isAndroid) {
-      final hasPermissions = await ensurePermissions(
-        context: context,
-        ref: ref,
-        permissionKeys: PermissionKeys.appBlockerPermissions,
-      );
+    if (isAndroid) {
+      final requiredPermissions = _getRequiredPermissions(mode);
+      if (requiredPermissions.isNotEmpty) {
+        final hasPermissions = await ensurePermissions(
+          context: context,
+          ref: ref,
+          permissionKeys: requiredPermissions,
+        );
 
-      if (!hasPermissions) {
-        // User declined permissions - don't proceed
-        return;
-      }
+        if (!hasPermissions) {
+          // User declined permissions - don't proceed
+          return;
+        }
 
-      if (!mounted) {
-        return;
+        if (!mounted) {
+          return;
+        }
       }
     }
 
@@ -315,6 +318,24 @@ class _ModesPageState extends ConsumerState<ModesPage> {
 
     // Start the mode (no permission check needed - already done above)
     await _startMode(mode);
+  }
+
+  /// Get required permissions based on mode configuration
+  List<String> _getRequiredPermissions(Mode mode) {
+    // If app blocker is enabled, we need all app blocker permissions
+    // (which includes notificationListener for browser blocking)
+    if (mode.appBlocker.enabled) {
+      return PermissionKeys.appBlockerPermissions;
+    }
+
+    // If external music is enabled (without app blocker),
+    // we just need notificationListener to stop external media
+    if (mode.externalMusicSource != null) {
+      return [PermissionKeys.notificationListener];
+    }
+
+    // No special permissions needed
+    return [];
   }
 
   Future<void> _createMode() async {

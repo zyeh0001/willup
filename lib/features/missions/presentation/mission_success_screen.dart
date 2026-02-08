@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/providers/alarms_provider.dart';
+import 'package:willup/features/missions/services/alarm_config_saver.dart';
 
 /// Mission Success Screen
 /// Displays success message and dismisses alarm
@@ -80,11 +82,19 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
       await NativeAlarmService.cancelMissionTimeout(widget.alarmId);
       debugPrint('✅ Mission timeout cancelled on success');
 
+      // Clear saved alarm config (no longer needed after success)
+      await AlarmConfigSaver.clearForAlarm(widget.alarmId);
+
       // Stop alarm sound and vibration
       await NativeAlarmService.stopAlarmService();
       debugPrint('✅ Alarm service stopped');
 
       await NativeAlarmService.clearMissionActive(alarmId: widget.alarmId);
+
+      // Reset snooze count and reschedule for next occurrence
+      // This also recalculates nextTriggerAtLocal for recurring alarms
+      await ref.read(alarmsProvider.notifier).resetSnoozeCount(widget.alarmId);
+      debugPrint('✅ Snooze count reset and alarm rescheduled');
     } catch (e) {
       // Log error but don't block UI
       debugPrint('Failed to stop alarm: $e');

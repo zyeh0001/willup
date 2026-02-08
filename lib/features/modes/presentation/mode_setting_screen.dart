@@ -28,6 +28,7 @@ import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
+import 'package:willup/shared/providers/unsaved_changes_provider.dart';
 
 enum AudioMode { none, whiteNoise, externalMusic }
 
@@ -48,6 +49,8 @@ class ModeSettingScreen extends ConsumerStatefulWidget {
 }
 
 class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
+  static const _unsavedChangesKey = 'mode_setting';
+
   late ModeDraft _draft;
   late TextEditingController _nameController;
   bool _saving = false;
@@ -55,14 +58,15 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   // Track if user has made any edits (to prevent auto-save of empty modes)
   bool _hasEdited = false;
 
+  // Track if we've already scheduled the unsaved changes callback
+  bool _markedUnsaved = false;
+
   // Individual validation error flags
   bool _nameInvalid = false;
   bool _durationInvalid = false;
   bool _scheduleInvalid = false;
   bool _appBlockerInvalid = false;
 
-  // Loading state for app blocker (permission check + navigation)
-  bool _appBlockerLoading = false;
 
   AudioMode get _currentAudioMode {
     if (_draft.externalMusicSource != null) {
@@ -87,6 +91,29 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  @override
+  void deactivate() {
+    // Clear unsaved changes tracking when leaving the screen
+    // Done in deactivate() because ref is unsafe in dispose()
+    ref.read(unsavedChangesProvider.notifier).markSaved(_unsavedChangesKey);
+    super.deactivate();
+  }
+
+  /// Mark screen as having unsaved changes for bottom nav guard
+  void _markUnsaved() {
+    if (_hasEdited && !_markedUnsaved) {
+      _markedUnsaved = true;
+      // Defer provider update to avoid modifying during build
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref
+              .read(unsavedChangesProvider.notifier)
+              .markUnsaved(_unsavedChangesKey);
+        }
+      });
+    }
   }
 
   Future<void> _openScheduleEditor() async {
@@ -301,64 +328,17 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
     }
   }
 
-  Future<void> _onAppBlockerToggle(bool value) async {
+  void _onAppBlockerToggle(bool value) {
     if (!mounted) {
       return;
     }
-    if (!value) {
-      setState(() {
-        _hasEdited = true;
-        _draft = _draft.copyWith(
-          appBlocker: _draft.appBlocker.copyWith(enabled: false),
-        );
-      });
-      return;
-    }
-    final bool supported =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    if (!supported) {
-      setState(() {
-        _hasEdited = true;
-        _draft = _draft.copyWith(
-          appBlocker: _draft.appBlocker.copyWith(enabled: true),
-        );
-      });
-      return;
-    }
-
+    // Just toggle the setting - permissions will be checked when starting the mode
     setState(() {
-      _appBlockerLoading = true;
+      _hasEdited = true;
+      _draft = _draft.copyWith(
+        appBlocker: _draft.appBlocker.copyWith(enabled: value),
+      );
     });
-    try {
-      final bool granted = await _ensureAppBlockerPermissions();
-      if (!mounted) {
-        return;
-      }
-      if (!granted) {
-        showSnackBar(context, 'Grant App Blocker permissions before enabling.');
-        return;
-      }
-      setState(() {
-        _hasEdited = true;
-        _draft = _draft.copyWith(
-          appBlocker: _draft.appBlocker.copyWith(enabled: true),
-        );
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _appBlockerLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<bool> _ensureAppBlockerPermissions() async {
-    return await ensurePermissions(
-      context: context,
-      ref: ref,
-      permissionKeys: PermissionKeys.appBlockerPermissions,
-    );
   }
 
   bool _hasScheduleConflict(List<Mode> existing, Mode candidate) {
@@ -479,7 +459,10 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       return;
     }
 
-    Navigator.of(context).pop(true);
+    // Clear unsaved changes before navigating away
+    ref.read(unsavedChangesProvider.notifier).markSaved(_unsavedChangesKey);
+
+    context.pop(true);
   }
 
   String _resolveUniqueName(String desiredName, List<Mode> existing) {
@@ -554,7 +537,7 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
         SoundPickerExtraOption(title: 'Play from Spotify/YouTube/etc.'),
       ],
       onExtraOptionSaved: (_) {
-        // User selected external music - auto-enable audio
+        // User selected external music
         if (!mounted) return;
         setState(() {
           _hasEdited = true;
@@ -651,12 +634,16 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
 
     final shouldDiscard = await showDiscardChangesDialog(context);
     if (shouldDiscard == true && mounted) {
+      ref.read(unsavedChangesProvider.notifier).markSaved(_unsavedChangesKey);
       context.pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Update unsaved changes provider for bottom nav guard
+    _markUnsaved();
+
     final theme = Theme.of(context);
     final isEditing = !_draft.isNew;
     final bool appBlockerSupported =
@@ -871,49 +858,37 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       OptionCard(
                         icon: Icons.block,
                         title: 'App Blocker',
-                        subtitle: _appBlockerLoading
-                            ? 'Loading...'
-                            : _appBlockerSubtitle(),
+                        subtitle: _appBlockerSubtitle(),
                         hasError: _appBlockerInvalid,
                         errorText: _appBlockerInvalid
                             ? 'Add at least one app or website when App Blocker is enabled'
                             : null,
-                        onTap: _appBlockerLoading
-                            ? null
-                            : () async {
-                                // Clear error when user interacts
-                                if (_appBlockerInvalid) {
-                                  setState(() {
-                                    _appBlockerInvalid = false;
-                                  });
-                                }
-                                // If disabled, enable it; if already enabled, open settings
-                                if (!_draft.appBlocker.enabled) {
-                                  await _onAppBlockerToggle(true);
-                                } else {
-                                  await _openAppBlockerSettings();
-                                }
-                              },
-                        trailing: _appBlockerLoading
-                            ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Switch.adaptive(
-                                value: _draft.appBlocker.enabled,
-                                onChanged: (value) async {
-                                  // Clear error when user interacts
-                                  if (_appBlockerInvalid) {
-                                    setState(() {
-                                      _appBlockerInvalid = false;
-                                    });
-                                  }
-                                  await _onAppBlockerToggle(value);
-                                },
-                              ),
+                        onTap: () async {
+                          // Clear error when user interacts
+                          if (_appBlockerInvalid) {
+                            setState(() {
+                              _appBlockerInvalid = false;
+                            });
+                          }
+                          // If disabled, enable it; if already enabled, open settings
+                          if (!_draft.appBlocker.enabled) {
+                            _onAppBlockerToggle(true);
+                          } else {
+                            await _openAppBlockerSettings();
+                          }
+                        },
+                        trailing: Switch.adaptive(
+                          value: _draft.appBlocker.enabled,
+                          onChanged: (value) {
+                            // Clear error when user interacts
+                            if (_appBlockerInvalid) {
+                              setState(() {
+                                _appBlockerInvalid = false;
+                              });
+                            }
+                            _onAppBlockerToggle(value);
+                          },
+                        ),
                       ),
                       if (_draft.appBlocker.enabled &&
                           _draft.appBlocker.blockedTargets.isEmpty)

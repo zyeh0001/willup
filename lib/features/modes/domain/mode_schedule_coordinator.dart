@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:timezone/timezone.dart' as tz;
 import 'package:willup/core/services/mode_schedule_native_service.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/mode_display_formatter.dart';
@@ -50,7 +51,8 @@ class ModeScheduleCoordinator {
       return null;
     }
 
-    final now = DateTime.now();
+    final location = tz.local;
+    final now = tz.TZDateTime.now(location);
     final hour = schedule.time.hour24;
     final minute = schedule.time.minute;
     final baseDays = schedule.daily || schedule.days.isEmpty
@@ -58,7 +60,8 @@ class ModeScheduleCoordinator {
         : schedule.days;
 
     for (var offset = 0; offset < 7; offset++) {
-      final candidate = DateTime(
+      final candidate = tz.TZDateTime(
+        location,
         now.year,
         now.month,
         now.day,

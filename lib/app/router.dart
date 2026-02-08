@@ -24,7 +24,9 @@ import 'package:willup/features/settings/settings_screen.dart';
 import 'package:willup/features/settings/send_feedback_screen.dart';
 
 GoRouter createRouter(WidgetRef ref) {
+  final rootNavigatorKey = GlobalKey<NavigatorState>();
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/alarms', // Start with Alarms page
     routes: [
       // Bottom Navigation Shell (Alarms, Missions, Modes, Settings)
@@ -42,11 +44,13 @@ GoRouter createRouter(WidgetRef ref) {
                 routes: [
                   GoRoute(
                     path: 'create',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) =>
                         const CreateEditAlarmScreen(alarm: null),
                   ),
                   GoRoute(
                     path: 'edit/:id',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final alarmId = state.pathParameters['id']!;
                       // Fetch alarm from provider
@@ -98,6 +102,7 @@ GoRouter createRouter(WidgetRef ref) {
                 routes: [
                   GoRoute(
                     path: 'edit',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final extra = state.extra;
                       if (extra is! ModeSettingScreenArgs) {
@@ -108,6 +113,7 @@ GoRouter createRouter(WidgetRef ref) {
                   ),
                   GoRoute(
                     path: 'schedule',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final extra = state.extra;
                       if (extra is! ModeScheduleScreenArgs) {
@@ -118,6 +124,7 @@ GoRouter createRouter(WidgetRef ref) {
                   ),
                   GoRoute(
                     path: 'app-blocker',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final args = state.extra as AppBlockerPickerArgs;
                       return AppBlockerPickerScreen(args: args);
@@ -147,7 +154,10 @@ GoRouter createRouter(WidgetRef ref) {
       // Full-screen routes (no bottom navigation)
       GoRoute(
         path: '/alarm-ringing',
-        builder: (context, state) => const AlarmRingingScreen(),
+        builder: (context, state) {
+          final alarmId = state.uri.queryParameters['alarmId'];
+          return AlarmRingingScreen(alarmId: alarmId);
+        },
       ),
       // Mission execution routes (full-screen, no bottom nav)
       GoRoute(

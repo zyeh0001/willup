@@ -79,7 +79,8 @@ class PermissionDisplayInfos {
     icon: Icons.notifications_active_outlined,
     title: 'Notification Listener',
     description:
-        'WillUp needs to listen for notifications to detect browser navigation and ensure blocked websites stay blocked.',
+        'WillUp needs notification access to control external media playback '
+        '(like Spotify or YouTube) and detect browser navigation for website blocking.',
   );
 
   static const accessibility = PermissionDisplayInfo(

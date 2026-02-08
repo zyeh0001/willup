@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:willup/app/theme/app_colors_new.dart';
+import 'package:willup/app/theme/app_tokens.dart';
 
-/// Creates a SnackBar with standard styling and configurable duration
+/// Creates a SnackBar with swipe-down-to-dismiss functionality
 ///
 /// [message] - The text message to display
 /// [duration] - How long to show the snackbar (default: 2 seconds)
@@ -13,10 +15,27 @@ SnackBar createSnackBar(
   VoidCallback? onActionPressed,
 }) {
   return SnackBar(
-    content: Text(message),
+    content: Text(
+      message,
+      style: const TextStyle(color: AppColorsNew.white),
+    ),
     duration: duration,
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: AppColorsNew.surface200,
+    dismissDirection: DismissDirection.down,
+    margin: EdgeInsets.symmetric(
+      horizontal: AppTokens.s4,
+      vertical: AppTokens.s2,
+    ),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTokens.rMd),
+    ),
     action: action != null && onActionPressed != null
-        ? SnackBarAction(label: action, onPressed: onActionPressed)
+        ? SnackBarAction(
+            label: action,
+            textColor: AppColorsNew.brand,
+            onPressed: onActionPressed,
+          )
         : null,
   );
 }
@@ -62,7 +81,9 @@ String _extractKey(SnackBar snackBar) {
 
 /// Convenience function to show a snackbar with a simple message
 ///
-/// Combines [createSnackBar] and [showReplacingSnackBar] for common use cases.
+/// Shows a floating snackbar that can be dismissed by swiping down.
+///
+/// [context] - BuildContext for the snackbar
 /// [message] - The text message to display
 /// [duration] - How long to show the snackbar (default: 2 seconds)
 /// [action] - Optional action button (e.g., "Undo")

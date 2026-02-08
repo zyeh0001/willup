@@ -70,6 +70,8 @@ void main() async {
   await AlarmSchedulerService.init();
   await ModesRepository.instance.init();
   await AlarmRepository.instance.init();
+  // Re-schedule all enabled alarms to recover from device rebootsb
+  await AlarmRepository.instance.resyncAllAlarms();
 
   final preference = await SharedPreferences.getInstance();
   final accentStorage = AccentColorStorage(preference);

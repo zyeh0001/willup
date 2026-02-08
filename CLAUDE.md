@@ -19,6 +19,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Recent Changes
 
+- **Alarm & Mission Improvements (2026-02-08)**:
+  - **Early Wake from Snooze**: Users can tap a snoozed alarm card to start missions early; back button appears to return if they change their mind
+  - **Unsaved Changes Guard**: Bottom navigation now prompts before switching tabs when create/edit screens have unsaved changes
+  - **Alarm Config Persistence**: All mission types (selfie, shake, shape) now save alarm config for timeout resume; previously only selfie did this
+  - **AlarmConfigSaver Service**: Centralized service for saving/clearing alarm config with `saveFromProvider()` helper
+  - **Duration Formatter Fixes**:
+    - Now shows hours AND minutes (e.g., "2 hours 30 minutes" instead of just "2 hours")
+    - Shows "Wed 6:00 PM" format for alarms >24 hours away
+    - Fixed one-time alarm date: if time passed today, correctly uses tomorrow
+  - **Pulsing Status Badge**: New animated badge widget for in-progress alarm cards
+  - **Alarm Card UI Refresh**: Improved layout with badge positioning, better disabled states
+  - **Mission Success Cleanup**: Now clears saved alarm config after mission completion
+
+- **Modes Improvements (2026-02-08)**:
+  - **Mode Session Reschedule**: Recurring modes now properly reschedule after session completes
+  - **Permission Flow Change**: App blocker permissions checked when starting mode (not when toggling in settings)
+  - **External Music Permissions**: Modes with external music now request only `notificationListener` permission
+  - **Navigation Consistency**: Fixed go_router navigation in mode settings and schedule screens
+
 - **Code Quality & Testing (2026-01-07)**:
   - Fixed 10 `use_build_context_synchronously` lint warnings across alarm and mode screens
   - Optimized const keyword placement for better widget tree performance
@@ -425,11 +444,15 @@ flutter test --coverage
 3. **Max 3 missions per alarm** - UI enforces this limit in mission selection
 4. **Three mission types only** - Mirror selfie, perfect shape, shake (water photo and repeat sentence removed from MVP)
 5. **Alarm fires regardless of app state** - Alarm triggers even if app is closed or in background
-6. **Alarm ringing screen is non-dismissible** - Back button disabled, user MUST either snooze or complete mission
+6. **Alarm ringing screen is non-dismissible** - Back button disabled, user MUST either snooze or complete mission; exception: back button shown when waking early from snooze
 7. **Day indicators use dot notation** - Multiple days show as M•T•W (dots above selected days), single day shows full name (e.g., "SUN")
 8. **Extra load feature** - When enabled, alarm volume gradually increases from low to maximum device volume
 9. **Mission selection modal** - Bottom sheet shows example, configuration, "Try Now" and "Save" buttons
 10. **Add button placement** - Bottom-right corner of Alarms List screen
+11. **Early wake from snooze** - Tapping a snoozed alarm card navigates to alarm ringing screen with `alarmId` query param; snooze button hidden in this mode
+12. **One-time alarm date handling** - If selected time has passed today, alarm automatically schedules for tomorrow
+13. **Alarm config persistence** - All mission screens save alarm config (sound, vibration, extraLoud) to SharedPreferences via `AlarmConfigSaver` for timeout resume
+14. **Mission success cleanup** - `AlarmConfigSaver.clearForAlarm()` called after mission completes to remove stale SharedPreferences data
 
 ### Modes Feature Details
 11. **Modes support both scheduling and timer-only** - Scheduled modes fire notifications at set times, timer-only modes can only be started manually via card tap
@@ -450,6 +473,9 @@ flutter test --coverage
 26. **Popup menu background** - Uses `surfaceContainerHighest` color for better visibility against card background
 
 ### Architecture & Development
-22. **Modular architecture** - Each feature (alarm, missions, modes) independently testable with own providers/services
-23. **Future-proof design** - AI services designed with interface-based approach for future API integration
-24. **Dark theme only for MVP** - All UI must use theme values from `app/theme/` (no hardcoded colors/fonts/spacing)
+27. **Modular architecture** - Each feature (alarm, missions, modes) independently testable with own providers/services
+28. **Future-proof design** - AI services designed with interface-based approach for future API integration
+29. **Dark theme only for MVP** - All UI must use theme values from `app/theme/` (no hardcoded colors/fonts/spacing)
+30. **Unsaved changes guard** - `unsavedChangesProvider` tracks screens with unsaved edits; `ScaffoldWithNavBar` prompts before tab switch
+31. **Navigation consistency** - go_router routes use `context.pop()`; modals/dialogs use `Navigator.of(context).pop()`
+32. **Mode session reschedule** - After mode session completes, `ModeScheduleCoordinator.syncMode()` reschedules for next occurrence

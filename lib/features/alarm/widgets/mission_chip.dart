@@ -69,7 +69,7 @@ class MissionChip extends StatelessWidget {
                   Text(
                     configSummary!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColorsNew.foregroundMuted,
+                      color: AppColorsNew.foregroundLight,
                       fontSize: AppTokens.fontXs,
                       height: 1.2,
                     ),
@@ -119,11 +119,11 @@ class AddMissionButton extends StatelessWidget {
           vertical: AppTokens.s2,
         ),
         decoration: BoxDecoration(
-          color: AppColorsNew.surface100,
+          color: AppColorsNew.surface75,
           borderRadius: AppTokens.radiusPill,
           border: Border.all(
-            color: AppColorsNew.borderStrong,
-            width: AppTokens.borderWidthStrong,
+            color: AppColorsNew.foregroundLight,
+            width: AppTokens.borderWidth,
           ),
         ),
         child: Row(
@@ -132,13 +132,13 @@ class AddMissionButton extends StatelessWidget {
             Icon(
               Icons.add,
               size: AppTokens.iconMd,
-              color: AppColorsNew.foregroundMuted,
+              color: AppColorsNew.foregroundLight,
             ),
             SizedBox(width: AppTokens.s1),
             Text(
               label,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColorsNew.foregroundMuted,
+                color: AppColorsNew.foregroundLight,
                 fontWeight: FontWeight.w600,
               ),
             ),

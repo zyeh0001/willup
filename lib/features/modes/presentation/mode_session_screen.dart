@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/modes/domain/mode.dart';
@@ -51,6 +52,9 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
   void initState() {
     super.initState();
 
+    // Keep screen awake during mode session
+    WakelockPlus.enable();
+
     // Allow rotation on this screen only
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
@@ -77,6 +81,9 @@ class _ModeSessionScreenState extends ConsumerState<ModeSessionScreen> {
 
   @override
   void dispose() {
+    // Allow screen to sleep again
+    WakelockPlus.disable();
+
     // Restore portrait-only orientation when leaving this screen
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,

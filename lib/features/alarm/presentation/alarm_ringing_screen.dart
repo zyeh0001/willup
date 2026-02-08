@@ -15,7 +15,14 @@ import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
 class AlarmRingingScreen extends ConsumerStatefulWidget {
-  const AlarmRingingScreen({super.key});
+  const AlarmRingingScreen({
+    super.key,
+    this.alarmId,
+  });
+
+  /// Optional alarm ID for direct navigation (e.g., resuming from snooze).
+  /// If provided, this alarm will be used instead of resolving via native service.
+  final String? alarmId;
 
   @override
   ConsumerState<AlarmRingingScreen> createState() => _AlarmRingingScreenState();
@@ -27,6 +34,10 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   Alarm? _cachedAlarm;
   bool _isResolvingAlarm = false;
   bool _isNavigating = false;
+
+  /// True when user is waking up early from snooze (no active native alarm).
+  /// In this mode, snooze button is hidden.
+  bool _isEarlyWake = false;
 
   static const _alarmLoadTimeout = Duration(seconds: 2);
 
@@ -275,6 +286,16 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       final alarms = await _loadAlarmsSnapshot();
       if (alarms.isEmpty) return null;
 
+      // If alarmId is provided (e.g., resuming from snooze), use it directly
+      if (widget.alarmId != null) {
+        final directMatch = alarms.where((a) => a.id == widget.alarmId).firstOrNull;
+        if (directMatch != null) {
+          _cachedAlarm = directMatch;
+          return directMatch;
+        }
+      }
+
+      // Otherwise, resolve via native service or schedule fallback
       final resolved = await ActiveAlarmResolver(alarms).resolve();
       if (resolved != null) {
         _cachedAlarm = resolved;
@@ -321,12 +342,30 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
   Future<void> _synchronizeWithNativeAlarm() async {
     final activeId = await NativeAlarmService.getActiveAlarmId();
-    if (!mounted || activeId == -1) return;
+    if (!mounted) return;
 
     final alarms = await _loadAlarmsSnapshot();
     if (alarms.isEmpty) return;
 
     Alarm? match;
+
+    // If alarmId is provided (e.g., waking up early from snooze), use it directly
+    if (widget.alarmId != null) {
+      match = alarms.where((a) => a.id == widget.alarmId).firstOrNull;
+      if (match != null) {
+        // Check if this is an early wake (no active native alarm)
+        final isEarlyWake = activeId == -1 || activeId != match.id.hashCode;
+        setState(() {
+          _cachedAlarm = match;
+          _isEarlyWake = isEarlyWake;
+        });
+        return;
+      }
+    }
+
+    // No alarmId provided or not found - fall back to native active alarm
+    if (activeId == -1) return;
+
     for (final alarm in alarms) {
       if (alarm.id.hashCode == activeId) {
         match = alarm;
@@ -347,6 +386,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     if (_cachedAlarm != match) {
       setState(() {
         _cachedAlarm = match;
+        _isEarlyWake = false;
       });
     } else {
       _cachedAlarm = match;
@@ -455,9 +495,24 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
               padding: EdgeInsets.symmetric(horizontal: AppTokens.s6),
               child: Column(
                 children: [
-                  SizedBox(height: AppTokens.s8),
+                  // Back button row (only visible when waking up early from snooze)
+                  SizedBox(
+                    height: AppTokens.s12,
+                    child: _isEarlyWake
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: IconButton(
+                              onPressed: () => context.pop(),
+                              icon: Icon(
+                                Icons.arrow_back,
+                                color: AppColorsNew.lightForegroundLight,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
 
-                  // "RISE AND CONQUER" tagline
+                  // Tagline
                   Text(
                     'RISE AND CONQUER',
                     style: theme.textTheme.labelLarge?.copyWith(
@@ -569,8 +624,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
                   SizedBox(height: AppTokens.s4),
 
-                  // Snooze text button (only if enabled and can snooze)
-                  if (snoozeEnabled && canSnooze)
+                  // Snooze text button (only if enabled, can snooze, and not early wake)
+                  if (snoozeEnabled && canSnooze && !_isEarlyWake)
                     TextButton(
                       onPressed: _snooze,
                       style: TextButton.styleFrom(

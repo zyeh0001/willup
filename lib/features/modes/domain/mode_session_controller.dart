@@ -12,6 +12,7 @@ import 'package:willup/features/modes/domain/block_attempt_log.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/features/modes/domain/permission_snapshot.dart';
 import 'package:willup/features/modes/providers/white_noise_playback_provider.dart';
+import 'package:willup/features/modes/domain/mode_schedule_coordinator.dart';
 import 'package:willup/features/modes/services/mode_session_notification_service.dart';
 import 'package:willup/core/services/do_not_disturb_service.dart';
 import 'package:willup/core/services/media_controller_service.dart';
@@ -252,6 +253,15 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     if (naturalEnd && modeName != null) {
       await ModeSessionNotificationService.showCompletionNotification(modeName);
     }
+
+    // Reschedule the mode for its next occurrence so recurring schedules
+    // continue to fire after the session completes.
+    if (session != null) {
+      final mode = ModesRepository.instance.getById(session.modeId);
+      if (mode != null && mode.schedule.enabled) {
+        await ModeScheduleCoordinator.instance.syncMode(mode);
+      }
+    }
   }
 
   Future<void> refreshMode() async {
@@ -460,8 +470,10 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
     _previousDoNotDisturbFilter = null;
     _cancelExpirationTimer();
-    state = const ModeSessionState(restoring: false);
+    // Stop white noise and external music BEFORE clearing state
     await _stopWhiteNoise();
+    await _stopExternalMusic();
+    state = const ModeSessionState(restoring: false);
   }
 
   void _scheduleExpiration(ActiveModeSession session) {
@@ -628,10 +640,7 @@ class ModeSessionController extends Notifier<ModeSessionState> {
     }
 
     try {
-      final stopped = await _mediaController.stopAllMedia();
-      if (stopped) {
-        debugPrint('ModeSessionController: stopped external music');
-      }
+      await _mediaController.stopAllMedia();
     } catch (error, stackTrace) {
       debugPrint('ModeSessionController: external music stop failed $error');
       debugPrintStack(stackTrace: stackTrace);

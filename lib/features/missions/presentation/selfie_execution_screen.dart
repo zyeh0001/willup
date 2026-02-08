@@ -3,14 +3,13 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
-import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/presentation/mission_execution_mixin.dart';
+import 'package:willup/features/missions/services/alarm_config_saver.dart';
 import 'package:willup/features/missions/services/camera_service.dart';
 import 'package:willup/features/missions/services/selfie_validator.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
@@ -96,9 +95,12 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
     if (!widget.previewMode) {
       pauseAlarm();
 
-      // Save extended alarm configuration for timeout resume (selfie-specific)
+      // Save alarm configuration for timeout resume
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await _saveExtendedAlarmConfigForTimeout();
+        await AlarmConfigSaver.saveFromProvider(
+          ref.read(alarmsProvider),
+          widget.alarmId,
+        );
       });
     } else {
       debugPrint('🎯 Preview mode: skipping alarm pause and timeout setup');
@@ -106,79 +108,6 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
 
     // Initialize mission execution (handles timeout setup and lifecycle observer)
     initMissionExecution();
-  }
-
-  /// Save extended alarm configuration to SharedPreferences for timeout resume.
-  /// This selfie-specific version saves additional alarm sound details.
-  Future<void> _saveExtendedAlarmConfigForTimeout() async {
-    try {
-      final alarmsAsync = ref.read(alarmsProvider);
-      await alarmsAsync.when(
-        data: (alarms) async {
-          final alarm = alarms.where((a) => a.id == widget.alarmId).firstOrNull;
-          if (alarm != null) {
-            final prefs = await SharedPreferences.getInstance();
-
-            // Extract alarm sound configuration
-            String soundType;
-            String soundUri;
-            bool soundLoop;
-
-            if (alarm.sound is SystemRingtone) {
-              soundType = 'systemRingtone';
-              soundUri = (alarm.sound as SystemRingtone).ringtoneId;
-              soundLoop = (alarm.sound as SystemRingtone).loop;
-            } else if (alarm.sound is AppAsset) {
-              soundType = 'appAsset';
-              soundUri = (alarm.sound as AppAsset).assetPath;
-              soundLoop = (alarm.sound as AppAsset).loop;
-            } else if (alarm.sound is FileUri) {
-              soundType = 'fileUri';
-              soundUri = (alarm.sound as FileUri).uri;
-              soundLoop = (alarm.sound as FileUri).loop;
-            } else {
-              soundType = 'systemRingtone';
-              soundUri = 'default';
-              soundLoop = true;
-            }
-
-            // Save to SharedPreferences with alarm ID prefix
-            await prefs.setString(
-              'alarm_${widget.alarmId}_title',
-              alarm.label.isEmpty ? 'WillUp Alarm' : alarm.label,
-            );
-            await prefs.setString(
-              'alarm_${widget.alarmId}_sound_type',
-              soundType,
-            );
-            await prefs.setString(
-              'alarm_${widget.alarmId}_sound_uri',
-              soundUri,
-            );
-            await prefs.setBool(
-              'alarm_${widget.alarmId}_sound_loop',
-              soundLoop,
-            );
-            await prefs.setBool(
-              'alarm_${widget.alarmId}_extra_loud',
-              alarm.volumeRamp.enabled,
-            );
-            await prefs.setBool(
-              'alarm_${widget.alarmId}_vibration_enabled',
-              alarm.vibration.enabled,
-            );
-
-            debugPrint(
-              '💾 Saved alarm config for timeout: sound=$soundType, uri=$soundUri, vibration=${alarm.vibration.enabled}, extraLoud=${alarm.volumeRamp.enabled}',
-            );
-          }
-        },
-        loading: () async {},
-        error: (_, stackTrace) async {},
-      );
-    } catch (e) {
-      debugPrint('Failed to save alarm configuration for timeout: $e');
-    }
   }
 
   Future<void> _initializeCamera() async {

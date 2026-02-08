@@ -6,6 +6,7 @@ import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/alarm/models/recurrence_rule.dart';
 import 'package:willup/shared/utils/date_time_utils.dart';
 import 'package:willup/shared/widgets/overflow_menu_button.dart';
+import 'package:willup/shared/widgets/pulsing_status_badge.dart';
 
 class _MissionDisplay {
   const _MissionDisplay({
@@ -180,380 +181,316 @@ class AlarmCard extends StatelessWidget {
         '${displayHour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
     final hasMenu = onDuplicate != null || onDelete != null;
     final isEnabled = alarm.enabled;
-    final mutedColor = AppColorsNew.foregroundMuted.withValues(
-      alpha: isEnabled ? 1 : 0.7,
-    );
+    final lightTextColor = AppColorsNew.foregroundLight;
     final accentPrimary = theme.colorScheme.primary;
     final accentSecondary = theme.colorScheme.secondary;
     final primaryColor = AppColorsNew.foreground.withValues(
       alpha: isEnabled ? 1 : 0.6,
     );
     final brandColor = accentPrimary.withValues(alpha: isEnabled ? 0.9 : 0.45);
-    final inProgressColor = isEnabled ? accentSecondary : mutedColor;
-    final activeDayColor = isEnabled ? accentSecondary : mutedColor;
+    final inProgressColor = isEnabled ? accentSecondary : lightTextColor;
+    final activeDayColor = isEnabled ? accentSecondary : lightTextColor;
     final inactiveDayBorder = isEnabled
         ? AppColorsNew.foregroundMuted.withValues(alpha: 0.5)
-        : mutedColor;
+        : lightTextColor;
     const cardRadius = AppTokens.radiusCardLg;
     final missionDisplays = alarm.missions.map(_missionDisplay).toList();
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColorsNew.surface100.withValues(alpha: isEnabled ? 1 : 0.75),
-            AppColorsNew.surface75.withValues(alpha: isEnabled ? 1 : 0.75),
-          ],
-        ),
-        borderRadius: cardRadius,
-        border: Border.all(
-          color: AppColorsNew.borderDefault.withValues(
-            alpha: isEnabled ? 0.7 : 0.35,
-          ),
-          width: AppTokens.borderWidth,
-        ),
-        // Using layered surfaces instead of shadows (per design system)
-      ),
-      child: Material(
-        color: AppColorsNew.transparent,
-        child: InkWell(
-          borderRadius: cardRadius,
-          onTap: onTap,
-          hoverColor: AppColorsNew.surface200,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.s4,
-              AppTokens.s4,
-              AppTokens.s4,
-              AppTokens.s3,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top row: name or time aligned with toggle
-                if (alarm.label.trim().isNotEmpty) ...[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                alarm.label.toUpperCase(),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: brandColor,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 1.6,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (isInProgress) ...[
-                              SizedBox(width: AppTokens.s2),
-                              _InProgressChip(color: inProgressColor),
-                            ],
-                          ],
-                        ),
-                      ),
-                      Switch.adaptive(
-                        value: alarm.enabled,
-                        onChanged: onToggle,
-                      ),
-                    ],
-                  ),
+    // Badge height for positioning calculation
+    const badgeHeight = 22.0;
+    const badgeOffset = badgeHeight / 2;
 
-                  RichText(
-                    text: TextSpan(
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w400,
-                        color: primaryColor,
-                        fontSize: AppTokens.fontDisplay,
-                      ),
-                      children: [
-                        TextSpan(text: timeText),
-                        TextSpan(
-                          text: ' $period',
-                          style: TextStyle(
-                            fontSize: AppTokens.fontLg,
-                            color: AppColorsNew.foregroundLight,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          // Add top margin when badge is shown to prevent content overlap
+          margin: isInProgress
+              ? const EdgeInsets.only(top: badgeOffset)
+              : EdgeInsets.zero,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColorsNew.surface100.withValues(alpha: isEnabled ? 1 : 0.75),
+                AppColorsNew.surface75.withValues(alpha: isEnabled ? 1 : 0.75),
+              ],
+            ),
+            borderRadius: cardRadius,
+            border: Border.all(
+              color: isInProgress
+                  ? inProgressColor.withValues(alpha: 0.6)
+                  : AppColorsNew.borderDefault.withValues(
+                      alpha: isEnabled ? 0.7 : 0.35,
                     ),
-                  ),
-                ] else ...[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+              width: AppTokens.borderWidth,
+            ),
+            // Using layered surfaces instead of shadows (per design system)
+          ),
+          child: Material(
+            color: AppColorsNew.transparent,
+            child: InkWell(
+              borderRadius: cardRadius,
+              onTap: onTap,
+              hoverColor: AppColorsNew.surface200,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppTokens.s4,
+                  isInProgress ? AppTokens.s5 : AppTokens.s4,
+                  AppTokens.s4,
+                  AppTokens.s3,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top row: name or time aligned with toggle
+                    if (alarm.label.trim().isNotEmpty) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              alarm.label.toUpperCase(),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: brandColor,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.6,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: alarm.enabled,
+                            onChanged: onToggle,
+                          ),
+                        ],
+                      ),
+
+                      RichText(
+                        text: TextSpan(
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: primaryColor,
+                            fontSize: AppTokens.fontDisplay,
+                          ),
                           children: [
-                            Flexible(
-                              child: RichText(
-                                text: TextSpan(
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w400,
-                                        color: primaryColor,
-                                        fontSize: AppTokens.fontDisplay,
-                                      ),
-                                  children: [
-                                    TextSpan(text: timeText),
-                                    TextSpan(
-                                      text: ' $period',
-                                      style: TextStyle(
-                                        fontSize: AppTokens.fontLg,
-                                        color: AppColorsNew.foregroundLight,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            TextSpan(text: timeText),
+                            TextSpan(
+                              text: ' $period',
+                              style: TextStyle(
+                                fontSize: AppTokens.fontLg,
+                                color: AppColorsNew.foregroundLight,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
-                            if (isInProgress) ...[
-                              SizedBox(width: AppTokens.s2),
-                              _InProgressChip(color: inProgressColor),
-                            ],
                           ],
                         ),
                       ),
-                      Switch.adaptive(
-                        value: alarm.enabled,
-                        onChanged: onToggle,
+                    ] else ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: RichText(
+                              text: TextSpan(
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.w400,
+                                  color: primaryColor,
+                                  fontSize: AppTokens.fontDisplay,
+                                ),
+                                children: [
+                                  TextSpan(text: timeText),
+                                  TextSpan(
+                                    text: ' $period',
+                                    style: TextStyle(
+                                      fontSize: AppTokens.fontLg,
+                                      color: AppColorsNew.foregroundLight,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: alarm.enabled,
+                            onChanged: onToggle,
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-                SizedBox(height: AppTokens.s3),
-                alarm.recurrence.when(
-                  oneTime: (dateLocal) => Text(
-                    _formatDays(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColorsNew.foregroundLight,
-                    ),
-                  ),
-                  weekly: (days) {
-                    if (days.isEmpty || days.length == 1) {
-                      return Text(
+                    SizedBox(height: AppTokens.s3),
+                    alarm.recurrence.when(
+                      oneTime: (dateLocal) => Text(
                         _formatDays(),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: AppColorsNew.foregroundLight,
                         ),
-                      );
-                    }
-                    return _buildDaysWidget(
-                      context,
-                      days,
-                      isEnabled: isEnabled,
-                      activeColor: activeDayColor,
-                      inactiveColor: inactiveDayBorder,
-                    );
-                  },
-                ),
-                SizedBox(height: AppTokens.s2),
-                if (missionDisplays.isNotEmpty) SizedBox(height: AppTokens.s3),
-                if (missionDisplays.isNotEmpty)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _missionTitle(),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: mutedColor,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                            SizedBox(height: AppTokens.s1),
-                            Row(
-                              children: missionDisplays
-                                  .map(
-                                    (mission) => Padding(
-                                      padding: const EdgeInsets.only(
-                                        right: AppTokens.s1,
-                                      ),
-                                      child: Container(
-                                        width: AppTokens.s5,
-                                        height: AppTokens.s5,
-                                        decoration: BoxDecoration(
-                                          color:
-                                              (isEnabled
-                                                      ? mission.color
-                                                      : mutedColor)
-                                                  .withValues(alpha: 0.2),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          mission.icon,
-                                          size: AppTokens.iconSm,
-                                          color: isEnabled
-                                              ? mission.color
-                                              : mutedColor,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ],
-                        ),
                       ),
-                      if (hasMenu)
-                        OverflowMenuButton(
-                          items: [
-                            if (onDuplicate != null)
-                              const OverflowMenuItem(
-                                value: 'duplicate',
-                                label: 'Duplicate',
-                              ),
-                            if (onDelete != null)
-                              const OverflowMenuItem(
-                                value: 'delete',
-                                label: 'Delete',
-                              ),
-                          ],
-                          onSelected: (value) {
-                            if (value == 'duplicate') {
-                              onDuplicate?.call();
-                            } else if (value == 'delete') {
-                              onDelete?.call();
-                            }
-                          },
-                        ),
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'No missions set',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: mutedColor,
+                      weekly: (days) {
+                        if (days.isEmpty || days.length == 1) {
+                          return Text(
+                            _formatDays(),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColorsNew.foregroundLight,
+                            ),
+                          );
+                        }
+                        return _buildDaysWidget(
+                          context,
+                          days,
+                          isEnabled: isEnabled,
+                          activeColor: activeDayColor,
+                          inactiveColor: inactiveDayBorder,
+                        );
+                      },
+                    ),
+                    SizedBox(height: AppTokens.s2),
+                    if (missionDisplays.isNotEmpty)
+                      SizedBox(height: AppTokens.s3),
+                    if (missionDisplays.isNotEmpty)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _missionTitle(),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: lightTextColor,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                                SizedBox(height: AppTokens.s1),
+                                Row(
+                                  children: missionDisplays
+                                      .map(
+                                        (mission) => Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: AppTokens.s1,
+                                          ),
+                                          child: Container(
+                                            width: AppTokens.s5,
+                                            height: AppTokens.s5,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  (isEnabled
+                                                          ? mission.color
+                                                          : lightTextColor)
+                                                      .withValues(alpha: 0.2),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(
+                                              mission.icon,
+                                              size: AppTokens.iconSm,
+                                              color: isEnabled
+                                                  ? mission.color
+                                                  : lightTextColor,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                          if (hasMenu)
+                            OverflowMenuButton(
+                              items: [
+                                if (onDuplicate != null)
+                                  const OverflowMenuItem(
+                                    value: 'duplicate',
+                                    label: 'Duplicate',
+                                  ),
+                                if (onDelete != null)
+                                  const OverflowMenuItem(
+                                    value: 'delete',
+                                    label: 'Delete',
+                                  ),
+                              ],
+                              onSelected: (value) {
+                                if (value == 'duplicate') {
+                                  onDuplicate?.call();
+                                } else if (value == 'delete') {
+                                  onDelete?.call();
+                                }
+                              },
+                            ),
+                        ],
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'No missions set',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: lightTextColor,
+                              ),
+                            ),
+                          ),
+                          if (hasMenu)
+                            OverflowMenuButton(
+                              items: [
+                                if (onDuplicate != null)
+                                  const OverflowMenuItem(
+                                    value: 'duplicate',
+                                    label: 'Duplicate',
+                                  ),
+                                if (onDelete != null)
+                                  const OverflowMenuItem(
+                                    value: 'delete',
+                                    label: 'Delete',
+                                  ),
+                              ],
+                              onSelected: (value) {
+                                if (value == 'duplicate') {
+                                  onDuplicate?.call();
+                                } else if (value == 'delete') {
+                                  onDelete?.call();
+                                }
+                              },
+                            ),
+                        ],
                       ),
-                      if (hasMenu)
-                        OverflowMenuButton(
-                          items: [
-                            if (onDuplicate != null)
-                              const OverflowMenuItem(
-                                value: 'duplicate',
-                                label: 'Duplicate',
-                              ),
-                            if (onDelete != null)
-                              const OverflowMenuItem(
-                                value: 'delete',
-                                label: 'Delete',
-                              ),
-                          ],
-                          onSelected: (value) {
-                            if (value == 'duplicate') {
-                              onDuplicate?.call();
-                            } else if (value == 'delete') {
-                              onDelete?.call();
-                            }
-                          },
-                        ),
-                    ],
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
+
+        // Floating "In Progress" badge positioned at top-left
+        if (isInProgress)
+          Positioned(
+            top: 0,
+            left: AppTokens.s4,
+            child: _InProgressChip(color: inProgressColor),
+          ),
+      ],
     );
   }
 }
 
-class _InProgressChip extends StatefulWidget {
+class _InProgressChip extends StatelessWidget {
   const _InProgressChip({required this.color});
 
   final Color color;
 
   @override
-  State<_InProgressChip> createState() => _InProgressChipState();
-}
-
-class _InProgressChipState extends State<_InProgressChip>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    _pulse = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s2,
-        vertical: AppTokens.s1 / 2, // 2px vertical padding
-      ),
-      decoration: BoxDecoration(
-        color: widget.color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppTokens.rFull),
-        border: Border.all(
-          color: widget.color.withValues(alpha: 0.6),
-          width: AppTokens.borderWidth,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, child) {
-              final scale = 0.8 + (_pulse.value * 0.4);
-              final opacity = 0.6 + (_pulse.value * 0.4);
-              return Opacity(
-                opacity: opacity,
-                child: Transform.scale(scale: scale, child: child),
-              );
-            },
-            child: Container(
-              width: AppTokens.sizePulse,
-              height: AppTokens.sizePulse,
-              decoration: BoxDecoration(
-                color: widget.color,
-                borderRadius: BorderRadius.circular(AppTokens.rFull),
-              ),
-            ),
-          ),
-          SizedBox(width: AppTokens.s1),
-          Text(
-            'In progress',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: widget.color,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ],
+    return PulsingStatusBadge(
+      color: color,
+      label: 'In progress',
+      labelStyle: theme.textTheme.labelSmall?.copyWith(
+        color: AppColorsNew.textOnPrimary,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.8,
       ),
     );
   }

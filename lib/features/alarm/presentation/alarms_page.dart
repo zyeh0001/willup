@@ -38,6 +38,16 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
   }
 
   Future<void> _deleteAlarm(BuildContext context, Alarm alarm) async {
+    // Check if alarm is in progress (ringing, mission active, or snoozed)
+    final isInProgress = await _isAlarmInProgress(alarm);
+    if (!context.mounted) {
+      return;
+    }
+    if (isInProgress) {
+      showSnackBar(context, 'Cannot delete alarm while it is in progress');
+      return;
+    }
+
     final hasLabel = alarm.label.trim().isNotEmpty;
     final confirmed = await showConfirmationDialog(
       context: context,
@@ -141,12 +151,29 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
   }
 
   Future<void> _onAlarmTap(BuildContext context, Alarm alarm) async {
-    final isInProgress = await _isAlarmInProgress(alarm);
+    final activeId = await NativeAlarmService.getActiveAlarmId();
+    final activeMissionId = await NativeAlarmService.getActiveMissionId();
     if (!context.mounted) {
       return;
     }
 
-    if (isInProgress) {
+    final now = DateTime.now();
+    final isActive = activeId != -1 && alarm.id.hashCode == activeId;
+    final isMissionActive =
+        activeMissionId != -1 && alarm.id.hashCode == activeMissionId;
+    final isPendingSnooze =
+        alarm.currentSnoozeCount > 0 &&
+        alarm.nextTriggerAtLocal != null &&
+        alarm.nextTriggerAtLocal!.isAfter(now);
+
+    // If alarm is snoozed, allow user to wake up early and start mission
+    if (isPendingSnooze && !isActive && !isMissionActive) {
+      context.push('/alarm-ringing?alarmId=${alarm.id}');
+      return;
+    }
+
+    // If alarm is actively ringing or mission in progress, block editing
+    if (isActive || isMissionActive) {
       await showConfirmationDialog(
         context: context,
         title: 'Alarm In Progress',

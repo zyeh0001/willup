@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/modes/domain/mode.dart';
 import 'package:willup/shared/widgets/day_selector.dart';
@@ -109,7 +110,7 @@ class _ModeScheduleScreenState extends State<ModeScheduleScreen> {
           child: PrimaryButton(
             label: 'Save',
             onPressed: () {
-              Navigator.of(context).pop(_buildSchedule());
+              context.pop(_buildSchedule());
             },
           ),
         ),
