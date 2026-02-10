@@ -17,6 +17,7 @@ import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/alarm/services/alarm_repository.dart';
+import 'package:willup/features/onboarding/providers/onboarding_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -81,6 +82,7 @@ void main() async {
   runApp(
     ProviderScope(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(preference),
         accentColorStorageProvider.overrideWithValue(accentStorage),
         accentColorInitialProvider.overrideWithValue(initialAccent),
       ],

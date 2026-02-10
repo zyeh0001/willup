@@ -22,13 +22,36 @@ import 'package:willup/features/modes/presentation/mode_setting_screen.dart';
 import 'package:willup/features/modes/presentation/modes_page.dart';
 import 'package:willup/features/settings/settings_screen.dart';
 import 'package:willup/features/settings/send_feedback_screen.dart';
+import 'package:willup/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:willup/features/onboarding/providers/onboarding_provider.dart';
 
 GoRouter createRouter(WidgetRef ref) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/alarms', // Start with Alarms page
+    redirect: (context, state) {
+      final hasCompletedOnboarding = ref.read(onboardingCompletedProvider);
+      final isOnboardingRoute = state.matchedLocation == '/onboarding';
+
+      // First launch: redirect to onboarding
+      if (!hasCompletedOnboarding && !isOnboardingRoute) {
+        return '/onboarding';
+      }
+
+      // Already completed: redirect away from onboarding
+      if (hasCompletedOnboarding && isOnboardingRoute) {
+        return '/alarms';
+      }
+
+      return null; // No redirect
+    },
     routes: [
+      // Onboarding (full-screen, no bottom navigation)
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingScreen(),
+      ),
       // Bottom Navigation Shell (Alarms, Missions, Modes, Settings)
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
