@@ -100,6 +100,9 @@ dev_dependencies:
   # App Icon
   flutter_launcher_icons: ^0.14.2
 
+  # Splash Screen
+  flutter_native_splash: ^2.4.0
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

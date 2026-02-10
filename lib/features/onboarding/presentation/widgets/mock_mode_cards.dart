@@ -41,7 +41,7 @@ class MockModeCards extends StatelessWidget {
 
           // Custom mode card (bottom position, behind Focus)
           Positioned(
-            bottom: 0,
+            bottom: 15,
             left: 0,
             right: 0,
             child: Transform.rotate(
@@ -133,10 +133,7 @@ class _ModeCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: backgroundColor,
             borderRadius: BorderRadius.circular(AppTokens.rXl),
-            border: Border.all(
-              color: AppColors.surfaceA40,
-              width: 1,
-            ),
+            border: Border.all(color: AppColors.surfaceA40, width: 1),
             boxShadow: isHighlighted
                 ? [
                     BoxShadow(
@@ -186,8 +183,9 @@ class _ModeCard extends StatelessWidget {
                             fontSize: isHighlighted
                                 ? AppTokens.fontXl
                                 : AppTokens.fontLg,
-                            fontWeight:
-                                isHighlighted ? FontWeight.bold : FontWeight.w600,
+                            fontWeight: isHighlighted
+                                ? FontWeight.bold
+                                : FontWeight.w600,
                             color: AppColors.textPrimary,
                           ),
                         ),
@@ -203,11 +201,7 @@ class _ModeCard extends StatelessWidget {
                     ),
                   ),
                   // More icon
-                  Icon(
-                    Icons.more_vert,
-                    color: AppColors.surfaceA50,
-                    size: 20,
-                  ),
+                  Icon(Icons.more_vert, color: AppColors.surfaceA50, size: 20),
                 ],
               ),
 

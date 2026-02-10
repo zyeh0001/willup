@@ -14,7 +14,6 @@ import 'package:flutter/material.dart';
 /// )
 /// ```
 ///
-/// TODO: Remove when onboarding flow is implemented
 class FullScreenPermissionBanner extends StatelessWidget {
   /// Callback triggered when user taps the banner to request permission
   final VoidCallback onRequestPermission;

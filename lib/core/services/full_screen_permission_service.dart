@@ -8,7 +8,7 @@ part 'full_screen_permission_service.g.dart';
 /// This is a temporary service that will be migrated to the onboarding flow
 /// in the future. It is designed to be modular and easy to remove/relocate.
 ///
-/// TODO: Remove when onboarding flow is implemented
+
 class FullScreenPermissionService {
   static const _platform = MethodChannel('com.example.willup/alarm');
 
@@ -41,7 +41,7 @@ class FullScreenPermissionService {
 ///
 /// Usage: `ref.read(fullScreenPermissionServiceProvider)`
 ///
-/// TODO: Remove when onboarding flow is implemented
+
 @riverpod
 FullScreenPermissionService fullScreenPermissionService(Ref ref) {
   return FullScreenPermissionService();
@@ -49,7 +49,7 @@ FullScreenPermissionService fullScreenPermissionService(Ref ref) {
 
 /// Notifier for tracking full-screen permission status
 ///
-/// TODO: Remove when onboarding flow is implemented
+
 @riverpod
 class HasFullScreenPermission extends _$HasFullScreenPermission {
   @override
