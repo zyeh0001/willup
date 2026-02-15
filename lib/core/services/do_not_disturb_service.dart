@@ -1,6 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+/// Exception thrown when DND access is not granted.
+class DoNotDisturbAccessDeniedException implements Exception {
+  const DoNotDisturbAccessDeniedException([this.message]);
+  final String? message;
+
+  @override
+  String toString() =>
+      message ?? 'Notification policy access is not granted';
+}
+
 class DoNotDisturbState {
   const DoNotDisturbState({
     required this.supported,
@@ -86,6 +96,10 @@ class DoNotDisturbService {
       return DoNotDisturbState.fromMap(raw);
     } on MissingPluginException {
       return getState();
+    } on PlatformException catch (e) {
+      debugPrint('DoNotDisturbService.setEnabled failed: ${e.message}');
+      // Return current state on error - caller can check accessGranted
+      return getState();
     }
   }
 
@@ -101,6 +115,10 @@ class DoNotDisturbService {
           );
       return DoNotDisturbState.fromMap(raw);
     } on MissingPluginException {
+      return getState();
+    } on PlatformException catch (e) {
+      debugPrint('DoNotDisturbService.setInterruptionFilter failed: ${e.message}');
+      // Return current state on error - caller can check accessGranted
       return getState();
     }
   }

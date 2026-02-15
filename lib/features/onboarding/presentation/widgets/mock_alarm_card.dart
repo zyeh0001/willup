@@ -17,10 +17,7 @@ class MockAlarmCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceA20,
           borderRadius: BorderRadius.circular(32),
-          border: Border.all(
-            color: AppColors.surfaceA40,
-            width: 3,
-          ),
+          border: Border.all(color: AppColors.surfaceA40, width: 3),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.4),
@@ -71,9 +68,7 @@ class MockAlarmCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.surfaceA20,
                     borderRadius: BorderRadius.circular(AppTokens.rLg),
-                    border: Border.all(
-                      color: AppColors.surfaceA40,
-                    ),
+                    border: Border.all(color: AppColors.surfaceA40),
                   ),
                   child: Stack(
                     alignment: Alignment.center,
@@ -118,8 +113,9 @@ class MockAlarmCard extends StatelessWidget {
                                 color: AppColors.missionShape,
                                 boxShadow: [
                                   BoxShadow(
-                                    color:
-                                        AppColors.missionShape.withValues(alpha: 0.8),
+                                    color: AppColors.missionShape.withValues(
+                                      alpha: 0.8,
+                                    ),
                                     blurRadius: 8,
                                   ),
                                 ],
@@ -187,7 +183,9 @@ class MockAlarmCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(2),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.missionShape.withValues(alpha: 0.6),
+                                  color: AppColors.missionShape.withValues(
+                                    alpha: 0.6,
+                                  ),
                                   blurRadius: 4,
                                 ),
                               ],

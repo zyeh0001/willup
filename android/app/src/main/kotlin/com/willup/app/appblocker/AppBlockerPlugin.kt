@@ -1,4 +1,4 @@
-package com.example.willup.appblocker
+package com.willup.app.appblocker
 
 import android.app.AppOpsManager
 import android.content.BroadcastReceiver

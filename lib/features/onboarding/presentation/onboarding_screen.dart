@@ -162,7 +162,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               vertical: AppTokens.s4,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppTokens.rXl),
+                              borderRadius: BorderRadius.circular(
+                                AppTokens.rXl,
+                              ),
                             ),
                             elevation: 0,
                           ),

@@ -20,7 +20,7 @@
 -keep class * implements com.google.gson.JsonDeserializer
 
 ## Keep all model classes (adjust package name as needed)
--keep class com.example.willup.** { *; }
+-keep class com.willup.app.** { *; }
 
 ## Keep native methods
 -keepclasseswithmembernames class * {

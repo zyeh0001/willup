@@ -30,12 +30,24 @@ class AppAssetSoundService {
         title: 'Forest',
       ),
       const AppAssetSound(
+        assetPath: 'assets/audio/white_noise/keyboard-tapping.mp3',
+        title: 'Keyboard Tapping',
+      ),
+      const AppAssetSound(
         assetPath: 'assets/audio/white_noise/meditation.mp3',
         title: 'Meditation',
       ),
       const AppAssetSound(
-        assetPath: 'assets/audio/white_noise/rain-whisper.mp3',
-        title: 'Rain Whisper',
+        assetPath: 'assets/audio/white_noise/frying-bacon.mp3',
+        title: 'Frying Bacon',
+      ),
+      const AppAssetSound(
+        assetPath: 'assets/audio/white_noise/river-stream.mp3',
+        title: 'River Stream',
+      ),
+      const AppAssetSound(
+        assetPath: 'assets/audio/white_noise/sea-wave.mp3',
+        title: 'Sea Wave',
       ),
       const AppAssetSound(
         assetPath: 'assets/audio/white_noise/zen-wind.mp3',

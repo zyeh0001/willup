@@ -35,10 +35,8 @@ class _PulsingStatusBadgeState extends State<PulsingStatusBadge>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    )..repeat(reverse: true);
+    _controller = AnimationController(vsync: this, duration: widget.duration)
+      ..repeat(reverse: true);
     _pulse = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
   }
 
@@ -82,7 +80,8 @@ class _PulsingStatusBadgeState extends State<PulsingStatusBadge>
           SizedBox(width: AppTokens.s1),
           Text(
             widget.label,
-            style: widget.labelStyle ??
+            style:
+                widget.labelStyle ??
                 theme.textTheme.labelSmall?.copyWith(
                   color: AppColorsNew.textOnPrimary,
                   fontWeight: FontWeight.w600,

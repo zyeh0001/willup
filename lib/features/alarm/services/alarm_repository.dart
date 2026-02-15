@@ -91,7 +91,9 @@ class AlarmRepository {
           await AlarmSchedulerService.scheduleAlarmFromModel(alarm);
         } catch (e) {
           if (kDebugMode) {
-            debugPrint('AlarmRepository: Failed to resync alarm ${alarm.id}: $e');
+            debugPrint(
+              'AlarmRepository: Failed to resync alarm ${alarm.id}: $e',
+            );
           }
         }
       }

@@ -1,4 +1,4 @@
-package com.example.willup
+package com.willup.app
 
 import android.app.KeyguardManager
 import android.content.Context
@@ -13,7 +13,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class AlarmActivity : FlutterActivity() {
-    private val CHANNEL = "com.example.willup/alarm"
+    private val CHANNEL = "com.willup.app/alarm"
     private var methodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {

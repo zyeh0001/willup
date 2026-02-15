@@ -1,4 +1,4 @@
-package com.example.willup
+package com.willup.app
 
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -100,8 +100,8 @@ data class ModeSchedulePayload(
 class ModeScheduleScheduler(private val context: Context) {
     companion object {
         const val CHANNEL_NAME = "com.willup.app/mode_schedule"
-        const val ACTION_TRIGGER = "com.example.willup.MODE_SCHEDULE_TRIGGER"
-        const val ACTION_SKIP = "com.example.willup.MODE_SCHEDULE_SKIP"
+        const val ACTION_TRIGGER = "com.willup.app.MODE_SCHEDULE_TRIGGER"
+        const val ACTION_SKIP = "com.willup.app.MODE_SCHEDULE_SKIP"
         private const val TAG = "ModeScheduleScheduler"
         private const val REQUEST_OFFSET = 900000
 

@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Used to guard against accidental navigation via bottom tab bar.
 final unsavedChangesProvider =
     NotifierProvider<UnsavedChangesNotifier, Set<String>>(
-  UnsavedChangesNotifier.new,
-);
+      UnsavedChangesNotifier.new,
+    );
 
 class UnsavedChangesNotifier extends Notifier<Set<String>> {
   @override

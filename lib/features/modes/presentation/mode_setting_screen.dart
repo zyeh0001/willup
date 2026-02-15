@@ -25,6 +25,7 @@ import 'package:willup/shared/widgets/discard_changes_dialog.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
+import 'package:willup/core/services/do_not_disturb_service.dart';
 import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
@@ -66,7 +67,6 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
   bool _durationInvalid = false;
   bool _scheduleInvalid = false;
   bool _appBlockerInvalid = false;
-
 
   AudioMode get _currentAudioMode {
     if (_draft.externalMusicSource != null) {
@@ -149,6 +149,49 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
       ref: ref,
       permissionKeys: [PermissionKeys.alarmNotification],
     );
+  }
+
+  /// Handle DND toggle with permission check
+  Future<void> _onDoNotDisturbToggle(bool value) async {
+    if (!value) {
+      // Disabling DND doesn't need permission check
+      setState(() {
+        _hasEdited = true;
+        _draft = _draft.copyWith(doNotDisturb: false);
+      });
+      return;
+    }
+
+    // Check if DND permission is granted
+    final dndService = DoNotDisturbService.instance;
+    final state = await dndService.getState();
+
+    if (!state.supported) {
+      // DND not supported on this platform
+      setState(() {
+        _hasEdited = true;
+        _draft = _draft.copyWith(doNotDisturb: true);
+      });
+      return;
+    }
+
+    if (!state.accessGranted) {
+      // Permission not granted - open settings
+      if (mounted) {
+        showSnackBar(
+          context,
+          'Grant Do Not Disturb access to use this feature',
+        );
+      }
+      await dndService.openSettings();
+      return;
+    }
+
+    // Permission granted - enable DND in draft
+    setState(() {
+      _hasEdited = true;
+      _draft = _draft.copyWith(doNotDisturb: true);
+    });
   }
 
   Future<void> _selectDuration() async {
@@ -914,19 +957,11 @@ class _ModeSettingScreenState extends ConsumerState<ModeSettingScreen> {
                       trailing: Switch.adaptive(
                         value: _draft.doNotDisturb,
                         onChanged: (value) {
-                          setState(() {
-                            _hasEdited = true;
-                            _draft = _draft.copyWith(doNotDisturb: value);
-                          });
+                          unawaited(_onDoNotDisturbToggle(value));
                         },
                       ),
                       onTap: () {
-                        setState(() {
-                          _hasEdited = true;
-                          _draft = _draft.copyWith(
-                            doNotDisturb: !_draft.doNotDisturb,
-                          );
-                        });
+                        unawaited(_onDoNotDisturbToggle(!_draft.doNotDisturb));
                       },
                     ),
                     SizedBox(height: AppTokens.s3),

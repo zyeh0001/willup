@@ -10,7 +10,7 @@ part 'full_screen_permission_service.g.dart';
 ///
 
 class FullScreenPermissionService {
-  static const _platform = MethodChannel('com.example.willup/alarm');
+  static const _platform = MethodChannel('com.willup.app/alarm');
 
   /// Check if the app has full-screen alarm permission (Android-specific)
   Future<bool> checkFullScreenPermission() async {

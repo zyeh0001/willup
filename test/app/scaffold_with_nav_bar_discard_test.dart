@@ -24,11 +24,11 @@ void main() {
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(alarmTonesChannel, (call) async {
-      if (call.method == 'getAlarmTones') {
-        return <dynamic>[];
-      }
-      return null;
-    });
+          if (call.method == 'getAlarmTones') {
+            return <dynamic>[];
+          }
+          return null;
+        });
   });
 
   tearDown(() {
@@ -36,8 +36,9 @@ void main() {
         .setMockMethodCallHandler(alarmTonesChannel, null);
   });
 
-  testWidgets('alarm editor is full-screen and discard returns to alarms',
-      (tester) async {
+  testWidgets('alarm editor is full-screen and discard returns to alarms', (
+    tester,
+  ) async {
     late GoRouter router;
 
     SharedPreferences.setMockInitialValues({});

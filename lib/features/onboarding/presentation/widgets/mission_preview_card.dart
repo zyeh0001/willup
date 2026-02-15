@@ -19,10 +19,7 @@ class MissionPreviewData {
 
 /// Mission preview card widget for onboarding.
 class MissionPreviewCard extends StatelessWidget {
-  const MissionPreviewCard({
-    super.key,
-    required this.data,
-  });
+  const MissionPreviewCard({super.key, required this.data});
 
   final MissionPreviewData data;
 
@@ -48,11 +45,7 @@ class MissionPreviewCard extends StatelessWidget {
               color: data.iconColor.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(AppTokens.rLg),
             ),
-            child: Icon(
-              data.icon,
-              color: data.iconColor,
-              size: 24,
-            ),
+            child: Icon(data.icon, color: data.iconColor, size: 24),
           ),
           const SizedBox(width: AppTokens.s4),
           // Text content
@@ -80,11 +73,7 @@ class MissionPreviewCard extends StatelessWidget {
             ),
           ),
           // Arrow
-          Icon(
-            Icons.chevron_right,
-            color: AppColors.surfaceA50,
-            size: 24,
-          ),
+          Icon(Icons.chevron_right, color: AppColors.surfaceA50, size: 24),
         ],
       ),
     );

@@ -1,4 +1,4 @@
-package com.example.willup.appblocker
+package com.willup.app.appblocker
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Build

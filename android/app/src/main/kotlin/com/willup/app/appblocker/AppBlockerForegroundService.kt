@@ -1,4 +1,4 @@
-package com.example.willup.appblocker
+package com.willup.app.appblocker
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -11,8 +11,8 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import android.net.Uri
-import com.example.willup.MainActivity
-import com.example.willup.R
+import com.willup.app.MainActivity
+import com.willup.app.R
 import android.content.pm.ServiceInfo
 
 class AppBlockerForegroundService : Service() {

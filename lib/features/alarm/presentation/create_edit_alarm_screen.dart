@@ -413,7 +413,8 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
         hour24,
         _selectedMinute,
       );
-      if (alarmTimeToday.isBefore(now) || alarmTimeToday.isAtSameMomentAs(now)) {
+      if (alarmTimeToday.isBefore(now) ||
+          alarmTimeToday.isAtSameMomentAs(now)) {
         oneTimeDate = now.add(const Duration(days: 1));
       }
     }
@@ -510,45 +511,45 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  AppTokens.s4,
-                  AppTokens.s3,
-                  AppTokens.s4,
-                  AppTokens.s4,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Time Selector
-                    _buildTimeSelector(),
-                    SizedBox(height: AppTokens.s6),
+                  padding: EdgeInsets.fromLTRB(
+                    AppTokens.s4,
+                    AppTokens.s3,
+                    AppTokens.s4,
+                    AppTokens.s4,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Time Selector
+                      _buildTimeSelector(),
+                      SizedBox(height: AppTokens.s6),
 
-                    // Day Selector
-                    _buildDaySelector(),
-                    SizedBox(height: AppTokens.s6),
+                      // Day Selector
+                      _buildDaySelector(),
+                      SizedBox(height: AppTokens.s6),
 
-                    // Alarm Name Input
-                    _buildAlarmNameInput(),
-                    SizedBox(height: AppTokens.s6),
+                      // Alarm Name Input
+                      _buildAlarmNameInput(),
+                      SizedBox(height: AppTokens.s6),
 
-                    // Wake-up Missions
-                    _buildWakeupMissions(),
-                    SizedBox(height: AppTokens.s6),
+                      // Wake-up Missions
+                      _buildWakeupMissions(),
+                      SizedBox(height: AppTokens.s6),
 
-                    // Alarm Options
-                    _buildAlarmOptions(),
-                    SizedBox(
-                      height: AppTokens.s8 * 2,
-                    ), // Space for fixed button
-                  ],
+                      // Alarm Options
+                      _buildAlarmOptions(),
+                      SizedBox(
+                        height: AppTokens.s8 * 2,
+                      ), // Space for fixed button
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // Save Button (Fixed at bottom)
-            FixedSaveButton(onPressed: _save),
-          ],
-        ),
+              // Save Button (Fixed at bottom)
+              FixedSaveButton(onPressed: _save),
+            ],
+          ),
         ),
       ),
     );

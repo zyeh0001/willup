@@ -16,12 +16,8 @@ void main() {
 
     Widget createTestWidget() {
       return ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-        ],
-        child: const MaterialApp(
-          home: OnboardingScreen(),
-        ),
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const MaterialApp(home: OnboardingScreen()),
       );
     }
 
@@ -40,7 +36,9 @@ void main() {
 
       // Check for body text (RichText headline is harder to test)
       expect(
-        find.text('Stop snoozing and start doing. Complete missions to wake up your mind and body.'),
+        find.text(
+          'Stop snoozing and start doing. Complete missions to wake up your mind and body.',
+        ),
         findsOneWidget,
       );
       // Check for mock alarm card time

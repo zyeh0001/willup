@@ -17,10 +17,13 @@ void main() {
       expect(repository.hasCompletedOnboarding, isFalse);
     });
 
-    test('hasCompletedOnboarding returns true after completeOnboarding', () async {
-      await repository.completeOnboarding();
-      expect(repository.hasCompletedOnboarding, isTrue);
-    });
+    test(
+      'hasCompletedOnboarding returns true after completeOnboarding',
+      () async {
+        await repository.completeOnboarding();
+        expect(repository.hasCompletedOnboarding, isTrue);
+      },
+    );
 
     test('completeOnboarding persists to SharedPreferences', () async {
       await repository.completeOnboarding();

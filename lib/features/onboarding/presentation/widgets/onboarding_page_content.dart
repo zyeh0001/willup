@@ -23,10 +23,7 @@ class OnboardingPageData {
 
 /// Reusable page content widget for onboarding screens.
 class OnboardingPageContent extends StatelessWidget {
-  const OnboardingPageContent({
-    super.key,
-    required this.data,
-  });
+  const OnboardingPageContent({super.key, required this.data});
 
   final OnboardingPageData data;
 
@@ -59,9 +56,7 @@ class OnboardingPageContent extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: data.secondaryIcons!.map((icon) {
                 return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.s2,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
                   child: Container(
                     width: AppTokens.sizeIconContainerMd,
                     height: AppTokens.sizeIconContainerMd,

@@ -42,18 +42,9 @@ class AlarmConfigSaver {
         'alarm_${alarm.id}_title',
         alarm.label.isEmpty ? 'WillUp Alarm' : alarm.label,
       );
-      await prefs.setString(
-        'alarm_${alarm.id}_sound_type',
-        soundType,
-      );
-      await prefs.setString(
-        'alarm_${alarm.id}_sound_uri',
-        soundUri,
-      );
-      await prefs.setBool(
-        'alarm_${alarm.id}_sound_loop',
-        soundLoop,
-      );
+      await prefs.setString('alarm_${alarm.id}_sound_type', soundType);
+      await prefs.setString('alarm_${alarm.id}_sound_uri', soundUri);
+      await prefs.setBool('alarm_${alarm.id}_sound_loop', soundLoop);
       await prefs.setBool(
         'alarm_${alarm.id}_extra_loud',
         alarm.volumeRamp.enabled,

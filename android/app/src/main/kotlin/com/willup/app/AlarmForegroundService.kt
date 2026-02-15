@@ -1,4 +1,4 @@
-package com.example.willup
+package com.willup.app
 
 import android.app.*
 import android.content.Context
@@ -27,9 +27,9 @@ class AlarmForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "alarm_channel"
         const val NOTIFICATION_ID = 1001
-        const val ACTION_STOP_ALARM = "com.example.willup.STOP_ALARM"
-        const val ACTION_APP_IN_BACKGROUND = "com.example.willup.APP_IN_BACKGROUND"
-        const val ACTION_APP_IN_FOREGROUND = "com.example.willup.APP_IN_FOREGROUND"
+        const val ACTION_STOP_ALARM = "com.willup.app.STOP_ALARM"
+        const val ACTION_APP_IN_BACKGROUND = "com.willup.app.APP_IN_BACKGROUND"
+        const val ACTION_APP_IN_FOREGROUND = "com.willup.app.APP_IN_FOREGROUND"
 
         private const val PREFS_NAME = "alarm_state"
         private const val KEY_ACTIVE_ALARM_ID = "active_alarm_id"

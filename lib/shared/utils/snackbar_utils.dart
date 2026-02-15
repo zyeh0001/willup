@@ -15,10 +15,7 @@ SnackBar createSnackBar(
   VoidCallback? onActionPressed,
 }) {
   return SnackBar(
-    content: Text(
-      message,
-      style: const TextStyle(color: AppColorsNew.white),
-    ),
+    content: Text(message, style: const TextStyle(color: AppColorsNew.white)),
     duration: duration,
     behavior: SnackBarBehavior.floating,
     backgroundColor: AppColorsNew.surface200,

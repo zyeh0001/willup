@@ -104,22 +104,30 @@ class _SettingsSheet extends ConsumerWidget {
                 icon: Icons.notifications_off_rounded,
                 title: 'Do Not Disturb',
                 subtitle: doNotDisturbAccessGranted == false
-                    ? 'Permission required'
+                    ? 'Tap to grant permission'
                     : 'Silence notifications',
-                subtitleColor: AppColorsNew.foregroundMuted,
-                trailing: Switch.adaptive(
-                  value: doNotDisturbEnabled,
-                  onChanged: doNotDisturbAccessGranted != false
-                      ? (_) async {
+                subtitleColor: doNotDisturbAccessGranted == false
+                    ? AppColorsNew.warning
+                    : AppColorsNew.foregroundMuted,
+                trailing: doNotDisturbAccessGranted == false
+                    ? Icon(
+                        Icons.open_in_new_rounded,
+                        size: AppTokens.iconSm,
+                        color: AppColorsNew.foregroundMuted,
+                      )
+                    : Switch.adaptive(
+                        value: doNotDisturbEnabled,
+                        onChanged: (_) async {
                           await controller.toggleDoNotDisturb();
-                        }
-                      : null,
-                ),
-                onTap: doNotDisturbAccessGranted != false
+                        },
+                      ),
+                onTap: doNotDisturbAccessGranted == false
                     ? () async {
-                        await controller.toggleDoNotDisturb();
+                        await controller.openDoNotDisturbSettings();
                       }
-                    : null,
+                    : () async {
+                        await controller.toggleDoNotDisturb();
+                      },
                 margin: EdgeInsets.zero,
                 backgroundColor: AppColorsNew.transparent,
                 flat: true,

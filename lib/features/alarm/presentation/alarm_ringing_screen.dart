@@ -15,10 +15,7 @@ import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
 class AlarmRingingScreen extends ConsumerStatefulWidget {
-  const AlarmRingingScreen({
-    super.key,
-    this.alarmId,
-  });
+  const AlarmRingingScreen({super.key, this.alarmId});
 
   /// Optional alarm ID for direct navigation (e.g., resuming from snooze).
   /// If provided, this alarm will be used instead of resolving via native service.
@@ -288,7 +285,9 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
       // If alarmId is provided (e.g., resuming from snooze), use it directly
       if (widget.alarmId != null) {
-        final directMatch = alarms.where((a) => a.id == widget.alarmId).firstOrNull;
+        final directMatch = alarms
+            .where((a) => a.id == widget.alarmId)
+            .firstOrNull;
         if (directMatch != null) {
           _cachedAlarm = directMatch;
           return directMatch;

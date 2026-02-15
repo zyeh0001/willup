@@ -1,4 +1,4 @@
-package com.example.willup.appblocker
+package com.willup.app.appblocker
 
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification

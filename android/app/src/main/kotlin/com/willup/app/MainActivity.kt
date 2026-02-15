@@ -1,4 +1,4 @@
-package com.example.willup
+package com.willup.app
 
 import android.app.AlarmManager
 import android.app.KeyguardManager
@@ -17,16 +17,16 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
-import com.example.willup.appblocker.AppBlockerPlugin
-import com.example.willup.dnd.DoNotDisturbPlugin
+import com.willup.app.appblocker.AppBlockerPlugin
+import com.willup.app.dnd.DoNotDisturbPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private val CHANNEL = "com.example.willup/alarm"
+    private val CHANNEL = "com.willup.app/alarm"
     private val RINGTONE_CHANNEL = "com.willup/alarm_tones"
-    private val DEVICE_CHANNEL = "com.example.willup/device"
+    private val DEVICE_CHANNEL = "com.willup.app/device"
     private lateinit var alarmManager: AlarmManager
     private var methodChannel: MethodChannel? = null
     private var ringtoneMethodChannel: MethodChannel? = null

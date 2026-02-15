@@ -1,4 +1,4 @@
-package com.example.willup
+package com.willup.app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

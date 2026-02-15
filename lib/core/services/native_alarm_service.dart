@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 /// Schedules alarms that trigger even when app is closed or phone is sleeping
 class NativeAlarmService {
   static const MethodChannel _channel = MethodChannel(
-    'com.example.willup/alarm',
+    'com.willup.app/alarm',
   );
 
   /// Schedule an alarm at the specified DateTime

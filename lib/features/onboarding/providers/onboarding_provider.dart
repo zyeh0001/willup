@@ -21,8 +21,9 @@ final onboardingCompletedProvider = Provider<bool>((ref) {
 });
 
 /// Notifier for completing onboarding.
-final onboardingNotifierProvider =
-    NotifierProvider<OnboardingNotifier, bool>(OnboardingNotifier.new);
+final onboardingNotifierProvider = NotifierProvider<OnboardingNotifier, bool>(
+  OnboardingNotifier.new,
+);
 
 class OnboardingNotifier extends Notifier<bool> {
   @override

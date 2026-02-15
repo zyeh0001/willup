@@ -38,7 +38,7 @@ void main() async {
   // Detect device timezone from native side and configure Timezone package
   try {
     const MethodChannel timezoneChannel = MethodChannel(
-      'com.example.willup/device',
+      'com.willup.app/device',
     );
     final String? timeZoneName = await timezoneChannel.invokeMethod<String>(
       'getLocalTimezone',
@@ -99,7 +99,7 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
-  static const platform = MethodChannel('com.example.willup/alarm');
+  static const platform = MethodChannel('com.willup.app/alarm');
   late final GoRouter _router;
   bool _routerReady = false;
   final List<_PendingNavigation> _pendingNavigations = <_PendingNavigation>[];

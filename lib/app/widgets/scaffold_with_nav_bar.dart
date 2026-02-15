@@ -18,7 +18,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
   /// The navigation shell provided by StatefulShellRoute
   final StatefulNavigationShell navigationShell;
   static const MethodChannel _platformChannel = MethodChannel(
-    'com.example.willup/alarm',
+    'com.willup.app/alarm',
   );
 
   const ScaffoldWithNavBar({super.key, required this.navigationShell});
