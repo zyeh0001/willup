@@ -145,6 +145,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
           'missions': ringingAlarm.missions,
           'missionIndex': 0,
           'totalMissions': ringingAlarm.missions.length,
+          'isEarlyWake': _isEarlyWake,
         },
       );
     } finally {
@@ -354,6 +355,21 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       if (match != null) {
         // Check if this is an early wake (no active native alarm)
         final isEarlyWake = activeId == -1 || activeId != match.id.hashCode;
+
+        // Cancel pending snooze alarm when user starts early to prevent
+        // the alarm from ringing while they're doing the mission
+        if (isEarlyWake && match.currentSnoozeCount > 0) {
+          debugPrint(
+            '🔔 Early wake detected for alarm ${match.id}, cancelling pending snooze alarm',
+          );
+          await NativeAlarmService.cancelAlarm(match.id.hashCode);
+
+          // Clear nextTriggerAtLocal to reflect that snooze has been consumed
+          final updatedAlarm = match.copyWith(nextTriggerAtLocal: null);
+          await ref.read(alarmsProvider.notifier).upsert(updatedAlarm);
+          match = updatedAlarm;
+        }
+
         setState(() {
           _cachedAlarm = match;
           _isEarlyWake = isEarlyWake;

@@ -53,6 +53,7 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
   List<MissionRequirement>? get missions;
   int? get missionIndex;
   int? get totalMissions;
+  bool get isEarlyWake;
 
   // Timeout progress tracking state
   double timeoutProgress = 0.0;
@@ -296,6 +297,7 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
         'missions': missionsList,
         'missionIndex': nextIndex,
         'totalMissions': total,
+        'isEarlyWake': isEarlyWake,
       },
     );
   }
@@ -305,7 +307,8 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
     if (!mounted || isDisposing) return;
 
     final previewParam = previewMode ? '&previewMode=true' : '';
-    final route = '/missions/success?alarmId=$alarmId$previewParam';
+    final earlyWakeParam = isEarlyWake ? '&isEarlyWake=true' : '';
+    final route = '/missions/success?alarmId=$alarmId$previewParam$earlyWakeParam';
     debugPrint('✅ Navigating to: $route');
 
     if (previewMode) {

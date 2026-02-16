@@ -28,6 +28,7 @@ class ShakeExecutionScreen extends ConsumerStatefulWidget {
     this.missions,
     this.missionIndex,
     this.totalMissions,
+    this.isEarlyWake = false,
   });
 
   final String alarmId;
@@ -37,6 +38,7 @@ class ShakeExecutionScreen extends ConsumerStatefulWidget {
   final List<MissionRequirement>? missions;
   final int? missionIndex;
   final int? totalMissions;
+  final bool isEarlyWake;
 
   @override
   ConsumerState<ShakeExecutionScreen> createState() =>
@@ -66,6 +68,9 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
 
   @override
   int? get totalMissions => widget.totalMissions;
+
+  @override
+  bool get isEarlyWake => widget.isEarlyWake;
 
   @override
   void initState() {

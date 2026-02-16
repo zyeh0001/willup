@@ -9,11 +9,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import android.net.Uri
 import com.willup.app.MainActivity
 import com.willup.app.R
 import android.content.pm.ServiceInfo
+import org.json.JSONObject
 
 class AppBlockerForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -26,7 +28,8 @@ class AppBlockerForegroundService : Service() {
         createNotificationChannel()
 
         // CRITICAL: Call startForeground() immediately to avoid crash
-        // We'll update the notification later in onStartCommand with actual details
+        // On Android 8+, we MUST call startForeground() within 5 seconds of startForegroundService()
+        // even if we're going to stop immediately afterward
         val tempNotification = buildNotification(
             modeId = null,
             modeName = "Starting session...",
@@ -42,6 +45,14 @@ class AppBlockerForegroundService : Service() {
             )
         } else {
             startForeground(NOTIFICATION_ID, tempNotification)
+        }
+
+        // Now check if we should actually be running - if no valid session, stop immediately
+        // This prevents spurious notifications when service is restarted without an active session
+        if (!hasValidSession(this)) {
+            Log.d(TAG, "onCreate: No valid session found, stopping service after startForeground")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
     }
 
@@ -79,7 +90,7 @@ class AppBlockerForegroundService : Service() {
                 }
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun buildNotification(
@@ -158,8 +169,11 @@ class AppBlockerForegroundService : Service() {
     }
 
     companion object {
+        private const val TAG = "AppBlockerFgService"
         private const val CHANNEL_ID = "app_blocker_channel"
         private const val NOTIFICATION_ID = 2010
+        private const val FLUTTER_PREFS_NAME = "FlutterSharedPreferences"
+        private const val SESSION_KEY = "flutter.active_mode_session"
         const val ACTION_START = "com.willup.appblocker.ACTION_START"
         const val ACTION_STOP = "com.willup.appblocker.ACTION_STOP"
         const val ACTION_USER_STOP = "com.willup.appblocker.ACTION_USER_STOP"
@@ -168,6 +182,84 @@ class AppBlockerForegroundService : Service() {
         private const val EXTRA_NOTIFICATION_TITLE = "extra_notification_title"
         private const val EXTRA_STRICT_MODE = "extra_strict_mode"
         private const val DEFAULT_NOTIFICATION_TITLE = "Session active"
+
+        /**
+         * Check if there's a valid (non-expired) mode session stored in SharedPreferences.
+         * This is called before showing the foreground notification to avoid spurious
+         * "Session active" notifications when no session is actually running.
+         */
+        fun hasValidSession(context: Context): Boolean {
+            try {
+                val prefs = context.getSharedPreferences(FLUTTER_PREFS_NAME, Context.MODE_PRIVATE)
+                val sessionJson = prefs.getString(SESSION_KEY, null)
+
+                if (sessionJson.isNullOrEmpty()) {
+                    Log.d(TAG, "hasValidSession: No session stored")
+                    return false
+                }
+
+                val session = JSONObject(sessionJson)
+                val modeId = session.optString("modeId", "")
+                if (modeId.isEmpty()) {
+                    Log.d(TAG, "hasValidSession: Session has no modeId")
+                    clearStaleSession(context)
+                    return false
+                }
+
+                // Check if session is expired
+                val startedAtStr = session.optString("startedAt", "")
+                val durationMs = session.optLong("durationMs", 0)
+                val pausedAt = session.optString("pausedAt", "")
+                val pausedRemainingMs = session.optLong("pausedRemainingMs", -1)
+
+                if (startedAtStr.isEmpty() || durationMs <= 0) {
+                    Log.d(TAG, "hasValidSession: Invalid session data (startedAt=$startedAtStr, durationMs=$durationMs)")
+                    clearStaleSession(context)
+                    return false
+                }
+
+                // If paused, check pausedRemaining
+                if (pausedAt.isNotEmpty() && pausedRemainingMs >= 0) {
+                    val isValid = pausedRemainingMs > 0
+                    Log.d(TAG, "hasValidSession: Paused session, remaining=${pausedRemainingMs}ms, valid=$isValid")
+                    if (!isValid) {
+                        clearStaleSession(context)
+                    }
+                    return isValid
+                }
+
+                // Calculate if session has expired
+                val startedAt = java.time.Instant.parse(startedAtStr)
+                val endsAt = startedAt.plusMillis(durationMs)
+                val now = java.time.Instant.now()
+                val isValid = now.isBefore(endsAt)
+
+                Log.d(TAG, "hasValidSession: Session started=$startedAtStr, duration=${durationMs}ms, expired=${!isValid}")
+
+                if (!isValid) {
+                    clearStaleSession(context)
+                }
+
+                return isValid
+            } catch (e: Exception) {
+                Log.e(TAG, "hasValidSession: Error parsing session", e)
+                clearStaleSession(context)
+                return false
+            }
+        }
+
+        /**
+         * Clear stale session data from SharedPreferences.
+         */
+        fun clearStaleSession(context: Context) {
+            try {
+                val prefs = context.getSharedPreferences(FLUTTER_PREFS_NAME, Context.MODE_PRIVATE)
+                prefs.edit().remove(SESSION_KEY).apply()
+                Log.d(TAG, "clearStaleSession: Cleared stale session data")
+            } catch (e: Exception) {
+                Log.e(TAG, "clearStaleSession: Error clearing session", e)
+            }
+        }
 
         fun start(
             context: Context,

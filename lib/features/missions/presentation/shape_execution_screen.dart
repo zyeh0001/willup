@@ -28,6 +28,7 @@ class ShapeExecutionScreen extends ConsumerStatefulWidget {
     this.totalMissions,
     this.skipAfterAttempts = 8,
     this.disableSkip = false,
+    this.isEarlyWake = false,
   });
 
   final String alarmId;
@@ -39,6 +40,7 @@ class ShapeExecutionScreen extends ConsumerStatefulWidget {
   final int? totalMissions;
   final int skipAfterAttempts; // Number of failed attempts before skip appears
   final bool disableSkip; // If true, skip button never appears
+  final bool isEarlyWake;
 
   @override
   ConsumerState<ShapeExecutionScreen> createState() =>
@@ -74,6 +76,9 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
 
   @override
   int? get totalMissions => widget.totalMissions;
+
+  @override
+  bool get isEarlyWake => widget.isEarlyWake;
 
   @override
   void initState() {

@@ -30,6 +30,7 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
     this.previewMode = false,
     this.skipAfterAttempts = 8,
     this.disableSkip = false,
+    this.isEarlyWake = false,
   });
 
   final bool requireMirror;
@@ -41,6 +42,7 @@ class SelfieExecutionScreen extends ConsumerStatefulWidget {
   previewMode; // When true, runs in preview mode without alarm dismissal
   final int skipAfterAttempts; // Number of failed attempts before skip appears
   final bool disableSkip; // If true, skip button never appears
+  final bool isEarlyWake;
 
   @override
   ConsumerState<SelfieExecutionScreen> createState() =>
@@ -74,6 +76,9 @@ class _SelfieExecutionScreenState extends ConsumerState<SelfieExecutionScreen>
 
   @override
   int? get totalMissions => widget.totalMissions;
+
+  @override
+  bool get isEarlyWake => widget.isEarlyWake;
 
   @override
   void initState() {

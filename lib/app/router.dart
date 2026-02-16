@@ -235,9 +235,12 @@ GoRouter createRouter(WidgetRef ref) {
           final alarmId = state.uri.queryParameters['alarmId'] ?? '';
           final previewMode =
               state.uri.queryParameters['previewMode'] == 'true';
+          final isEarlyWake =
+              state.uri.queryParameters['isEarlyWake'] == 'true';
           return MissionSuccessScreen(
             alarmId: alarmId,
             previewMode: previewMode,
+            isEarlyWake: isEarlyWake,
           );
         },
       ),
@@ -341,6 +344,7 @@ Widget _buildMissionExecutionScreen(
   final totalMissions = extra['totalMissions'] as int?;
   final alarmId =
       (extra['alarmId'] as String?) ?? (previewMode ? 'preview' : null);
+  final isEarlyWake = extra['isEarlyWake'] as bool? ?? false;
 
   if (alarmId == null) {
     return const Scaffold(
@@ -358,6 +362,7 @@ Widget _buildMissionExecutionScreen(
       previewMode: previewMode,
       skipAfterAttempts: missionRequirement.skipAfterAttempts,
       disableSkip: missionRequirement.disableSkip,
+      isEarlyWake: isEarlyWake,
     );
   } else if (missionRequirement is ShakeMission) {
     return ShakeExecutionScreen(
@@ -368,6 +373,7 @@ Widget _buildMissionExecutionScreen(
       missionIndex: missionIndex,
       totalMissions: totalMissions,
       previewMode: previewMode,
+      isEarlyWake: isEarlyWake,
     );
   } else if (missionRequirement is ShapeMission) {
     return ShapeExecutionScreen(
@@ -380,6 +386,7 @@ Widget _buildMissionExecutionScreen(
       previewMode: previewMode,
       skipAfterAttempts: missionRequirement.skipAfterAttempts,
       disableSkip: missionRequirement.disableSkip,
+      isEarlyWake: isEarlyWake,
     );
   }
 

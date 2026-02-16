@@ -17,10 +17,12 @@ class MissionSuccessScreen extends ConsumerStatefulWidget {
     super.key,
     required this.alarmId,
     this.previewMode = false,
+    this.isEarlyWake = false,
   });
 
   final String alarmId;
   final bool previewMode;
+  final bool isEarlyWake;
 
   @override
   ConsumerState<MissionSuccessScreen> createState() =>
@@ -56,6 +58,7 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
     // Navigate after 2 seconds
     debugPrint('✅ Mission success screen displayed at: ${DateTime.now()}');
     debugPrint('✅ Preview mode: ${widget.previewMode}');
+    debugPrint('✅ Early wake: ${widget.isEarlyWake}');
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {
         if (widget.previewMode) {
