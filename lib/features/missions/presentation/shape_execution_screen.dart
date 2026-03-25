@@ -7,10 +7,9 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
-import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/presentation/mission_execution_mixin.dart';
+import 'package:willup/features/missions/presentation/mission_initializer_mixin.dart';
 import 'package:willup/features/missions/presentation/widgets/shape_drawing_canvas.dart';
-import 'package:willup/features/missions/services/alarm_config_saver.dart';
 import 'package:willup/features/missions/services/shape_validator.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
 
@@ -48,7 +47,7 @@ class ShapeExecutionScreen extends ConsumerStatefulWidget {
 }
 
 class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
-    with MissionExecutionMixin {
+    with MissionExecutionMixin, MissionInitializerMixin {
   final ShapeValidator _validator = ShapeValidator();
 
   late ShapeType _targetShape;
@@ -80,6 +79,13 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
   @override
   bool get isEarlyWake => widget.isEarlyWake;
 
+  // MissionInitializerMixin required getters
+  @override
+  String get missionAlarmId => widget.alarmId;
+
+  @override
+  bool get missionPreviewMode => widget.previewMode;
+
   @override
   void initState() {
     super.initState();
@@ -97,18 +103,11 @@ class _ShapeExecutionScreenState extends ConsumerState<ShapeExecutionScreen>
     // Enable wakelock
     WakelockPlus.enable();
 
-    // Pause alarm in non-preview mode
-    if (!widget.previewMode) {
-      pauseAlarm();
-
-      // Save alarm configuration for timeout resume
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await AlarmConfigSaver.saveFromProvider(
-          ref.read(alarmsProvider),
-          widget.alarmId,
-        );
-      });
-    }
+    // Initialize mission with proper config save ordering (config BEFORE pause)
+    // This uses MissionInitializerMixin to ensure timeout resume works correctly
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await initMissionWithConfig();
+    });
 
     // Initialize mission execution (handles timeout setup and lifecycle observer)
     initMissionExecution();

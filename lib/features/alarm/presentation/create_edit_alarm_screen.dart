@@ -10,6 +10,7 @@ import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/core/services/system_ringtone_service.dart';
 import 'package:willup/core/services/app_asset_sound_service.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/models/recurrence_rule.dart';
@@ -23,6 +24,7 @@ import 'package:willup/features/alarm/presentation/widgets/snooze_config_modal.d
 import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:willup/shared/utils/date_time_utils.dart';
 import 'package:willup/features/alarm/services/next_trigger_calculator.dart';
+import 'package:willup/core/utils/timezone_utils.dart';
 import 'package:willup/shared/utils/duration_formatter.dart';
 import 'package:willup/shared/widgets/sound_picker_modal.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
@@ -189,11 +191,11 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     final activeId = await NativeAlarmService.getActiveAlarmId();
     if (!mounted) return;
 
-    final isActive = activeId != -1 && widget.alarm!.id.hashCode == activeId;
+    final isActive = activeId != -1 && widget.alarm!.nativeId == activeId;
     final activeMissionId = await NativeAlarmService.getActiveMissionId();
     if (!mounted) return;
     final isMissionActive =
-        activeMissionId != -1 && widget.alarm!.id.hashCode == activeMissionId;
+        activeMissionId != -1 && widget.alarm!.nativeId == activeMissionId;
     final isPendingSnooze =
         editingAlarm != null &&
         editingAlarm.currentSnoozeCount > 0 &&
@@ -383,6 +385,48 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
     );
   }
 
+  /// Checks if an alarm already exists at the exact same time.
+  ///
+  /// Returns the formatted time string (e.g., "8:00 AM") if a conflict exists,
+  /// or null if no conflict.
+  Future<String?> _findExactTimeConflict(Alarm alarm) async {
+    final nextTrigger = NextTriggerCalculator.calculateNext(alarm);
+    if (nextTrigger == null) {
+      return null;
+    }
+
+    // Get all existing alarms
+    final alarms = await _loadAlarmsSnapshot();
+
+    for (final existingAlarm in alarms) {
+      // Skip disabled alarms
+      if (!existingAlarm.enabled) continue;
+
+      // Skip the alarm we're editing
+      if (widget.alarm != null && existingAlarm.id == widget.alarm!.id) continue;
+
+      // Compute the next trigger for existing alarm (don't rely on stored value)
+      final existingTrigger = NextTriggerCalculator.calculateNext(existingAlarm);
+      if (existingTrigger == null) continue;
+
+      if (existingTrigger.hour == nextTrigger.hour &&
+          existingTrigger.minute == nextTrigger.minute &&
+          existingTrigger.year == nextTrigger.year &&
+          existingTrigger.month == nextTrigger.month &&
+          existingTrigger.day == nextTrigger.day) {
+        // Format the time for display (e.g., "8:00 AM")
+        final hour = nextTrigger.hour;
+        final minute = nextTrigger.minute;
+        final isAM = hour < 12;
+        final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+        final period = isAM ? 'AM' : 'PM';
+        return '$displayHour:${minute.toString().padLeft(2, '0')} $period';
+      }
+    }
+
+    return null;
+  }
+
   Future<void> _save() async {
     // Check permissions before saving
     final hasPermissions = await ensurePermissions(
@@ -403,10 +447,11 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
 
     // For one-time alarms, determine the correct date
     // If the selected time has already passed today, use tomorrow
-    final now = DateTime.now();
+    // Use timezone-aware TZDateTime to avoid race conditions at midnight boundary
+    final now = TimezoneUtils.nowLocal();
     DateTime oneTimeDate = now;
     if (_selectedDays.isEmpty) {
-      final alarmTimeToday = DateTime(
+      final alarmTimeToday = TimezoneUtils.localDateTime(
         now.year,
         now.month,
         now.day,
@@ -445,6 +490,22 @@ class _CreateEditAlarmScreenState extends ConsumerState<CreateEditAlarmScreen> {
       createdAt: widget.alarm?.createdAt,
       updatedAt: DateTime.now(),
     );
+
+    // Check for exact time conflict - if another alarm exists at same time, don't save
+    final conflictTime = await _findExactTimeConflict(alarm);
+    if (conflictTime != null) {
+      if (!mounted) return;
+
+      // Show conflict message and pop without saving
+      showSnackBar(context, 'Alarm already set for $conflictTime');
+
+      // Clear unsaved changes before navigating away
+      ref.read(unsavedChangesProvider.notifier).markSaved(_unsavedChangesKey);
+      context.pop();
+      return;
+    }
+
+    if (!mounted) return;
 
     try {
       await ref.read(alarmsProvider.notifier).upsert(alarm);

@@ -28,7 +28,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val soundLoop = intent.getBooleanExtra("sound_loop", true)
         val extraLoud = intent.getBooleanExtra("extra_loud", false)
         val vibrationEnabled = intent.getBooleanExtra("vibration_enabled", true)
-        val delayCount = intent.getIntExtra("delay_count", 0)
+        // Use persisted delay count (survives process death) instead of Intent extra
+        val delayCount = AlarmForegroundService.getDelayCount(context, alarmId)
 
         val missionAlarmId = AlarmForegroundService.getActiveMissionId(context)
         var missionConflict =
@@ -39,11 +40,16 @@ class AlarmReceiver : BroadcastReceiver() {
         val activeAge =
             if (activeTimestamp > 0L) System.currentTimeMillis() - activeTimestamp else -1L
 
+        // Check for snooze conflict
+        val snoozeAlarmId = AlarmForegroundService.getSnoozeAlarmId(context)
+        var snoozeConflict = snoozeAlarmId != -1 && snoozeAlarmId != alarmId
+
         Log.d(
             "AlarmReceiver",
-            "Alarm trigger id=$alarmId alarmActive=$alarmActive persistedId=$persistedActiveId ageMs=$activeAge missionId=$missionAlarmId missionConflict=$missionConflict delayCount=$delayCount",
+            "Alarm trigger id=$alarmId alarmActive=$alarmActive persistedId=$persistedActiveId ageMs=$activeAge missionId=$missionAlarmId missionConflict=$missionConflict snoozeId=$snoozeAlarmId snoozeConflict=$snoozeConflict delayCount=$delayCount",
         )
 
+        // Clear stale mission state if mission exists but no alarm is ringing
         if (missionConflict && !alarmActive) {
             Log.w(
                 "AlarmReceiver",
@@ -53,15 +59,29 @@ class AlarmReceiver : BroadcastReceiver() {
             missionConflict = false
         }
 
-        if (alarmActive || missionConflict) {
+        // Clear stale snooze state if snooze exists but no alarm is active and no mission
+        if (snoozeConflict && !alarmActive && !missionConflict) {
+            // Don't clear snooze here - it's still valid even when alarm isn't ringing
+            // Snooze state is only cleared when snooze times out (handled in getSnoozeAlarmId)
+            Log.d(
+                "AlarmReceiver",
+                "Snooze active for alarm $snoozeAlarmId, delaying alarm $alarmId",
+            )
+        }
+
+        if (alarmActive || missionConflict || snoozeConflict) {
             if (delayCount >= 2) {
                 notifyMissedAlarm(context, alarmId, title)
                 AlarmForegroundService.updateDelayQueueAvailableAt(
                     context,
                     System.currentTimeMillis(),
                 )
+                // Clear the delay count since we're giving up on this alarm
+                AlarmForegroundService.clearDelayCount(context, alarmId)
                 return
             }
+            // Increment persisted delay count before scheduling retry
+            AlarmForegroundService.incrementDelayCount(context, alarmId)
             delayAlarm(
                 context,
                 alarmId,
@@ -72,10 +92,14 @@ class AlarmReceiver : BroadcastReceiver() {
                 soundLoop,
                 extraLoud,
                 vibrationEnabled,
-                delayCount,
             )
             return
         }
+
+        // Alarm is starting successfully - clear any delay count and snooze state
+        AlarmForegroundService.clearDelayCount(context, alarmId)
+        // Clear snooze state - if this alarm was snoozed, it's now ringing
+        AlarmForegroundService.clearSnoozeActive(context, alarmId)
 
         // Start foreground service FIRST (required for background restrictions)
         val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
@@ -111,7 +135,6 @@ class AlarmReceiver : BroadcastReceiver() {
         soundLoop: Boolean,
         extraLoud: Boolean,
         vibrationEnabled: Boolean,
-        delayCount: Int,
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = System.currentTimeMillis()
@@ -123,6 +146,7 @@ class AlarmReceiver : BroadcastReceiver() {
             scheduledTime + TimeUnit.SECONDS.toMillis(1),
         )
 
+        // Note: delay_count is now persisted in SharedPrefs, not in Intent
         val delayIntent = Intent(context, AlarmReceiver::class.java).apply {
             putExtra("alarm_id", alarmId)
             putExtra("title", title)
@@ -132,7 +156,6 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra("sound_loop", soundLoop)
             putExtra("extra_loud", extraLoud)
             putExtra("vibration_enabled", vibrationEnabled)
-            putExtra("delay_count", delayCount + 1)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(

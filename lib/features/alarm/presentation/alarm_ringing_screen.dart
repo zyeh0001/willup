@@ -6,11 +6,14 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
+import 'package:willup/features/alarm/models/recurrence_rule.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/alarm/services/active_alarm_resolver.dart';
+import 'package:willup/features/alarm/services/alarm_conflict_checker.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
 import 'package:willup/shared/utils/snackbar_utils.dart';
 
@@ -73,8 +76,8 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
   void initState() {
     super.initState();
 
-    // Prevent device from going back to sleep
-    WakelockPlus.enable();
+    // Prevent device from going back to sleep (with error handling)
+    _enableWakeLock();
 
     // Get current time and date
     final now = DateTime.now();
@@ -94,8 +97,28 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
   @override
   void dispose() {
-    WakelockPlus.disable();
+    _disableWakeLock();
     super.dispose();
+  }
+
+  /// Enable wake lock with error handling
+  Future<void> _enableWakeLock() async {
+    try {
+      await WakelockPlus.enable();
+    } catch (e) {
+      debugPrint('⚠️ Failed to enable wake lock: $e');
+      // Continue even if wake lock fails - alarm should still function
+    }
+  }
+
+  /// Disable wake lock with error handling to ensure cleanup
+  Future<void> _disableWakeLock() async {
+    try {
+      await WakelockPlus.disable();
+    } catch (e) {
+      debugPrint('⚠️ Failed to disable wake lock: $e');
+      // Log but don't throw - disposal should complete
+    }
   }
 
   // Dismiss method removed - users MUST complete missions to stop alarm
@@ -126,6 +149,19 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
         await _stopAlarmServiceSafely();
         if (!mounted) return;
         context.go('/missions');
+        return;
+      }
+
+      // Verify this is still the active alarm before navigating
+      // This prevents wrong alarm's mission from executing if another alarm fired
+      final currentActiveId = await NativeAlarmService.getActiveAlarmId();
+      if (currentActiveId != -1 && currentActiveId != ringingAlarm.nativeId) {
+        // A different alarm is now active - re-sync and abort navigation
+        debugPrint(
+          '⚠️ Active alarm changed during resolution. Expected ${ringingAlarm.nativeId}, got $currentActiveId. Re-syncing...',
+        );
+        _cachedAlarm = null;
+        _synchronizeWithNativeAlarm();
         return;
       }
 
@@ -192,8 +228,16 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
         showSnackBar(context, 'Snoozed for $snoozeIntervalMinutes minutes');
       }
 
-      final snoozeTime = DateTime.now().add(
+      var snoozeTime = DateTime.now().add(
         Duration(minutes: snoozeIntervalMinutes),
+      );
+
+      // Check for snooze conflicts with other alarms and auto-adjust if needed
+      final alarms = await _loadAlarmsSnapshot();
+      snoozeTime = AlarmConflictChecker.adjustSnoozeTimeForConflict(
+        snoozeTime,
+        alarms,
+        alarmId,
       );
 
       final canSnooze = await ref
@@ -203,6 +247,14 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       if (!canSnooze) {
         return;
       }
+
+      // Set snooze state in native side so incoming alarms are queued
+      final snoozeEndTimeMs = snoozeTime.millisecondsSinceEpoch;
+      await NativeAlarmService.setSnoozeActive(
+        alarmId,
+        nativeId: ringingAlarm.nativeId,
+        snoozeEndTimeMs: snoozeEndTimeMs,
+      );
 
       String soundType;
       String soundUri;
@@ -227,7 +279,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       }
 
       await NativeAlarmService.scheduleAlarm(
-        id: alarmId.hashCode,
+        id: ringingAlarm.nativeId,
         dateTime: snoozeTime,
         title: alarmLabel.isEmpty ? 'WillUp Alarm' : alarmLabel,
         soundType: soundType,
@@ -258,7 +310,13 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       _cachedAlarm = null;
       await _stopAlarmServiceSafely();
 
-      final updatedAlarm = alarm.copyWith(currentSnoozeCount: 0);
+      // Check if this is a one-time alarm - disable it after dismissal
+      final isOneTime = alarm.recurrence is OneTimeRecurrence;
+
+      final updatedAlarm = alarm.copyWith(
+        currentSnoozeCount: 0,
+        enabled: isOneTime ? false : alarm.enabled,
+      );
       try {
         await ref.read(alarmsProvider.notifier).upsert(updatedAlarm);
       } catch (e) {
@@ -271,6 +329,83 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       context.go('/alarms');
     } finally {
       _isNavigating = false;
+    }
+  }
+
+  /// Handle back button press from early wake flow.
+  /// Re-schedules the snooze alarm if it's still in the future
+  /// and restores the snooze state so the alarm shows as in-progress.
+  Future<void> _handleBackFromEarlyWake() async {
+    final alarm = _cachedAlarm;
+    if (alarm == null) {
+      _navigateBack();
+      return;
+    }
+
+    final snoozeTime = alarm.nextTriggerAtLocal;
+    final now = DateTime.now();
+
+    // Only re-schedule if snooze time is still in the future
+    if (snoozeTime != null && snoozeTime.isAfter(now)) {
+      debugPrint(
+        '🔔 Re-scheduling snooze alarm for ${alarm.id} at $snoozeTime',
+      );
+
+      String soundType;
+      String soundUri;
+      bool soundLoop;
+
+      final alarmSound = alarm.sound;
+      if (alarmSound is SystemRingtone) {
+        soundType = 'systemRingtone';
+        soundUri = alarmSound.ringtoneId;
+        soundLoop = alarmSound.loop;
+      } else if (alarmSound is AppAsset) {
+        soundType = 'appAsset';
+        soundUri = alarmSound.assetPath;
+        soundLoop = alarmSound.loop;
+      } else if (alarmSound is FileUri) {
+        soundType = 'fileUri';
+        soundUri = alarmSound.uri;
+        soundLoop = alarmSound.loop;
+      } else {
+        soundType = 'systemRingtone';
+        soundUri = 'default';
+        soundLoop = true;
+      }
+
+      await NativeAlarmService.scheduleAlarm(
+        id: alarm.nativeId,
+        dateTime: snoozeTime,
+        title: alarm.label.isEmpty ? 'WillUp Alarm' : alarm.label,
+        soundType: soundType,
+        soundUri: soundUri,
+        soundLoop: soundLoop,
+        extraLoud: alarm.volumeRamp.enabled,
+        vibrationEnabled: alarm.vibration.enabled,
+      );
+
+      // Restore snooze state so the alarm shows as in-progress
+      // This allows clicking it again to enter early wake flow
+      final snoozeEndTimeMs = snoozeTime.millisecondsSinceEpoch;
+      await NativeAlarmService.setSnoozeActive(
+        alarm.id,
+        nativeId: alarm.nativeId,
+        snoozeEndTimeMs: snoozeEndTimeMs,
+      );
+      debugPrint(
+        '🔔 Restored snooze state for ${alarm.id} until $snoozeTime',
+      );
+    }
+
+    _navigateBack();
+  }
+
+  void _navigateBack() {
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go('/alarms');
     }
   }
 
@@ -354,20 +489,18 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
       match = alarms.where((a) => a.id == widget.alarmId).firstOrNull;
       if (match != null) {
         // Check if this is an early wake (no active native alarm)
-        final isEarlyWake = activeId == -1 || activeId != match.id.hashCode;
+        final isEarlyWake = activeId == -1 || activeId != match.nativeId;
 
         // Cancel pending snooze alarm when user starts early to prevent
         // the alarm from ringing while they're doing the mission
+        // Note: We don't clear nextTriggerAtLocal here - that happens when
+        // the mission is completed. This preserves the in-progress status
+        // if the user presses back without completing the mission.
         if (isEarlyWake && match.currentSnoozeCount > 0) {
           debugPrint(
             '🔔 Early wake detected for alarm ${match.id}, cancelling pending snooze alarm',
           );
-          await NativeAlarmService.cancelAlarm(match.id.hashCode);
-
-          // Clear nextTriggerAtLocal to reflect that snooze has been consumed
-          final updatedAlarm = match.copyWith(nextTriggerAtLocal: null);
-          await ref.read(alarmsProvider.notifier).upsert(updatedAlarm);
-          match = updatedAlarm;
+          await NativeAlarmService.cancelAlarm(match.nativeId);
         }
 
         setState(() {
@@ -382,7 +515,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
     if (activeId == -1) return;
 
     for (final alarm in alarms) {
-      if (alarm.id.hashCode == activeId) {
+      if (alarm.nativeId == activeId) {
         match = alarm;
         break;
       }
@@ -410,7 +543,10 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
 
   Future<void> _stopAlarmServiceSafely() async {
     try {
-      await NativeAlarmService.stopAlarmService();
+      // Pass the nativeId to ensure we only stop the correct alarm
+      final nativeId = _cachedAlarm?.nativeId ??
+          (widget.alarmId != null ? AlarmIdUtils.toNativeId(widget.alarmId!) : null);
+      await NativeAlarmService.stopAlarmService(alarmId: nativeId);
     } catch (e) {
       debugPrint('Failed to stop alarm service: $e');
     }
@@ -517,7 +653,7 @@ class _AlarmRingingScreenState extends ConsumerState<AlarmRingingScreen> {
                         ? Align(
                             alignment: Alignment.centerLeft,
                             child: IconButton(
-                              onPressed: () => context.pop(),
+                              onPressed: _handleBackFromEarlyWake,
                               icon: Icon(
                                 Icons.arrow_back,
                                 color: AppColorsNew.lightForegroundLight,

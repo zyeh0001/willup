@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/models/alarm_sound.dart';
 import 'package:willup/features/alarm/services/next_trigger_calculator.dart';
@@ -22,7 +23,7 @@ class AlarmSchedulerService {
   static Future<DateTime?> scheduleAlarmFromModel(Alarm alarm) async {
     if (!alarm.enabled) {
       // Cancel if alarm is disabled
-      await cancelAlarm(alarm.id.hashCode);
+      await cancelAlarm(alarm.nativeId);
       return null;
     }
 
@@ -30,7 +31,17 @@ class AlarmSchedulerService {
 
     if (nextTrigger == null) {
       // No future trigger time (e.g., one-time alarm in the past)
-      await cancelAlarm(alarm.id.hashCode);
+      await cancelAlarm(alarm.nativeId);
+      return null;
+    }
+
+    // Validate trigger time is in the future
+    final now = DateTime.now();
+    if (nextTrigger.isBefore(now)) {
+      _log(
+        '⚠️ Skipping alarm ${alarm.id}: trigger time $nextTrigger is in the past (now: $now)',
+      );
+      await cancelAlarm(alarm.nativeId);
       return null;
     }
 
@@ -65,9 +76,9 @@ class AlarmSchedulerService {
     _log('🔊 Scheduling with soundType=$soundType, soundUri=$soundUri');
     _log('📳 Vibration enabled: ${alarm.vibration.enabled}');
 
-    // Schedule the alarm using the alarm ID's hash code as integer ID
+    // Schedule the alarm using deterministic native ID from UUID
     await NativeAlarmService.scheduleAlarm(
-      id: alarm.id.hashCode,
+      id: alarm.nativeId,
       dateTime: nextTrigger,
       title: alarm.label.isEmpty ? 'WillUp Alarm' : alarm.label,
       soundType: soundType,
@@ -88,9 +99,11 @@ class AlarmSchedulerService {
     await NativeAlarmService.scheduleAlarm(id: id, dateTime: dateTime);
   }
 
-  /// Cancel an alarm by string ID (converts to hash code)
+  /// Cancel an alarm by string UUID (converts to deterministic native ID)
   static Future<void> cancelAlarmById(String id) async {
-    await NativeAlarmService.cancelAlarm(id.hashCode);
+    // Use same conversion as AlarmIdExtension.nativeId
+    final nativeId = int.parse(id.substring(0, 8), radix: 16) & 0x7FFFFFFF;
+    await NativeAlarmService.cancelAlarm(nativeId);
   }
 
   /// Cancel an alarm by integer ID (legacy support)

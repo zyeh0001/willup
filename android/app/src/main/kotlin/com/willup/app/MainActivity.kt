@@ -34,6 +34,23 @@ class MainActivity : FlutterActivity() {
     private var isAlarmRinging = false
     private var previewMediaPlayer: MediaPlayer? = null
 
+    companion object {
+        /**
+         * Computes a deterministic 31-bit positive integer ID from a UUID string.
+         * Uses the first 8 hex characters of the UUID.
+         * This matches Flutter's AlarmIdUtils.toNativeId() implementation.
+         */
+        fun toNativeId(uuidString: String): Int {
+            return try {
+                val hex = uuidString.substring(0, 8)
+                java.lang.Long.parseLong(hex, 16).toInt() and 0x7FFFFFFF
+            } catch (e: Exception) {
+                // Fallback to hashCode if parsing fails
+                uuidString.hashCode()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -47,9 +64,10 @@ class MainActivity : FlutterActivity() {
         android.util.Log.d("MainActivity", "Restored isAlarmRinging: $isAlarmRinging")
 
         // Check if launched from alarm - show over lockscreen
+        // Route may include query params like ?alarmId=xxx
         val route = intent?.getStringExtra("route")
-        if (route == "/alarm-ringing") {
-            android.util.Log.d("MainActivity", "Alarm route detected, showing over lockscreen")
+        if (route != null && route.startsWith("/alarm-ringing")) {
+            android.util.Log.d("MainActivity", "Alarm route detected: $route, showing over lockscreen")
             isAlarmRinging = true
             showOverLockscreen()
         }
@@ -80,7 +98,8 @@ class MainActivity : FlutterActivity() {
         val route = intent.getStringExtra("route")
         if (route != null) {
             setIntent(intent)
-            if (route == "/alarm-ringing") {
+            // Check if route starts with /alarm-ringing (may include query params like ?alarmId=xxx)
+            if (route.startsWith("/alarm-ringing")) {
                 android.util.Log.d("MainActivity", "Alarm route in onNewIntent, showing over lockscreen and navigating")
                 isAlarmRinging = true
                 showOverLockscreen()
@@ -214,6 +233,25 @@ class MainActivity : FlutterActivity() {
                     }
                     "stopAlarmService" -> {
                         // Stop the foreground service (called when missions complete)
+                        // Optionally verify we're stopping the right alarm to prevent race conditions
+                        val requestedAlarmId = call.argument<Int>("alarmId")
+                        val activeAlarmId = AlarmForegroundService.getActiveAlarmId(this)
+
+                        // If alarmId is provided, verify it matches the active alarm
+                        if (requestedAlarmId != null && activeAlarmId != -1 && requestedAlarmId != activeAlarmId) {
+                            android.util.Log.w("MainActivity",
+                                "stopAlarmService: Requested to stop alarm $requestedAlarmId but active alarm is $activeAlarmId. Ignoring.")
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+
+                        // Clear any persisted delay count for this alarm
+                        if (requestedAlarmId != null) {
+                            AlarmForegroundService.clearDelayCount(this, requestedAlarmId)
+                        } else if (activeAlarmId != -1) {
+                            AlarmForegroundService.clearDelayCount(this, activeAlarmId)
+                        }
+
                         val serviceIntent = Intent(this, AlarmForegroundService::class.java).apply {
                             action = AlarmForegroundService.ACTION_STOP_ALARM
                         }
@@ -230,7 +268,9 @@ class MainActivity : FlutterActivity() {
                     }
                     "setMissionActive" -> {
                         val alarmId = call.argument<String>("alarmId") ?: ""
-                        AlarmForegroundService.setActiveMission(this, alarmId.hashCode())
+                        // Use passed nativeId if available, otherwise compute using toNativeId()
+                        val nativeId = call.argument<Int>("nativeId") ?: toNativeId(alarmId)
+                        AlarmForegroundService.setActiveMission(this, nativeId, alarmId)
                         result.success(true)
                     }
                     "clearMissionActive" -> {
@@ -238,7 +278,9 @@ class MainActivity : FlutterActivity() {
                         if (alarmId == null) {
                             AlarmForegroundService.clearActiveMission(this, null)
                         } else {
-                            AlarmForegroundService.clearActiveMission(this, alarmId.hashCode())
+                            // Use proper nativeId computation matching Flutter's AlarmIdUtils.toNativeId()
+                            val nativeId = toNativeId(alarmId)
+                            AlarmForegroundService.clearActiveMission(this, nativeId)
                         }
                         result.success(true)
                     }
@@ -255,6 +297,37 @@ class MainActivity : FlutterActivity() {
                     "getActiveMissionId" -> {
                         val missionAlarmId = AlarmForegroundService.getActiveMissionId(this)
                         result.success(missionAlarmId)
+                    }
+                    "getActiveMissionUuid" -> {
+                        val missionUuid = AlarmForegroundService.getActiveMissionUuid(this)
+                        result.success(missionUuid)
+                    }
+                    "setSnoozeActive" -> {
+                        val alarmId = call.argument<String>("alarmId") ?: ""
+                        // Use passed nativeId if available, otherwise compute using toNativeId()
+                        val nativeId = call.argument<Int>("nativeId") ?: toNativeId(alarmId)
+                        val snoozeEndTime = call.argument<Long>("snoozeEndTime") ?: 0L
+                        AlarmForegroundService.setSnoozeActive(this, nativeId, alarmId, snoozeEndTime)
+                        result.success(true)
+                    }
+                    "clearSnoozeActive" -> {
+                        val alarmId = call.argument<String>("alarmId")
+                        if (alarmId == null) {
+                            AlarmForegroundService.clearSnoozeActive(this, null)
+                        } else {
+                            // Use proper nativeId computation matching Flutter's AlarmIdUtils.toNativeId()
+                            val nativeId = call.argument<Int>("nativeId") ?: toNativeId(alarmId)
+                            AlarmForegroundService.clearSnoozeActive(this, nativeId)
+                        }
+                        result.success(true)
+                    }
+                    "getSnoozeAlarmId" -> {
+                        val snoozeAlarmId = AlarmForegroundService.getSnoozeAlarmId(this)
+                        result.success(snoozeAlarmId)
+                    }
+                    "getSnoozeUuid" -> {
+                        val snoozeUuid = AlarmForegroundService.getSnoozeUuid(this)
+                        result.success(snoozeUuid)
                     }
                     "moveTaskToBack" -> {
                         moveTaskToBack(true)
@@ -296,7 +369,8 @@ class MainActivity : FlutterActivity() {
                         // Schedule mission timeout using native AlarmManager
                         val alarmId = call.argument<String>("alarmId") ?: ""
                         val timeoutSeconds = call.argument<Int>("timeoutSeconds") ?: 30
-                        val alarmHash = call.argument<Int>("alarmHash") ?: alarmId.hashCode()
+                        // Use toNativeId for fallback to match alarm.nativeId in Dart
+                        val alarmHash = call.argument<Int>("alarmHash") ?: toNativeId(alarmId)
                         scheduleMissionTimeout(alarmId, timeoutSeconds, alarmHash)
                         result.success(true)
                     }

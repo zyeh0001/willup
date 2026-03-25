@@ -13,11 +13,13 @@ import 'package:willup/app/theme/accent_palette.dart';
 import 'package:willup/app/theme/app_theme.dart';
 import 'package:willup/core/security/encryption_service.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
+import 'package:willup/core/services/native_alarm_service.dart';
 import 'package:willup/core/services/notification_service.dart';
 import 'package:willup/features/modes/data/modes_repository.dart';
 import 'package:willup/features/modes/domain/mode_session_controller.dart';
 import 'package:willup/features/alarm/services/alarm_repository.dart';
 import 'package:willup/features/onboarding/providers/onboarding_provider.dart';
+import 'package:willup/features/missions/services/stale_config_cleaner.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,8 +73,10 @@ void main() async {
   await AlarmSchedulerService.init();
   await ModesRepository.instance.init();
   await AlarmRepository.instance.init();
-  // Re-schedule all enabled alarms to recover from device rebootsb
+  // Re-schedule all enabled alarms to recover from device reboots
   await AlarmRepository.instance.resyncAllAlarms();
+  // Clean up stale alarm configs from force-closed missions
+  await StaleConfigCleaner.cleanupOnLaunch();
 
   final preference = await SharedPreferences.getInstance();
   final accentStorage = AccentColorStorage(preference);
@@ -143,9 +147,22 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       developer.log('Initial route from native: $route', name: 'AlarmFlow');
       if (route != null) {
         _navigateToRoute(route);
-      } else {
-        await _showSessionIfActive();
+        return;
       }
+
+      // Check for active mission (user was in mission, closed app, reopened)
+      final activeMissionUuid = await NativeAlarmService.getActiveMissionUuid();
+      if (activeMissionUuid != null) {
+        developer.log(
+          'Active mission detected: $activeMissionUuid, redirecting to alarm ringing',
+          name: 'AlarmFlow',
+        );
+        // Navigate to alarm ringing with alarmId query param (early wake mode)
+        _navigateToRoute('/alarm-ringing?alarmId=$activeMissionUuid');
+        return;
+      }
+
+      await _showSessionIfActive();
     } catch (e) {
       developer.log('Error checking initial route: $e', name: 'AlarmFlow');
     }

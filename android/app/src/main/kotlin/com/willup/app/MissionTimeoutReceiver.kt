@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import org.json.JSONObject
 
 /**
  * BroadcastReceiver for mission timeout
@@ -12,29 +13,54 @@ import android.util.Log
 class MissionTimeoutReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val alarmId = intent.getStringExtra("alarm_id") ?: return
-        val alarmHash = intent.getIntExtra("alarm_hash", alarmId.hashCode())
+        // Use MainActivity.toNativeId for fallback to match alarm.nativeId in Dart
+        val alarmHash = intent.getIntExtra("alarm_hash", MainActivity.toNativeId(alarmId))
 
         Log.d("MissionTimeoutReceiver", "Mission timeout triggered for alarm: $alarmId")
 
         AlarmForegroundService.clearActiveMission(context, alarmHash)
 
-        // Save timeout flag to SharedPreferences
-        val timeoutPrefs = context.getSharedPreferences("mission_timeout", Context.MODE_PRIVATE)
-        timeoutPrefs.edit().apply {
-            putBoolean("timeout_occurred", true)
-            putString("timeout_alarm_id", alarmId)
-            putLong("timeout_timestamp", System.currentTimeMillis())
+        // Load Flutter SharedPreferences (used for both reading config and writing timeout flags)
+        // Note: Flutter's shared_preferences package adds "flutter." prefix to all keys
+        val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+
+        // Save timeout flag to FlutterSharedPreferences so Dart can read them
+        // Dart reads these via shared_preferences package which uses FlutterSharedPreferences
+        flutterPrefs.edit().apply {
+            putBoolean("flutter.timeout_occurred", true)
+            putString("flutter.timeout_alarm_id", alarmId)
+            putLong("flutter.timeout_timestamp", System.currentTimeMillis())
             apply()
         }
 
-        // Load saved alarm configuration from SharedPreferences
-        val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val title = flutterPrefs.getString("flutter.alarm_${alarmId}_title", null) ?: "WillUp Alarm"
-        val soundType = flutterPrefs.getString("flutter.alarm_${alarmId}_sound_type", null) ?: "systemRingtone"
-        val soundUri = flutterPrefs.getString("flutter.alarm_${alarmId}_sound_uri", null) ?: "default"
-        val soundLoop = flutterPrefs.getBoolean("flutter.alarm_${alarmId}_sound_loop", true)
-        val extraLoud = flutterPrefs.getBoolean("flutter.alarm_${alarmId}_extra_loud", false)
-        val vibrationEnabled = flutterPrefs.getBoolean("flutter.alarm_${alarmId}_vibration_enabled", true)
+        // Load saved alarm configuration from SharedPreferences (JSON format)
+        // Dart saves config as: flutter.alarm_{alarmId}_config = JSON object
+        val configJson = flutterPrefs.getString("flutter.alarm_${alarmId}_config", null)
+
+        // Parse JSON config or use defaults
+        var title = "WillUp Alarm"
+        var soundType = "systemRingtone"
+        var soundUri = "default"
+        var soundLoop = true
+        var extraLoud = false
+        var vibrationEnabled = true
+
+        if (configJson != null) {
+            try {
+                val config = JSONObject(configJson)
+                title = config.optString("title", "WillUp Alarm")
+                soundType = config.optString("soundType", "systemRingtone")
+                soundUri = config.optString("soundUri", "default")
+                soundLoop = config.optBoolean("soundLoop", true)
+                extraLoud = config.optBoolean("extraLoud", false)
+                vibrationEnabled = config.optBoolean("vibrationEnabled", true)
+                Log.d("MissionTimeoutReceiver", "Parsed JSON config successfully")
+            } catch (e: Exception) {
+                Log.e("MissionTimeoutReceiver", "Failed to parse config JSON: $e")
+            }
+        } else {
+            Log.w("MissionTimeoutReceiver", "No config found for alarm $alarmId, using defaults")
+        }
 
         Log.d("MissionTimeoutReceiver", "Loaded alarm config: sound=$soundType, uri=$soundUri, vibration=$vibrationEnabled, extraLoud=$extraLoud")
 
@@ -56,17 +82,19 @@ class MissionTimeoutReceiver : BroadcastReceiver() {
             context.startService(serviceIntent)
         }
 
-        // Launch MainActivity with alarm-ringing route
+        // Launch MainActivity with alarm-ringing route including alarmId query param
+        // The Dart side needs the UUID string alarmId, not the hash
         val activityIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra("route", "/alarm-ringing")
+            putExtra("route", "/alarm-ringing?alarmId=$alarmId")
             putExtra("alarm_id", alarmHash)
+            putExtra("alarm_uuid", alarmId)
         }
 
         context.startActivity(activityIntent)
 
-        Log.d("MissionTimeoutReceiver", "Alarm resumed and activity launched")
+        Log.d("MissionTimeoutReceiver", "Alarm resumed and activity launched with alarmId=$alarmId")
     }
 }

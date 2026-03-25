@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 
 /// NativeAlarmService - Interface to native Android AlarmManager
 /// Schedules alarms that trigger even when app is closed or phone is sleeping
@@ -47,10 +48,15 @@ class NativeAlarmService {
   }
 
   /// Stop the alarm foreground service (called when missions are complete)
-  static Future<void> stopAlarmService() async {
-    if (!Platform.isAndroid) return;
+  /// If alarmId is provided, only stops if it matches the active alarm
+  static Future<bool> stopAlarmService({int? alarmId}) async {
+    if (!Platform.isAndroid) return true;
 
-    await _channel.invokeMethod('stopAlarmService');
+    final result = await _channel.invokeMethod(
+      'stopAlarmService',
+      alarmId != null ? {'alarmId': alarmId} : null,
+    );
+    return result == true;
   }
 
   /// Check if an alarm is currently active (ringing)
@@ -77,6 +83,49 @@ class NativeAlarmService {
     return result ?? -1;
   }
 
+  /// Get the UUID of the alarm with an active mission (null if none)
+  static Future<String?> getActiveMissionUuid() async {
+    if (!Platform.isAndroid) return null;
+
+    final result = await _channel.invokeMethod('getActiveMissionUuid');
+    return result as String?;
+  }
+
+  /// Set snooze state when user snoozes an alarm
+  /// [alarmId] is the UUID string, [nativeId] is the computed native int ID
+  /// [snoozeEndTimeMs] is the timestamp when snooze will end
+  static Future<void> setSnoozeActive(
+    String alarmId, {
+    required int nativeId,
+    required int snoozeEndTimeMs,
+  }) async {
+    if (!Platform.isAndroid) return;
+
+    await _channel.invokeMethod('setSnoozeActive', {
+      'alarmId': alarmId,
+      'nativeId': nativeId,
+      'snoozeEndTime': snoozeEndTimeMs,
+    });
+  }
+
+  /// Clear snooze state. If alarmId is provided, only clears if it matches.
+  static Future<void> clearSnoozeActive({String? alarmId, int? nativeId}) async {
+    if (!Platform.isAndroid) return;
+
+    await _channel.invokeMethod('clearSnoozeActive', {
+      if (alarmId != null) 'alarmId': alarmId,
+      if (nativeId != null) 'nativeId': nativeId,
+    });
+  }
+
+  /// Get the UUID of the snoozed alarm (null if none or stale)
+  static Future<String?> getSnoozeUuid() async {
+    if (!Platform.isAndroid) return null;
+
+    final result = await _channel.invokeMethod('getSnoozeUuid');
+    return result as String?;
+  }
+
   /// Schedule a mission timeout using native AlarmManager
   /// This ensures the timeout fires even if app is backgrounded or phone sleeps
   static Future<void> scheduleMissionTimeout({
@@ -85,10 +134,14 @@ class NativeAlarmService {
   }) async {
     if (!Platform.isAndroid) return;
 
+    // Use AlarmIdUtils.toNativeId() to compute the same native ID used by alarm scheduling
+    // This ensures the timeout-resumed alarm can be matched with the original alarm
+    final nativeId = AlarmIdUtils.toNativeId(alarmId);
+
     await _channel.invokeMethod('scheduleMissionTimeout', {
       'alarmId': alarmId,
       'timeoutSeconds': timeoutSeconds,
-      'alarmHash': alarmId.hashCode,
+      'alarmHash': nativeId,
     });
   }
 
@@ -100,10 +153,14 @@ class NativeAlarmService {
   }
 
   /// Mark a mission as active to prevent other alarms from interrupting
-  static Future<void> setMissionActive(String alarmId) async {
+  /// [alarmId] is the UUID string, [nativeId] is the computed native int ID
+  static Future<void> setMissionActive(String alarmId, {int? nativeId}) async {
     if (!Platform.isAndroid) return;
 
-    await _channel.invokeMethod('setMissionActive', {'alarmId': alarmId});
+    await _channel.invokeMethod('setMissionActive', {
+      'alarmId': alarmId,
+      'nativeId': nativeId,
+    });
   }
 
   /// Clear the active mission state

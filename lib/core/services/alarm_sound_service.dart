@@ -32,8 +32,9 @@ class AlarmSoundService {
   }
 
   /// Stop the alarm by stopping the foreground service
-  Future<void> stopAlarm() async {
-    await NativeAlarmService.stopAlarmService();
+  /// [alarmId] is optional - if provided, only stops if it matches the active alarm
+  Future<void> stopAlarm({int? alarmId}) async {
+    await NativeAlarmService.stopAlarmService(alarmId: alarmId);
   }
 
   /// Dispose - NO-OP since we don't manage resources anymore

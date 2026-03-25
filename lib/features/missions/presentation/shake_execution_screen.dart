@@ -8,9 +8,8 @@ import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/vibration_service.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
-import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/presentation/mission_execution_mixin.dart';
-import 'package:willup/features/missions/services/alarm_config_saver.dart';
+import 'package:willup/features/missions/presentation/mission_initializer_mixin.dart';
 import 'package:willup/features/missions/services/shake_detector_service.dart';
 
 /// Shake Execution Screen for mission completion
@@ -46,7 +45,7 @@ class ShakeExecutionScreen extends ConsumerStatefulWidget {
 }
 
 class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
-    with SingleTickerProviderStateMixin, MissionExecutionMixin {
+    with SingleTickerProviderStateMixin, MissionExecutionMixin, MissionInitializerMixin {
   final ShakeDetectorService _shakeDetector = ShakeDetectorService();
 
   int _currentShakeCount = 0;
@@ -71,6 +70,13 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
 
   @override
   bool get isEarlyWake => widget.isEarlyWake;
+
+  // MissionInitializerMixin required getters
+  @override
+  String get missionAlarmId => widget.alarmId;
+
+  @override
+  bool get missionPreviewMode => widget.previewMode;
 
   @override
   void initState() {
@@ -134,20 +140,11 @@ class _ShakeExecutionScreenState extends ConsumerState<ShakeExecutionScreen>
       }
     }, sensitivity: widget.sensitivity);
 
-    // Pause alarm in non-preview mode
-    if (!widget.previewMode) {
-      pauseAlarm();
-
-      // Save alarm configuration for timeout resume
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await AlarmConfigSaver.saveFromProvider(
-          ref.read(alarmsProvider),
-          widget.alarmId,
-        );
-      });
-    } else {
-      debugPrint('🎯 Preview mode: skipping alarm pause and timeout setup');
-    }
+    // Initialize mission with proper config save ordering (config BEFORE pause)
+    // This uses MissionInitializerMixin to ensure timeout resume works correctly
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await initMissionWithConfig();
+    });
 
     // Initialize mission execution (handles timeout setup and lifecycle observer)
     initMissionExecution();

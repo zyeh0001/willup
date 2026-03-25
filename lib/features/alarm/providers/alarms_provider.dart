@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
+import 'package:willup/features/alarm/models/recurrence_rule.dart';
 import 'package:willup/features/alarm/providers/alarm_repository_provider.dart';
 import 'package:willup/features/alarm/services/alarm_repository.dart';
 import 'package:willup/core/services/alarm_scheduler_service.dart';
@@ -88,7 +89,8 @@ class AlarmsNotifier extends Notifier<AsyncValue<List<Alarm>>> {
         }
       } else {
         // When disabling, preserve nextTriggerAtLocal to maintain sort position
-        await _repository.setEnabled(id, false);
+        // Reset snooze count to prevent stale state when re-enabled
+        await _repository.setEnabled(id, false, resetSnoozeCount: true);
         // Cancel scheduled alarm
         await AlarmSchedulerService.cancelAlarmById(id);
       }
@@ -125,14 +127,37 @@ class AlarmsNotifier extends Notifier<AsyncValue<List<Alarm>>> {
     }
   }
 
+  /// Update an alarm without recalculating nextTriggerAtLocal
+  /// Used for early wake scenario where we don't want to reschedule
+  Future<void> updateWithoutRecalculation(Alarm alarm) async {
+    try {
+      await _repository.updateWithoutRecalculation(alarm);
+    } catch (e, stack) {
+      state = AsyncValue.error(e, stack);
+      rethrow;
+    }
+  }
+
   /// Reset snooze count (called when alarm is dismissed via missions)
+  /// Also disables one-time alarms since they should only fire once
+  /// For recurring alarms, reschedules the next occurrence
   Future<void> resetSnoozeCount(String id) async {
     try {
       final alarm = await _repository.getById(id);
       if (alarm == null) return;
 
-      final updatedAlarm = alarm.copyWith(currentSnoozeCount: 0);
-      await _repository.upsert(updatedAlarm);
+      // Check if this is a one-time alarm
+      final isOneTime = alarm.recurrence is OneTimeRecurrence;
+
+      // One-time alarms should be disabled after dismissal
+      final updatedAlarm = alarm.copyWith(
+        currentSnoozeCount: 0,
+        enabled: isOneTime ? false : alarm.enabled,
+      );
+
+      // Use upsert() to both save and reschedule with native AlarmManager
+      // This ensures recurring alarms are scheduled for their next occurrence
+      await upsert(updatedAlarm);
     } catch (e, stack) {
       state = AsyncValue.error(e, stack);
       rethrow;

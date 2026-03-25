@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/features/missions/services/alarm_config_saver.dart';
 
@@ -88,8 +89,9 @@ class _MissionSuccessScreenState extends ConsumerState<MissionSuccessScreen>
       // Clear saved alarm config (no longer needed after success)
       await AlarmConfigSaver.clearForAlarm(widget.alarmId);
 
-      // Stop alarm sound and vibration
-      await NativeAlarmService.stopAlarmService();
+      // Stop alarm sound and vibration (only if this alarm is still active)
+      final nativeId = AlarmIdUtils.toNativeId(widget.alarmId);
+      await NativeAlarmService.stopAlarmService(alarmId: nativeId);
       debugPrint('✅ Alarm service stopped');
 
       await NativeAlarmService.clearMissionActive(alarmId: widget.alarmId);

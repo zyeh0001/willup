@@ -36,12 +36,20 @@ class AlarmForegroundService : Service() {
         private const val KEY_ALARM_TIMESTAMP = "alarm_timestamp"
         private const val KEY_DELAY_QUEUE_AVAILABLE_AT = "delay_queue_available_at"
         private const val KEY_ACTIVE_MISSION_ALARM_ID = "active_mission_alarm_id"
+        private const val KEY_ACTIVE_MISSION_UUID = "active_mission_uuid"
         private const val KEY_ACTIVE_MISSION_TIMESTAMP = "active_mission_timestamp"
+        private const val KEY_DELAY_COUNT_PREFIX = "delay_count_"
+        // Snooze state keys
+        private const val KEY_ACTIVE_SNOOZE_ALARM_ID = "active_snooze_alarm_id"
+        private const val KEY_ACTIVE_SNOOZE_UUID = "active_snooze_uuid"
+        private const val KEY_ACTIVE_SNOOZE_TIMESTAMP = "active_snooze_timestamp"
+        private const val KEY_SNOOZE_END_TIME = "snooze_end_time"
 
         private const val MAX_RELAUNCH_ATTEMPTS = 3
         private const val RELAUNCH_DELAY_MS = 12000L // 12 seconds
         private val STALE_ALARM_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(15)
         private val STALE_MISSION_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(15)
+        private val STALE_SNOOZE_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(15)
 
         fun isAlarmActive(context: Context): Boolean {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -82,6 +90,11 @@ class AlarmForegroundService : Service() {
         }
 
         fun getActiveAlarmId(context: Context): Int {
+            // First check if alarm is truly active (not stale)
+            // This ensures we don't return stale IDs from previous sessions
+            if (!isAlarmActive(context)) {
+                return -1
+            }
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             return prefs.getInt(KEY_ACTIVE_ALARM_ID, -1)
         }
@@ -101,12 +114,18 @@ class AlarmForegroundService : Service() {
             prefs.edit().putLong(KEY_DELAY_QUEUE_AVAILABLE_AT, timestamp).apply()
         }
 
-        fun setActiveMission(context: Context, alarmId: Int) {
+        fun setActiveMission(context: Context, alarmId: Int, alarmUuid: String? = null) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            prefs.edit()
+            val editor = prefs.edit()
                 .putInt(KEY_ACTIVE_MISSION_ALARM_ID, alarmId)
                 .putLong(KEY_ACTIVE_MISSION_TIMESTAMP, System.currentTimeMillis())
-                .apply()
+            if (alarmUuid != null) {
+                editor.putString(KEY_ACTIVE_MISSION_UUID, alarmUuid)
+            }
+            editor.apply()
+
+            // Clear any lingering snooze state - mission takes priority over snooze
+            clearSnoozeActive(context, alarmId)
         }
 
         fun clearActiveMission(context: Context, alarmId: Int? = null) {
@@ -114,6 +133,7 @@ class AlarmForegroundService : Service() {
             if (alarmId == null) {
                 prefs.edit()
                     .remove(KEY_ACTIVE_MISSION_ALARM_ID)
+                    .remove(KEY_ACTIVE_MISSION_UUID)
                     .remove(KEY_ACTIVE_MISSION_TIMESTAMP)
                     .apply()
             } else {
@@ -121,6 +141,7 @@ class AlarmForegroundService : Service() {
                 if (current == alarmId) {
                     prefs.edit()
                         .remove(KEY_ACTIVE_MISSION_ALARM_ID)
+                        .remove(KEY_ACTIVE_MISSION_UUID)
                         .remove(KEY_ACTIVE_MISSION_TIMESTAMP)
                         .apply()
                 }
@@ -155,6 +176,164 @@ class AlarmForegroundService : Service() {
 
         fun isMissionActive(context: Context): Boolean {
             return getActiveMissionId(context) != -1
+        }
+
+        fun getActiveMissionUuid(context: Context): String? {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            // First check if mission is still valid (not stale)
+            if (getActiveMissionId(context) == -1) {
+                return null
+            }
+            return prefs.getString(KEY_ACTIVE_MISSION_UUID, null)
+        }
+
+        // ============ Snooze State Methods ============
+
+        /**
+         * Set snooze state when user snoozes an alarm.
+         * @param alarmId Native alarm ID (int)
+         * @param alarmUuid Alarm UUID string
+         * @param snoozeEndTime Timestamp when snooze will end (milliseconds)
+         */
+        fun setSnoozeActive(context: Context, alarmId: Int, alarmUuid: String, snoozeEndTime: Long) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putInt(KEY_ACTIVE_SNOOZE_ALARM_ID, alarmId)
+                .putString(KEY_ACTIVE_SNOOZE_UUID, alarmUuid)
+                .putLong(KEY_ACTIVE_SNOOZE_TIMESTAMP, System.currentTimeMillis())
+                .putLong(KEY_SNOOZE_END_TIME, snoozeEndTime)
+                .apply()
+            Log.d("AlarmForegroundService", "Snooze set for alarm $alarmId until ${java.util.Date(snoozeEndTime)}")
+        }
+
+        /**
+         * Clear snooze state. If alarmId is provided, only clears if it matches.
+         */
+        fun clearSnoozeActive(context: Context, alarmId: Int? = null) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (alarmId == null) {
+                prefs.edit()
+                    .remove(KEY_ACTIVE_SNOOZE_ALARM_ID)
+                    .remove(KEY_ACTIVE_SNOOZE_UUID)
+                    .remove(KEY_ACTIVE_SNOOZE_TIMESTAMP)
+                    .remove(KEY_SNOOZE_END_TIME)
+                    .apply()
+                Log.d("AlarmForegroundService", "Snooze state cleared (all)")
+            } else {
+                val current = prefs.getInt(KEY_ACTIVE_SNOOZE_ALARM_ID, -1)
+                if (current == alarmId) {
+                    prefs.edit()
+                        .remove(KEY_ACTIVE_SNOOZE_ALARM_ID)
+                        .remove(KEY_ACTIVE_SNOOZE_UUID)
+                        .remove(KEY_ACTIVE_SNOOZE_TIMESTAMP)
+                        .remove(KEY_SNOOZE_END_TIME)
+                        .apply()
+                    Log.d("AlarmForegroundService", "Snooze state cleared for alarm $alarmId")
+                }
+            }
+        }
+
+        /**
+         * Get the native ID of the snoozed alarm, or -1 if none or stale.
+         * Auto-clears stale snooze state (older than 15 minutes or past end time).
+         */
+        fun getSnoozeAlarmId(context: Context): Int {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val snoozeId = prefs.getInt(KEY_ACTIVE_SNOOZE_ALARM_ID, -1)
+            if (snoozeId == -1) {
+                return -1
+            }
+
+            val timestamp = prefs.getLong(KEY_ACTIVE_SNOOZE_TIMESTAMP, 0L)
+            val snoozeEndTime = prefs.getLong(KEY_SNOOZE_END_TIME, 0L)
+            val now = System.currentTimeMillis()
+
+            // Check if snooze has ended (past end time)
+            if (snoozeEndTime > 0L && now > snoozeEndTime) {
+                Log.d("AlarmForegroundService", "Snooze ended for alarm $snoozeId (past end time)")
+                clearSnoozeActive(context, snoozeId)
+                return -1
+            }
+
+            // Check if snooze state is stale (timestamp too old)
+            if (timestamp > 0L) {
+                val age = now - timestamp
+                if (age > STALE_SNOOZE_TIMEOUT_MS) {
+                    Log.w(
+                        "AlarmForegroundService",
+                        "Detected stale snooze state id=$snoozeId age=${age}ms; clearing."
+                    )
+                    clearSnoozeActive(context, snoozeId)
+                    return -1
+                }
+            }
+
+            return snoozeId
+        }
+
+        /**
+         * Get the UUID of the snoozed alarm, or null if none or stale.
+         */
+        fun getSnoozeUuid(context: Context): String? {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            // First check if snooze is still valid (not stale)
+            if (getSnoozeAlarmId(context) == -1) {
+                return null
+            }
+            return prefs.getString(KEY_ACTIVE_SNOOZE_UUID, null)
+        }
+
+        /**
+         * Check if any alarm is currently snoozed.
+         */
+        fun isSnoozeActive(context: Context): Boolean {
+            return getSnoozeAlarmId(context) != -1
+        }
+
+        // ============ End Snooze State Methods ============
+
+        /**
+         * Get the persisted delay count for a specific alarm.
+         * This survives process death, unlike the Intent extra.
+         */
+        fun getDelayCount(context: Context, alarmId: Int): Int {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getInt("$KEY_DELAY_COUNT_PREFIX$alarmId", 0)
+        }
+
+        /**
+         * Increment and persist the delay count for a specific alarm.
+         * Returns the new delay count.
+         */
+        fun incrementDelayCount(context: Context, alarmId: Int): Int {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val currentCount = prefs.getInt("$KEY_DELAY_COUNT_PREFIX$alarmId", 0)
+            val newCount = currentCount + 1
+            prefs.edit().putInt("$KEY_DELAY_COUNT_PREFIX$alarmId", newCount).apply()
+            Log.d("AlarmForegroundService", "Delay count for alarm $alarmId incremented to $newCount")
+            return newCount
+        }
+
+        /**
+         * Clear the delay count for a specific alarm.
+         * Call this when the alarm successfully starts or is cancelled.
+         */
+        fun clearDelayCount(context: Context, alarmId: Int) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().remove("$KEY_DELAY_COUNT_PREFIX$alarmId").apply()
+            Log.d("AlarmForegroundService", "Delay count cleared for alarm $alarmId")
+        }
+
+        /**
+         * Clear all delay counts (cleanup utility).
+         */
+        fun clearAllDelayCounts(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val keysToRemove = prefs.all.keys.filter { it.startsWith(KEY_DELAY_COUNT_PREFIX) }
+            val editor = prefs.edit()
+            keysToRemove.forEach { editor.remove(it) }
+            editor.apply()
+            Log.d("AlarmForegroundService", "Cleared all delay counts (${keysToRemove.size} keys)")
         }
 
         private fun isServiceRunning(context: Context): Boolean {
@@ -231,6 +410,9 @@ class AlarmForegroundService : Service() {
 
         // Save alarm state to SharedPreferences
         saveAlarmState(id)
+
+        // Clear any snooze state for this alarm (it's now ringing, not snoozed)
+        clearSnoozeActive(this, id)
 
         // Start as foreground service with simple notification
         val notification = createSimpleNotification(title, body)

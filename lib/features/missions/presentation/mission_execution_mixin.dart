@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:willup/app/theme/app_colors_new.dart';
 import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 import 'package:willup/features/alarm/models/mission_requirement.dart';
 import 'package:willup/features/missions/services/mission_orchestrator.dart';
 
@@ -116,9 +117,10 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
     if (previewMode) return;
 
     try {
-      await NativeAlarmService.stopAlarmService();
+      final nativeId = AlarmIdUtils.toNativeId(alarmId);
+      await NativeAlarmService.stopAlarmService(alarmId: nativeId);
       debugPrint('🔇 Alarm paused for mission execution');
-      await NativeAlarmService.setMissionActive(alarmId);
+      await NativeAlarmService.setMissionActive(alarmId, nativeId: nativeId);
       debugPrint('📟 Mission marked active for $alarmId');
     } catch (e) {
       debugPrint('Failed to pause alarm: $e');
@@ -232,6 +234,20 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Validates that the mission index is within bounds of the missions list.
+  ///
+  /// Returns true if the index is valid, false otherwise.
+  /// Logs an error and navigates to success screen if invalid.
+  bool _validateMissionIndex(List<MissionRequirement> missionsList, int index) {
+    if (index < 0 || index >= missionsList.length) {
+      debugPrint(
+        '⚠️ Invalid mission index: $index (list size: ${missionsList.length})',
+      );
+      return false;
+    }
+    return true;
+  }
+
   /// Handle mission completion - navigate to next mission or success screen
   Future<void> handleMissionCompletion({
     required bool showIntermediateSuccess,
@@ -242,12 +258,28 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
     final currentIndex = missionIndex;
 
     if (missionsList != null && currentIndex != null) {
+      // Validate current mission index before proceeding
+      if (!_validateMissionIndex(missionsList, currentIndex)) {
+        debugPrint('⚠️ Current mission index out of bounds, going to success');
+        await navigateToSuccessScreen();
+        return;
+      }
+
       final isLastMission = orchestrator.isLastMission(
         missionsList,
         currentIndex,
       );
 
       if (!isLastMission) {
+        final nextIndex = currentIndex + 1;
+
+        // Validate next mission index before navigation
+        if (!_validateMissionIndex(missionsList, nextIndex)) {
+          debugPrint('⚠️ Next mission index out of bounds, going to success');
+          await navigateToSuccessScreen();
+          return;
+        }
+
         final nextMission = orchestrator.getNextMission(
           missionsList,
           currentIndex,
@@ -267,7 +299,7 @@ mixin MissionExecutionMixin<T extends StatefulWidget> on State<T> {
 
           navigateToNextMission(
             mission: nextMission,
-            nextIndex: currentIndex + 1,
+            nextIndex: nextIndex,
             missionsList: missionsList,
           );
           return;

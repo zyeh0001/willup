@@ -210,15 +210,18 @@ class AlarmRepository {
 
   /// Update only the enabled state of an alarm
   /// Preserves nextTriggerAtLocal to maintain sort order
-  Future<void> setEnabled(String id, bool enabled) async {
+  /// If [resetSnoozeCount] is true, also resets currentSnoozeCount to 0
+  Future<void> setEnabled(String id, bool enabled, {bool resetSnoozeCount = false}) async {
     _ensureInitialized();
 
     final alarm = await getById(id);
     if (alarm == null) return;
 
     // Preserve the nextTriggerAtLocal so alarm stays in same position
+    // Optionally reset snooze count when disabling to prevent stale state
     final updatedAlarm = alarm.copyWith(
       enabled: enabled,
+      currentSnoozeCount: resetSnoozeCount ? 0 : alarm.currentSnoozeCount,
       updatedAt: DateTime.now(),
     );
 

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/core/utils/timezone_utils.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 
 /// Resolves which alarm instance is currently ringing.
@@ -26,7 +28,7 @@ class ActiveAlarmResolver {
       if (activeId == -1) return null;
 
       for (final alarm in alarms) {
-        if (alarm.id.hashCode == activeId) {
+        if (alarm.nativeId == activeId) {
           return alarm;
         }
       }
@@ -39,7 +41,8 @@ class ActiveAlarmResolver {
   Alarm? _resolveBySchedule() {
     if (alarms.isEmpty) return null;
 
-    final now = DateTime.now();
+    // Use timezone-aware now to ensure correct comparison with TZDateTime triggers
+    final now = TimezoneUtils.nowLocal();
 
     final overdue =
         alarms

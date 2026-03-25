@@ -7,8 +7,10 @@ import 'package:willup/app/theme/app_tokens.dart';
 import 'package:willup/core/permissions/permission_keys.dart';
 import 'package:willup/core/services/full_screen_permission_service.dart';
 import 'package:willup/core/services/native_alarm_service.dart';
+import 'package:willup/features/alarm/extensions/alarm_id_extension.dart';
 import 'package:willup/features/alarm/models/alarm.dart';
 import 'package:willup/features/alarm/presentation/widgets/alarm_card.dart';
+import 'package:willup/features/alarm/presentation/widgets/next_alarm_countdown.dart';
 import 'package:willup/features/alarm/providers/alarms_provider.dart';
 import 'package:willup/shared/permissions/helpers/sequential_permission_flow.dart';
 import 'package:willup/shared/widgets/confirmation_dialog.dart';
@@ -153,27 +155,24 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
   Future<void> _onAlarmTap(BuildContext context, Alarm alarm) async {
     final activeId = await NativeAlarmService.getActiveAlarmId();
     final activeMissionId = await NativeAlarmService.getActiveMissionId();
+    final snoozeUuid = await NativeAlarmService.getSnoozeUuid();
     if (!context.mounted) {
       return;
     }
 
     final now = DateTime.now();
-    final isActive = activeId != -1 && alarm.id.hashCode == activeId;
+    final isActive = activeId != -1 && alarm.nativeId == activeId;
     final isMissionActive =
-        activeMissionId != -1 && alarm.id.hashCode == activeMissionId;
+        activeMissionId != -1 && alarm.nativeId == activeMissionId;
     final isPendingSnooze =
         alarm.currentSnoozeCount > 0 &&
         alarm.nextTriggerAtLocal != null &&
         alarm.nextTriggerAtLocal!.isAfter(now);
+    // Check if this alarm has active snooze state in native
+    final isSnoozeActive = snoozeUuid == alarm.id;
 
-    // If alarm is snoozed, allow user to wake up early and start mission
-    if (isPendingSnooze && !isActive && !isMissionActive) {
-      context.push('/alarm-ringing?alarmId=${alarm.id}');
-      return;
-    }
-
-    // If alarm is actively ringing or mission in progress, block editing
-    if (isActive || isMissionActive) {
+    // If alarm is actively ringing, block editing
+    if (isActive) {
       await showConfirmationDialog(
         context: context,
         title: 'Alarm In Progress',
@@ -182,6 +181,21 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
         confirmText: 'OK',
         showCancelButton: false,
       );
+      return;
+    }
+
+    // If alarm is in-progress (snoozed or mission active but not ringing),
+    // allow early wake by clearing stale states and navigating to ringing screen
+    if (isPendingSnooze || isMissionActive || isSnoozeActive) {
+      // Clear stale states before navigating to allow fresh mission start
+      await NativeAlarmService.clearSnoozeActive(nativeId: alarm.nativeId);
+      await NativeAlarmService.cancelMissionTimeout(alarm.id);
+      await NativeAlarmService.clearMissionActive(alarmId: alarm.id);
+
+      if (!context.mounted) {
+        return;
+      }
+      context.push('/alarm-ringing?alarmId=${alarm.id}');
       return;
     }
 
@@ -205,9 +219,9 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     int activeMissionId,
     DateTime now,
   ) {
-    final isActive = activeId != -1 && alarm.id.hashCode == activeId;
+    final isActive = activeId != -1 && alarm.nativeId == activeId;
     final isMissionActive =
-        activeMissionId != -1 && alarm.id.hashCode == activeMissionId;
+        activeMissionId != -1 && alarm.nativeId == activeMissionId;
     final isPendingSnooze =
         alarm.currentSnoozeCount > 0 &&
         alarm.nextTriggerAtLocal != null &&
@@ -307,6 +321,9 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
                 );
               }
             }
+
+            // Add next alarm countdown
+            children.add(const NextAlarmCountdown());
 
             // Add alarm cards to children
             for (var i = 0; i < alarms.length; i++) {
