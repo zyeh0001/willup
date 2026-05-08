@@ -7,8 +7,52 @@ and websites while a mode session is active.
 ## Requirements
 
 - Flutter 3.19+ (Dart 3.9 SDK)
-- Android Studio or VS Code with Flutter tooling
-- Android 13+ emulator or device for App Blocker validation
+- Android Studio (includes Android SDK)
+- Android device (Android 13+ recommended)
+
+## First-Time Setup
+
+### 1. Install Flutter
+Download and install Flutter from https://flutter.dev/docs/get-started/install and follow the setup guide for your OS.
+
+### 2. Install Android Studio
+Download and install Android Studio from https://developer.android.com/studio.
+
+On first launch, let it install the Android SDK automatically. Then:
+1. Open **More Actions → SDK Manager**
+2. Under the **SDK Tools** tab, check **Android SDK Command-line Tools (latest)**
+3. Click **Apply → OK** and wait for the install to finish
+
+### 3. Accept Flutter licenses
+```bash
+flutter doctor --android-licenses
+```
+Type `y` and press Enter for each prompt.
+
+### 4. Enable Developer Mode on your Android phone
+1. Go to **Settings → About Phone**
+2. Tap **Build Number** 7 times until you see "You are now a developer!"
+   - Samsung: Settings → About Phone → Software Information → Build Number
+   - Xiaomi: Settings → About Phone → MIUI Version
+3. Go to **Settings → Developer Options**
+4. Enable **USB Debugging**
+
+### 5. Connect your phone
+1. Plug your phone in via USB
+2. Accept the **"Allow USB Debugging?"** prompt on your phone
+3. Check **"Always allow from this computer"** and tap OK
+
+### 6. Verify setup
+```bash
+flutter doctor       # all Android items should be green
+flutter devices      # your phone should appear in the list
+```
+
+### 7. Install dependencies and run
+```bash
+flutter pub get
+flutter run
+```
 
 ## Project Commands
 

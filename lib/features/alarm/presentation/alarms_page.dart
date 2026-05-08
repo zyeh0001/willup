@@ -171,26 +171,14 @@ class _AlarmsPageState extends ConsumerState<AlarmsPage> {
     // Check if this alarm has active snooze state in native
     final isSnoozeActive = snoozeUuid == alarm.id;
 
-    // If alarm is actively ringing, block editing
-    if (isActive) {
-      await showConfirmationDialog(
-        context: context,
-        title: 'Alarm In Progress',
-        message:
-            'This alarm is currently active. Please dismiss it before editing.',
-        confirmText: 'OK',
-        showCancelButton: false,
-      );
-      return;
-    }
-
-    // If alarm is in-progress (snoozed or mission active but not ringing),
-    // allow early wake by clearing stale states and navigating to ringing screen
-    if (isPendingSnooze || isMissionActive || isSnoozeActive) {
-      // Clear stale states before navigating to allow fresh mission start
-      await NativeAlarmService.clearSnoozeActive(nativeId: alarm.nativeId);
-      await NativeAlarmService.cancelMissionTimeout(alarm.id);
-      await NativeAlarmService.clearMissionActive(alarmId: alarm.id);
+    // If alarm is in any in-progress state (ringing, snoozed, or mission active),
+    // navigate to ringing screen as early start; clear stale states when not actively ringing
+    if (isActive || isPendingSnooze || isMissionActive || isSnoozeActive) {
+      if (!isActive) {
+        await NativeAlarmService.clearSnoozeActive(nativeId: alarm.nativeId);
+        await NativeAlarmService.cancelMissionTimeout(alarm.id);
+        await NativeAlarmService.clearMissionActive(alarmId: alarm.id);
+      }
 
       if (!context.mounted) {
         return;
